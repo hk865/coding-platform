@@ -379,6 +379,26 @@ textarea.dc-input { min-height: 52px; }
             <sc-if value="{{dc.inStep}}" hint-placeholder-val="{{ false }}">
               <div class="dc-step">
                 <p class="dc-line"><span class="strong">{{st.title}}</span>：{{st.text}}</p>
+                <sc-if value="{{st.isRule}}" hint-placeholder-val="{{ false }}">
+                  <dl class="dc-facts"><dt>这类</dt><dd>{{st.ruleName}}</dd></dl>
+                  <sc-if value="{{st.hasRuleScopes}}" hint-placeholder-val="{{ false }}">
+                    <div class="dc-field">
+                      <span>范围</span>
+                      <div class="opts no-key" role="radiogroup" aria-label="规则范围">
+                        <sc-for list="{{st.ruleScopes}}" as="o" hint-placeholder-count="2">
+                          <div class="{{o.cls}}">
+                            <button class="opt-top" type="button" role="radio" aria-checked="{{o.checked}}" disabled="{{st.backOff}}" onClick="{{o.pick}}">
+                              <span class="radio" aria-hidden="true"></span><span class="opt-title">{{o.title}}</span>
+                            </button>
+                            <sc-if value="{{o.how}}" hint-placeholder-val="{{ false }}"><div class="opt-body"><p class="opt-how">{{o.how}}</p></div></sc-if>
+                          </div>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{st.projectOnly}}" hint-placeholder-val="{{ false }}"><p class="dc-line">整个项目，包括以后新建的目标。</p></sc-if>
+                  <p class="dc-line t3">已经在等你的卡还要逐张答。规则不过期，你可以在设置页撤销或改有效期。</p>
+                </sc-if>
                 <sc-if value="{{st.hasEvidence}}" hint-placeholder-val="{{ false }}">
                   <dl class="dc-facts" aria-label="已知的事实">
                     <sc-for list="{{st.evidence}}" as="ev" hint-placeholder-count="3"><dt>{{ev.k}}</dt><dd>{{ev.v}}</dd></sc-for>
@@ -1277,6 +1297,34 @@ class Component extends DCLogic {
     const s = this.state || {};
     if (prev && prev.theme !== this.props.theme && s.theme) this.setState({ theme: null });
     if (prev && prev.queue !== this.props.queue) this.setState(Object.assign(this.fresh(), { theme: s.theme, panel: s.panel, view: s.view, aview: s.aview, ascope: s.ascope, railW: s.railW, panelW: s.panelW }));
+    // 答复先重读待处理队列。等已处理页的数据到达，才消费这一次提议。
+    const data = this.props.data;
+    if (s.ruleAsk && s.tab === 'done' && prev.data !== data && data?.tab === 'done') {
+      const row = data.history.find((entry) => entry.key === s.ruleAsk);
+      const rule = row?.view?.saveRule;
+      if (rule && !rule.stored) {
+        /* `fromAnswer`：这次提议是答完自动开的，“不用”和关闭据此回到待处理（见 dataVals 的 dismiss）。 */
+        this.setState({ ruleAsk: null, dec: row.key, step: 'saveRule', stepFor: row.key, facts: false,
+          form: { ruleScope: rule.goalId === null ? 'project' : 'goal', fromAnswer: true } });
+      } else if (!s.applicationRetry) {
+        /* 同类规则已经有了，不提议：照“不用”回到待处理、开下一张待答的卡（w2 截图裁定第 2 条）。
+           这张卡亮的冲突答复时已经熄了（cardRun），不用重读当前工作。 */
+        this.showOpenTab({});
+      } else {
+        /* 落实没记上：留在“已处理”看这张卡的重试。 */
+        this.setState({ ruleAsk: null });
+      }
+    }
+  }
+
+  /* 切到“待处理”页签、开第一张待答的卡；从“已处理”来时重读待处理队列。页签按钮、答完自动开的提议点
+     “不用”或关闭、批准后不用提议都走这里。`workAgain` 是亮着的冲突熄掉后架构图要重读的当前工作。 */
+  showOpenTab(workAgain) {
+    const s = this.state || {};
+    this.setState({ tab: 'open', dec: null, cardClosed: false, step: null, form: {}, ask: null, facts: false,
+      conf: false, confFiles: [], ruleAsk: null, applicationRetry: null });
+    const more = Object.assign(s.tab === 'done' ? { decideDone: false } : {}, workAgain);
+    if (Object.keys(more).length) this.props.actions.readMore(more);
   }
 
   /* the right panel follows the open item: its goal; a task item selects its task in 任务图,
@@ -3736,6 +3784,10 @@ class Component extends DCLogic {
     const set = (patch) => {
       const saved = (this.state || {}).applicationRetry;
       const leaveCard = saved && (('dec' in patch && patch.dec !== saved.cardKey) || patch.cardClosed || patch.line);
+      const asked = this.state.ruleAsk;
+      if (asked && (('dec' in patch && patch.dec !== asked) || patch.cardClosed || patch.line || patch.ask || patch.tab === 'open')) {
+        patch.ruleAsk = null;
+      }
       this.setState(leaveCard ? { ...patch, applicationRetry: null } : patch);
     };
     const noop = () => {};
@@ -3774,9 +3826,9 @@ class Component extends DCLogic {
         const st = this.state || {};
         const lit = !!consumesInput && st.conf === true && st.confFor === key;
         set(Object.assign(busyAt(key, false), consumesInput ? editDrop(key) : {}, lit ? { conf: false, confFiles: [] } : {}));
-        if (pending && pending.cardKey === key) {
+        if ((pending && pending.cardKey === key) || st.ruleAsk === key) {
           if (st.dec === key && !st.cardClosed && !st.line) {
-            set({ dec: key, tab: 'done', applicationRetry: pending, step: null, facts: false });
+            set({ dec: key, tab: 'done', applicationRetry: pending || null, step: null, facts: false });
             A.readMore({ decideDone: true, ...(lit ? { auxTab: 'arch', workOnly: true } : {}) });
           } else A.readMore({});
           return;
@@ -3786,7 +3838,7 @@ class Component extends DCLogic {
           A.readMore({ auxTab: 'arch', auxPath: null, detailTaskId: null, workOnly: true });
         }
       } catch (error) {
-        set(Object.assign(busyAt(key, false), failAt(key, msgOf(error))));
+        set(Object.assign(busyAt(key, false), failAt(key, msgOf(error)), this.state.ruleAsk === key ? { ruleAsk: null } : {}));
       }
     };
     const CONTINUE_TEXT = '继续会开第 2 次尝试，带上停在哪里、为什么停，从那里接着做；不算自动返工。';
@@ -3991,13 +4043,27 @@ class Component extends DCLogic {
 
     /* ---------- the queue rows (D01/D02/D09/D10/D14/D16/D17/D30) ---------- */
     const talk = s.talk || {};
+    /* 121-45 / 截图审裁定乙 6: a row opens here, from a click or from 下一条. A
+       node review card is the main conversation's card: the adapter builds its
+       address (`review=1`) from the row's Goal, so Decide never draws its empty
+       body; a row without one opens here. */
+    const openRow = (row) => {
+      if (row.reviewHref) {
+        if (typeof location !== 'undefined' && typeof location.assign === 'function') {
+          location.assign(row.reviewHref);
+        }
+        return;
+      }
+      set({ dec: row.key, cardClosed: false, facts: false, step: null, form: {}, ask: null, draft: '' });
+      if (this.dataMode()) this.mapCardFor(row);
+    };
     const rowView = (row) => {
       const on = cur !== null && cur.key === row.key;
       const tk = on ? (talk[row.key] || []) : [];
       return {
         id: row.key, label: row.label, sub: row.sub, t: row.time || '',
         sq: 'sq z10 ' + sqOf(row.state), cls: 'row' + (on ? ' is-on' : ''), current: on ? 'true' : null,
-        pick: () => { set({ dec: row.key, cardClosed: false, facts: false, step: null, form: {}, ask: null, draft: '' }); if (this.dataMode()) this.mapCardFor(row); },
+        pick: () => openRow(row),
         hasTalk: tk.length > 0,
         talk: tk.map((m) => ({ isYou: m.who === 'you', isSec: m.who === 'sec', text: m.text, t: m.t || '',
           ord: ordOf(row.goalId) })),
@@ -4013,7 +4079,7 @@ class Component extends DCLogic {
     const cardView = cur && cur.view ? cur.view : null;
     const idx = cur === null ? -1 : list.indexOf(cur);
     const nextRow = list.length > 0 ? list[(idx + 1) % list.length] : null;
-    const next = () => { if (nextRow) set({ dec: nextRow.key, cardClosed: false, facts: false, step: null, form: {}, ask: null, draft: '' }); if (nextRow && this.dataMode()) this.mapCardFor(nextRow); };
+    const next = () => { if (nextRow) openRow(nextRow); };
     const closeCard = () => {
       const lit = s.conf === true;
       set({ dec: null, cardClosed: true, facts: false, step: null, form: {}, ask: null, conf: false, confFiles: [] });
@@ -4023,11 +4089,12 @@ class Component extends DCLogic {
         A.readMore({ auxTab: 'arch', auxPath: null, detailTaskId: null, workOnly: true, mapGoal: s.mapGoal ?? (nav && nav.selectedGoalId) ?? null });
       }
     };
+    const showOpen = () => this.showOpenTab(workAgain);
     const openStep = (key, act) => {
       if (!act || act.step === null) return;
       const defaults = act.step === 'requeue' ? { reason: '', budget: cardView && cardView.budget ? cardView.budget.def : '' }
         : act.step === 'fix' ? { name: cardView ? cardView.fixName : '', checks: cardView ? cardView.checks.map(() => true) : [] }
-          : {};
+          : act.step === 'saveRule' ? { ruleScope: cardView.saveRule.goalId === null ? 'project' : 'goal' } : {};
       const words = String(editOf(key).note || '');
       if (cardView && cardView.noteBox && act.wordsField && words.trim()) defaults[act.wordsField] = words;
       set({ step: act.step, stepFor: key, form: defaults, facts: false });
@@ -4090,6 +4157,7 @@ class Component extends DCLogic {
       hasFailed: false, failed: '', hasAnswerBox: false, answerPh: '', answerText: '', onAnswer: noop,
       hasObjects: false, annotationLabel: '加批注', showAnnotations: false, toggleAnnotations: noop, annotations: [] };
     let st = { title: '', text: '', hasEvidence: false, evidence: [], text2: '', hasName: false, name: '', onName: noop,
+      isRule: false, ruleName: '', hasRuleScopes: false, ruleScopes: [], projectOnly: false,
       hasChecks: false, checks: [], report: '', openReport: noop, after: '', hasNote: false, note: '', notePh: '', onNote: noop,
       hasReason: false, reason: '', reasonLabel: '', reasonPh: '', onReason: noop, hasBudget: false, budget: '', onBudget: noop,
       hasFailed: false, failed: '', reportCls: '', reportOff: 'false', reportTip: '',
@@ -4225,6 +4293,10 @@ class Component extends DCLogic {
           const optionId = isBox
             ? (picks !== null && picks !== 'repropose' ? picks : null)
             : picks;
+          const release = cur.card.actionRelease?.action;
+          if (optionId === 'approve' && cur.card.source.kind === 'action_release' && (release === 'dispatch' || release === 'stop')) {
+            set({ ruleAsk: cur.key });
+          }
           void cardRun(cur.key, () => A.answerCard(cur.key, optionId, text, annotationsFor()), true);
         };
         const objectLines = cardView.objects.map((object) => ({
@@ -4327,6 +4399,11 @@ class Component extends DCLogic {
               set(Object.assign(busyAt(cur.key, true), failAt(cur.key, '')));
               setForm({ busy: true, failed: '' });
               try {
+                if (stepKey === 'saveRule') {
+                  await A.saveRule(cur.key, form.ruleScope);
+                  if (sameStep()) set({ step: null, form: {}, facts: false, dec: cur.key, tab: 'done' });
+                  return;
+                }
                 if (stepKey === 'recover') {
                   const item = (this.state || {}).recoverItem || null;
                   if (!item) { setForm({ busy: false }); return; }
@@ -4365,8 +4442,9 @@ class Component extends DCLogic {
                 if (cardView.noteBox) set(editDrop(cur.key));
                 if (sameStep()) set({ step: null, form: {}, dec: null, cardClosed: true, facts: false });
               } catch (error) {
-                if (sameStep()) setForm({ busy: false, failed: msgOf(error) });
-                else set(failAt(cur.key, msgOf(error)));
+                const message = (stepKey === 'saveRule' ? '没存上：' : '') + msgOf(error);
+                if (sameStep()) setForm({ busy: false, failed: message });
+                else set(failAt(cur.key, message));
               } finally {
                 set(busyAt(cur.key, false));
               }
@@ -4376,7 +4454,32 @@ class Component extends DCLogic {
              async `go` writes; cleared by 返回 and by a retry's `setForm`. */
           st.hasFailed = !!form.failed;
           st.failed = String(form.failed || '');
-          if (stepKey === 'recover') {
+          if (stepKey === 'saveRule') {
+            const rule = cardView.saveRule;
+            /* “不用”和右上角关闭：答完自动开的提议回到“待处理”、开下一张待答的卡，没有就收起卡位
+               （草图 save-rule §0 点击核对“甲 不用以后”，lead 定）；人在“已处理”的卡上自己点开的，
+               到已处理里的下一张（同处“甲 待落实里‘不用’以后”）。 */
+            const dismiss = () => {
+              const ruleForm = this.state.form;
+              if (ruleForm.busy) return;
+              if (ruleForm.fromAnswer) showOpen();
+              else if (nextRow && nextRow.key !== cur.key) next();
+              else closeCard();
+            };
+            Object.assign(dc, { lvl: '待落实', pos: '', hasNext: false, close: dismiss });
+            Object.assign(st, {
+              isRule: true, title: '以后这类都这样吗', text: '存成规则以后，这类请求直接放行，事后在“请知悉”里告诉你。',
+              ruleName: rule.ruleName, projectOnly: rule.goalId === null, hasRuleScopes: rule.goalId !== null,
+              ruleScopes: ['goal', 'project'].map((scope) => {
+                const selected = scope === form.ruleScope;
+                return { title: scope === 'goal' ? '只这个目标：' + rule.goalName : '整个项目',
+                  checked: String(selected), cls: 'opt' + (selected ? ' is-on' : ''),
+                  how: selected && scope === 'project' ? '包括以后新建的目标。' : '',
+                  pick: () => setForm({ ruleScope: scope }) };
+              }),
+              back: dismiss, backLabel: '不用', confirm: form.busy ? '正在存…' : '存成规则', off: !!form.busy,
+            });
+          } else if (stepKey === 'recover') {
             const item = s.recoverItem || null;
             Object.assign(st, {
               title: '恢复这个文件',
@@ -4528,9 +4631,7 @@ class Component extends DCLogic {
       isOpenTab: !isDoneTab, isDoneTab: isDoneTab, nOpen: list.length, nDone: data.doneTotal,
       hasDoneN: data.doneTotal > 0,
       tabOpenCls: 'tab' + (!isDoneTab ? ' is-on' : ''), tabDoneCls: 'tab' + (isDoneTab ? ' is-on' : ''),
-      showOpen: () => { set({ tab: 'open', dec: null, cardClosed: false, step: null, form: {}, ask: null, facts: false, conf: false, confFiles: [] });
-        const more = Object.assign(isDoneTab ? { decideDone: false } : {}, workAgain);
-        if (Object.keys(more).length) A.readMore(more); },
+      showOpen: showOpen,
       showDone: () => { set({ tab: 'done', dec: null, cardClosed: false, step: null, form: {}, ask: null, facts: false, conf: false, confFiles: [] });
         const more = Object.assign(!isDoneTab ? { decideDone: true } : {}, workAgain);
         if (Object.keys(more).length) A.readMore(more); },

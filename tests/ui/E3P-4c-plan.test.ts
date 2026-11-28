@@ -5,7 +5,6 @@ import { findAllClass, findButton, findClass, findElement } from './helpers/boot
 import { bootE3N, callsTo, countRoute, descendants, hasClass, quietPage, textOf, waitFor } from './helpers/E3N-page.js';
 import { click } from './helpers/E3N-interact.js';
 import { goalCard, goalCardValue, headOf, lineText, openPAW2, openPAW6, planCard, planLines, planReady } from './helpers/E3P-world.js';
-import { cancelGoal } from './helpers/E3N-world.js';
 import { graphWrite, plain } from '../helpers/AG2b-collaboration-fixture.js';
 import { S6A_GOAL_1, S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
 import type { S6AHostWorld } from '../helpers/S6A-host-fixture.js';
@@ -215,7 +214,6 @@ describe('E3P 4c completed Goal and plan notices', () => {
     worlds.push(planning.world);
     const { world, goalRef } = planning;
     await completeS7BGoal(planning);
-    await cancelGoal(world, planning.noPlanGoalRef);
     // R2's main-conversation input on the completed Goal is the row's prior state (not a line message).
     const secretary = await world.createSecretary('p4c-secretary');
     const submitted = await int2SubmitEndedGoalRequest(world, { commandId: 'p4c-r2', goal: goalRef,

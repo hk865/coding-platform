@@ -257,6 +257,7 @@ describe('R2 the first unfinished goal follows the display state', () => {
     ['RUNNING', false],
     ['PLANNING', false],
     ['PAUSED', false],
+    ['ACCEPTED_PARTIAL', true],
     ['NEEDS_DECISION', false],
   ] as const)('R2 %s is finished: %s', (phase, finished) => {
     expect(isFinishedGoalDisplayPhase(phase)).toBe(finished);

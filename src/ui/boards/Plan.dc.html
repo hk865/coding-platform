@@ -467,12 +467,13 @@ body { margin: 0; background: #1F1F1F; }
                         </button>
                         <sc-if value="{{b.gc.auto.open}}" hint-placeholder-val="{{ false }}">
                           <div class="menu at-left" role="menu" aria-label="自治档位">
-                            <sc-for list="{{b.gc.auto.items}}" as="mi" hint-placeholder-count="3">
+                            <sc-for list="{{b.gc.auto.items}}" as="mi" hint-placeholder-count="2">
                               <button class="{{mi.cls}}" type="button" role="menuitemradio" aria-checked="{{mi.on}}" onClick="{{mi.pick}}" title="{{mi.title}}" aria-disabled="{{mi.off}}">
                                 <span class="mi-t">{{mi.label}}<sc-if value="{{mi.on}}" hint-placeholder-val="{{ false }}"><svg class="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.25 8.5 3 3 6.5-7"></path></svg></sc-if></span>
                                 <span class="mi-d">{{mi.desc}}</span>
                               </button>
                             </sc-for>
+                            <sc-if value="{{b.gc.auto.note}}" hint-placeholder-val="{{ false }}"><span class="menu-note">{{b.gc.auto.note}}</span></sc-if>
                           </div>
                         </sc-if>
                       </span>
@@ -5811,10 +5812,12 @@ class Component extends DCLogic {
         /* M1: the line and way of the send in flight (lvSending) keep its send off until it is answered,
            as the main composer's `st.sending` does */
         const lvModeOf = (x) => (D.readOnly ? 'ask' : x.lvMode === 'act' ? 'act' : 'ask');
+        const receipt = s.lvReceipt;
         const busy = s.lvSending === openLine.id + '|' + lvModeOf(s);
         lv.cm = Object.assign({}, lv.cm, {
           /* A37: a line lvView already ended (its 直接干预 is drawn off) reads off too */
-          show: !confirmShow, actOff: !D.canIntervene || !!lv.cm.actOff, foot: err || lv.cm.foot,
+          show: !confirmShow, actOff: !D.canIntervene || !!lv.cm.actOff,
+          foot: err || (receipt && receipt.key === openLine.id + '|' + lvModeOf(s) && receipt.goalId === D.goalId && receipt.text) || lv.cm.foot,
           sendOff: lv.cm.sendOff || busy, sendCls: busy ? 'send is-off' : lv.cm.sendCls,
           send: () => {
             const st = this.state || {};
@@ -5822,11 +5825,12 @@ class Component extends DCLogic {
             const dkey = openLine.id + '|' + mode;
             const text = String((st.lvDrafts || {})[dkey] || '').trim();
             if (!text || st.lvSending === dkey) return;
-            set({ lvSending: dkey });
+            set({ lvSending: dkey, lvReceipt: null });
             /* SPEC-9: the draft is cleared once the send is answered, so a failed send keeps its words */
             lvGuarded(() => (mode === 'ask' ? actions.askLine(text) : actions.interveneLine(text)).then(() => {
               const patch = Object.assign({}, (this.state || {}).lvDrafts || {}); patch[dkey] = '';
-              set({ lvDrafts: patch });
+              const receipt = mode === 'act' ? { key: dkey, goalId: D.goalId, text: data.lineInterventionReceipt } : null;
+              set({ lvDrafts: patch, lvReceipt: receipt });
             }).finally(() => { if ((this.state || {}).lvSending === dkey) set({ lvSending: null }); }))();
           }
         });
@@ -5989,9 +5993,11 @@ class Component extends DCLogic {
       auto: {
         open: s.menu === 'auto', label: draft.autonomyText,
         toggle: () => set({ menu: (this.state || {}).menu === 'auto' ? null : 'auto' }),
-        items: this.autos().map((x) => ({
-          label: x.label, desc: x.desc, on: false, cls: 'menu-item two is-off',
-          title: '还没接通', off: 'true', pick: nc
+        note: draft.autoNote,
+        items: draft.choices.map((x) => ({
+          label: x.label, desc: x.desc, on: x.on, cls: 'menu-item two' + (x.on ? ' is-on' : ' is-off'),
+          title: x.on ? x.desc : '目标卡还没确认，档位跟着草稿走；要换，点‘在对话里改’请秘书改草稿',
+          off: x.on ? 'false' : 'true', pick: () => { if (x.on) set({ menu: null }); }
         }))
       },
       autoNote: '',

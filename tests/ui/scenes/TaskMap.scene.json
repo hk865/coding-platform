@@ -38,7 +38,9 @@
     "executions/read":
       {"status":"ready","value":{"run":{"schemaVersion":1,"ref":{"aggregateType":"Run","projectId":"ple34b","goalId":"g1","runId":"scene-run-1"},"status":"running"}}},
     "decisions/queue":
-      {"status":"ready","value":{"counts":{"waitingAnswer":1},"capabilities":[]}},
+      {"status":"ready","value":{"counts":{"waitingAnswer":1},"capabilities":[],"waitingAnswer":[{"source":{"kind":"node_review"}}]}},
+    "goals/delivery":
+      {"status":"ready","value":{"goal":{"ref":{"aggregateType":"Goal","projectId":"ple34b","goalId":"g1"},"workspaceRef":{"aggregateType":"Workspace","projectId":"ple34b","workspaceId":"scene"},"objective":"状态机可靠性改造","desiredState":"active","revision":1},"display":{"phase":"RUNNING"},"phaseRevision":1,"acceptance":null,"nodes":[{"task":{"taskId":"T26","title":"core-routes 拆分","taskKind":"work","requirementLevel":"required","disposition":"active","phase":"satisfied"},"reduction":{"revision":4,"phase":"reduced","reducedAt":"2026-10-02T13:40:00+08:00"},"runs":[],"files":[{"path":"src/app/core-routes.ts","blob":"scene-blob-core","sharedWithGoalRefs":[]}],"review":null,"pending":true,"draft":{"status":"ready","text":"场景里秘书写的提交说明","request":null,"requestedAt":"2026-10-02T13:41:00+08:00","failureReason":null}}],"secretary":null}},
     "workflow/waits":
       {"status":"ready","value":{"goalRef":{"aggregateType":"Goal","projectId":"ple34b","goalId":"g1"},"waits":[{"taskId":"T22","reason":"automation_confirmation_required:system_requeue"},{"taskId":"T17","reason":"l46_dependency_blocked: the Task T17 waits on T22"}],"goalBlocked":{"reason":"l46_blocked: T22","waitBasis":{"projectId":"ple34b","goalId":"g1","recordKinds":[],"reasons":[]}}}},
     "settings/snapshot":

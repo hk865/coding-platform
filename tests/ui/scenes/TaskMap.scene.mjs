@@ -15,6 +15,30 @@ const HELPER = (await import('../helpers/task-map-scene.ts')).scene;
 const HAVE = JSON.parse(readFileSync(new URL('./TaskMap.scene.json', import.meta.url), 'utf8'));
 const RUN = 'scene-run-1';
 const READ = HAVE.routes['executions/read'];
+// Open either ended goal to see the same finished task with one or zero unconfirmed requests.
+const pendingByGoal = new Map([['scene-delivered', 1], ['scene-delivered-clear', 0]]);
+function endedGoalReply(route, goalId) {
+  const goalRef = { ...HAVE.routes['goals/read'].value.goal.ref, goalId };
+  if (route === 'main/read') return { status: 'ready', value: {
+    goalId, pendingSourceRequests: pendingByGoal.get(goalId), requests: [], cards: [], notices: [], next: null,
+  } };
+  if (route === 'goals/read' || route === 'goals/display') {
+    const answer = structuredClone(HAVE.routes[route]);
+    Object.assign(answer.value.goal, { ref: goalRef, objective: '交付检查报告' });
+    if (route === 'goals/display') answer.value.display.phase = 'COMPLETED';
+    return answer;
+  }
+  if (route === 'tasks/query') {
+    const graph = HAVE.routes[route].value;
+    const first = graph.tasks[0];
+    const task = { ...first, ref: { ...first.ref, goalId } };
+    return { status: 'ready', value: { ...graph, tasks: [task], plan: { ...graph.plan, goalRef,
+      stages: graph.plan.stages.slice(0, 1), tasks: [task.definition], executionDag: { dependsOn: [] } } } };
+  }
+  if (route === 'graph/hover') return { status: 'ready', value: {
+    ...HAVE.routes[route].value, goalRef, tasks: [], groups: [],
+  } };
+}
 let cancelled = false;
 const waiting = { projectId: 'ple34b', goalId: 'g1', taskId: 'T16' };
 const module = { ref: { projectId: waiting.projectId, moduleId: 'execution-lifecycle' }, name: '执行生命周期', paths: [] };
@@ -66,6 +90,11 @@ export const scene = {
   now: HAVE.now,
   routes: HAVE.routes,
   reply(route, input) {
+    const goalId = input?.goalRef?.goalId ?? input?.goalId;
+    if (pendingByGoal.has(goalId)) {
+      const answer = endedGoalReply(route, goalId);
+      if (answer) return answer;
+    }
     if (route === 'goals/overlap-gates') return { status: 'ready', value: { gates: [gate], nextCursor: null } };
     if (route === 'goals/overlap-release') {
       if (input.revision !== gate.revision) return { status: 'rejected', code: 'revision_conflict', reason: 'gate changed' };

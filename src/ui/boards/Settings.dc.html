@@ -341,7 +341,7 @@ body { margin: 0; background: #1F1F1F; }
                 </sc-for>
               </div>
               <sc-if value="{{rules.empty}}" hint-placeholder-val="{{ false }}">
-                <p class="rl-empty">还没有规则。答完卡时，平台会问你“以后这类都这样吗”。</p>
+                <p class="rl-empty">还没有规则。答完派活、叫停的卡时，平台会问你‘以后这类都这样吗’。</p>
               </sc-if>
               <sc-if value="{{rules.hasRevoked}}" hint-placeholder-val="{{ false }}">
                 <button class="rl-fold" type="button" ref="{{rules.foldRef}}" aria-expanded="{{rules.revokedOpen}}" onClick="{{rules.toggleRevoked}}">

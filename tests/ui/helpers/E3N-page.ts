@@ -413,6 +413,11 @@ export function thread(root: FakeElement): FakeElement | undefined {
   return findClass(root, 'thread');
 }
 
+/** The conversation's system lines (`.sys-line`), in document order. */
+export function sysLines(root: FakeElement): string[] {
+  return findAllClass(root, 'sys-line').map((line) => textOf(line));
+}
+
 /** The user bubbles' text in document order (a bubble without quotes is the round's input). */
 export function userTexts(root: FakeElement): string[] {
   const holder = thread(root);

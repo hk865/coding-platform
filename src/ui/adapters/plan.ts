@@ -14,7 +14,7 @@ import type { QueryJobRef } from '../../contracts/query-job.js';
 import type { PlanRevisionDraft } from '../../contracts/plan.js';
 import type { GoalAutonomyV1 } from '../../contracts/goal-decisions.js';
 import { asRecord, asText } from '../values.js';
-import { AUTONOMY_TEXT, goalTaskIdsOf, taskStageOf } from './goals.js';
+import { AUTONOMY_EFFECT, AUTONOMY_TEXT, autonomyChoicesOf, goalTaskIdsOf, taskStageOf } from './goals.js';
 import { decideTextOf, goalControlsOf, type NavInbox } from './nav.js';
 import { gapTextOf } from './task-map.js';
 import {
@@ -71,6 +71,7 @@ export type PlanGoalCard = {
   draft: {
     requestRoot: QueryJobRef; round: QueryJobRef; index: number;
     objective: string; completion: string[]; autonomyText: string;
+    autonomy: GoalAutonomyV1; choices: ReturnType<typeof autonomyChoicesOf>; autoNote: string;
     /** D49-21: the completed Goal this request was opened from, when it names one. */
     fromGoal: { ordinal: number | null; objective: string } | null;
   } | null;
@@ -196,6 +197,7 @@ function goalCardOf(pages: readonly MainPageRead[], goals: MainData['goals']): P
             objective: first.draft.objective,
             completion: first.draft.completion,
             autonomyText: AUTONOMY_TEXT[first.draft.autonomy],
+            autonomy: first.draft.autonomy, choices: autonomyChoicesOf(first.draft.autonomy), autoNote: AUTONOMY_EFFECT,
             fromGoal: source === undefined ? null : { ordinal: source.ordinal, objective: source.objective },
           },
           confirmed,

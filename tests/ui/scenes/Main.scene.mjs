@@ -28,6 +28,7 @@ import { createHash } from 'node:crypto';
 import { semanticReply } from './semantic-scene.mjs';
 import { readFileSync } from 'node:fs';
 import { sceneLine } from './scene-line.mjs';
+import { adviserQueueReply, followUpGoals } from './Goals.scene.mjs';
 import { scene as MEMBER } from './Member.scene.mjs';
 import { candidateScene } from './Decide.scene.mjs';
 
@@ -88,6 +89,9 @@ const candidates = candidateScene(candidateGoal, HAVE.routes.bootstrap.workspace
 QUEUE_BASE.value.waitingAnswer = QUEUE_BASE.value.waitingAnswer.filter((card) => !card.cardKey.startsWith('scene-card-4a'));
 QUEUE_BASE.value.counts.waitingAnswer = QUEUE_BASE.value.waitingAnswer.length;
 const [firstGoal, secondGoal] = HAVE.routes['goals/list'].value.goals;
+const followUps = followUpGoals(firstGoal);
+HAVE.routes['goals/list'].value.goals.push(...followUps);
+HAVE.routes['goals/adviser-queue'] = adviserQueueReply(firstGoal.ref.projectId, followUps.slice(1));
 /* 4c: the verification_uncovered stop card for the Task whose round has the gap. */
 const MAIN_TASKS = HAVE.routes['tasks/query'].value;
 const MAIN_GAP = MAIN_TASKS.tasks.find((task) => task.ref.taskId === 'scene-work-2');
@@ -272,7 +276,41 @@ export const scene = {
     const sem = semanticReply(route, input);
     if (sem !== undefined) return sem;
     if (route === 'goals/read') pageGoal = input?.goalId ?? null;
+    const followUp = followUps.find((goal) => goal.ref.goalId === pageGoal);
+    if (followUp) {
+      if (route === 'goals/read' || route === 'goals/display') {
+        const answer = structuredClone(HAVE.routes[route]);
+        Object.assign(answer.value.goal, { ref: followUp.ref, objective: followUp.objective,
+          activePlanRevision: followUp.activePlanRevision, revision: followUp.revision });
+        answer.value.goal.settings = { ...answer.value.goal.settings, autonomy: followUp.autonomy, order: followUp.order };
+        if (route === 'goals/display') answer.value.display.phase = followUp.display.phase;
+        return answer;
+      }
+      if (route === 'main/read') return { status: 'ready', value: {
+        ...MR.value, goalId: pageGoal, requests: [], cards: [], notices: [], pendingSourceRequests: 0,
+      } };
+      if (route === 'tasks/query' && !followUp.activePlanRevision) return NOT_FOUND;
+    }
+    if (route === 'goals/settings/set') {
+      const change = body?.request?.input ?? input;
+      const goal = HAVE.routes['goals/list'].value.goals.find((row) => row.ref.goalId === change.goalRef.goalId);
+      if (!goal) return NOT_FOUND;
+      goal.autonomy = change.autonomy;
+      goal.revision++;
+      return { status: 'committed', value: goal };
+    }
     if (pageGoal === 'scene-goal') {
+      if (route === 'goals/accept-partial') {
+        firstGoal.display.phase = 'ACCEPTED_PARTIAL';
+        return { status: 'committed', value: { phase: 'ACCEPTED_PARTIAL' } };
+      }
+      if (route === 'goals/read' || route === 'goals/display') {
+        const answer = structuredClone(HAVE.routes[route]);
+        answer.value.goal.revision = firstGoal.revision;
+        answer.value.goal.settings = { ...answer.value.goal.settings, autonomy: firstGoal.autonomy };
+        if (route === 'goals/display') answer.value.display.phase = firstGoal.display.phase;
+        return answer;
+      }
       const candidate = candidates.reply(route, body?.request?.input ?? input);
       if (candidate !== undefined) return candidate;
       if (route === 'main/read') {

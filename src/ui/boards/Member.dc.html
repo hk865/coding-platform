@@ -26,6 +26,8 @@ body { margin: 0; background: #1F1F1F; }
 .mh-adv { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
 .mh-adv:hover { color: var(--text-strong); }
 .mh-acts { position: relative; margin-left: auto; display: flex; gap: 2px; }
+.member-confirm { max-height: 55vh; overflow-y: auto; }
+.member-options { display: flex; flex-wrap: wrap; gap: 6px; }
 /* the attest card's reason box: Decide's field, so both cards draw it alike */
 .dc-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 18px; color: var(--text-3); }
 .dc-input { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 6px 10px; border-radius: 6px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--line-2); font-size: 13px; line-height: 20px; color: var(--text-strong); white-space: pre-wrap; }
@@ -345,6 +347,9 @@ button.deliv:hover .on { color: var(--text); }
         <sc-if value="{{c.canHandle}}"><button class="{{c.handleCls}}" type="button" onClick="{{c.handle}}" title="{{c.handleTip}}" aria-disabled="{{c.handleOff}}">我来处理</button></sc-if>
         <sc-if value="{{c.canResumeReview}}"><button class="{{c.resumeReviewCls}}" type="button" onClick="{{c.resumeReview}}" title="{{c.resumeReviewTip}}" aria-disabled="{{c.resumeReviewOff}}">继续</button></sc-if>
         <sc-if value="{{c.canAttest}}"><button class="btn btn-sm" type="button" onClick="{{c.attest}}">认定结果</button></sc-if>
+        <sc-if value="{{lineActions.canReactivate}}"><button class="{{lineActions.buttonClass}}" type="button" aria-disabled="{{lineActions.off}}" onClick="{{lineActions.reactivate}}">重新启用</button></sc-if>
+        <sc-if value="{{lineActions.canArchive}}"><button class="{{lineActions.buttonClass}}" type="button" aria-disabled="{{lineActions.off}}" onClick="{{lineActions.openArchive}}">归档</button></sc-if>
+        <sc-if value="{{lineActions.canHandoff}}"><button class="{{lineActions.buttonClass}}" type="button" aria-disabled="{{lineActions.off}}" onClick="{{lineActions.openHandoff}}">换手</button></sc-if>
         <sc-if value="{{tipAt.acts}}" hint-placeholder-val="{{ false }}">
           <div class="hcard" role="tooltip">
             <div class="hc-head">
@@ -551,7 +556,7 @@ button.deliv:hover .on { color: var(--text); }
               </sc-if>
             </sc-if>
           </sc-for>
-
+          <sc-if value="{{lineActions.notes.length}}"><sc-for list="{{lineActions.notes}}" as="note"><div class="sys-line">{{note}}</div></sc-for></sc-if>
         </div>
       </div>
     </sc-if>
@@ -596,6 +601,26 @@ button.deliv:hover .on { color: var(--text); }
             <div class="dc-foot">
               <button class="btn btn-sm first" type="button" onClick="{{keepGoing}}" onKeyDown="{{confirmKey}}" ref="{{keepRef}}">{{confirmKeep}}</button>
               <button class="btn btn-sm btn-primary{{confirmGoCls}}" type="button" aria-disabled="{{confirmOff}}" onClick="{{confirmGo}}" onKeyDown="{{confirmKey}}">{{confirmGoLabel}}</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{lineActions.open}}">
+          <div class="decision member-confirm" role="alertdialog" aria-label="{{lineActions.title}}" onKeyDown="{{lineActions.key}}">
+            <p class="dc-title">{{lineActions.title}}</p>
+            <sc-for list="{{lineActions.choices}}" as="choice">
+              <div class="opts" role="radiogroup" aria-label="{{choice.name}}">
+                <p class="dc-line">{{choice.name}}</p>
+                <div class="member-options">
+                  <div class="opt is-on"><button class="opt-top" type="button" role="radio" aria-checked="true"><span class="radio" aria-hidden="true"></span>{{choice.selected}}</button></div>
+                  <div class="opt"><button class="opt-top btn {{lineActions.unconnected.class}}" title="{{lineActions.unconnected.title}}" type="button" role="radio" aria-checked="false" aria-disabled="{{lineActions.forwardOff}}" onClick="{{lineActions.notConnected}}"><span class="radio" aria-hidden="true"></span>{{choice.forward}}</button></div>
+                </div>
+              </div>
+            </sc-for>
+            <sc-for list="{{lineActions.details}}" as="detail"><p class="dc-line">{{detail}}</p></sc-for>
+            <sc-if value="{{lineActions.error}}"><p class="dc-line tx-failed" role="alert">{{lineActions.error}}</p></sc-if>
+            <div class="dc-foot">
+              <button class="btn btn-sm first{{lineActions.busyClass}}" type="button" aria-disabled="{{lineActions.busy}}" onClick="{{lineActions.keep}}" ref="{{lineActions.keepRef}}">{{lineActions.keepLabel}}</button>
+              <button class="btn btn-sm btn-primary{{lineActions.busyClass}}" type="button" aria-disabled="{{lineActions.busy}}" onClick="{{lineActions.confirm}}">{{lineActions.confirmLabel}}</button>
             </div>
           </div>
         </sc-if>
@@ -764,6 +789,8 @@ button.deliv:hover .on { color: var(--text); }
           </sc-if>
           <sc-if value="{{lv.acts.canHandle}}"><button class="{{lv.acts.handleCls}}" type="button" onClick="{{lv.acts.handle}}" title="{{lv.acts.handleTip}}" aria-disabled="{{lv.acts.handleOff}}">我来处理</button></sc-if>
           <sc-if value="{{lv.acts.canResumeReview}}"><button class="{{lv.acts.resumeReviewCls}}" type="button" onClick="{{lv.acts.resumeReview}}" title="{{lv.acts.resumeReviewTip}}" aria-disabled="{{lv.acts.resumeReviewOff}}">继续</button></sc-if>
+          <sc-if value="{{lineActions.canReactivate}}"><button class="{{lineActions.buttonClass}}" type="button" aria-disabled="{{lineActions.off}}" onClick="{{lineActions.reactivate}}">重新启用</button></sc-if>
+          <sc-if value="{{lineActions.canHandoff}}"><button class="{{lineActions.buttonClass}}" type="button" aria-disabled="{{lineActions.off}}" onClick="{{lineActions.openHandoff}}">换手</button></sc-if>
           <sc-if value="{{lv.tipAt.acts}}" hint-placeholder-val="{{ false }}">
             <div class="hcard" role="tooltip">
               <div class="hc-head"><span class="hc-name">{{lv.tc.name}}</span></div>
@@ -917,6 +944,7 @@ button.deliv:hover .on { color: var(--text); }
               </div>
             </sc-if>
           </sc-for>
+          <sc-if value="{{lineActions.notes.length}}"><sc-for list="{{lineActions.notes}}" as="note"><div class="sys-line">{{note}}</div></sc-for></sc-if>
         </div>
       </div>
 
@@ -930,6 +958,16 @@ button.deliv:hover .on { color: var(--text); }
               <div class="dc-foot">
                 <button class="btn btn-sm first" type="button" onClick="{{lv.confirm.keep}}" onKeyDown="{{lv.confirm.key}}" ref="{{lv.confirm.keepRef}}">不取消</button>
                 <button class="btn btn-sm btn-primary" type="button" onClick="{{lv.confirm.go}}" onKeyDown="{{lv.confirm.key}}">取消执行</button>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{lineActions.open}}">
+            <div class="decision member-confirm" role="alertdialog" aria-label="{{lineActions.title}}" onKeyDown="{{lineActions.key}}">
+              <p class="dc-title">{{lineActions.title}}</p>
+              <sc-if value="{{lineActions.error}}"><p class="dc-line tx-failed" role="alert">{{lineActions.error}}</p></sc-if>
+              <div class="dc-foot">
+                <button class="btn btn-sm first{{lineActions.busyClass}}" type="button" aria-disabled="{{lineActions.busy}}" onClick="{{lineActions.keep}}" ref="{{lineActions.keepRef}}">{{lineActions.keepLabel}}</button>
+                <button class="btn btn-sm btn-primary{{lineActions.busyClass}}" type="button" aria-disabled="{{lineActions.busy}}" onClick="{{lineActions.confirm}}">{{lineActions.confirmLabel}}</button>
               </div>
             </div>
           </sc-if>
@@ -2279,12 +2317,100 @@ class Component extends DCLogic {
     return { hasSq: false, sq: 'sq z10', name: d[0], tx: 'tx-plain', word: d[1], why: '',
       rows: d[2].map((r) => ({ k: r[0], v: r[1], cls: '' })), hint: d[3] };
   }
+  archivePrompt(draft) {
+    const choices = draft.taskNames.map(name => ({ name, selected: '放下', forward: '交给…' }));
+    if (draft.waiting) choices.push({ name: '它在等回复', selected: '取消等待', forward: '转给…' });
+    const details = [];
+    if (draft.taskNames.length) details.push('放下后任务还在，等重新派工。');
+    if (draft.secretary) details.push('归档后，它没办完的请求等平台另派一位秘书接手。');
+    if (draft.running) details.push('它正在跑，会先停下（归档中 · 停止中），停下后再归档。');
+    if (draft.unknownStopped) details.push('这次执行的结果未知，归档会把它认定为已停下。');
+    details.push('归档不删除历史，原历史仍可读、可以问一问。');
+    return { title: '归档这条工作线？', choices, details, keepLabel: '不归档', confirmLabel: '归档', confirm: draft.confirm };
+  }
+
+  reactivationExplanation(control, status) {
+    if (control?.availability === 'available') return '可以重新启用：它回到活跃的工作线里，原来的工作记录接着用。';
+    if (control?.reasonCode !== 'reactivate_refused_retired') return '';
+    const reason = status.railWord.startsWith('已退役 · ') ? status.railWord.split(' · ')[1] : '';
+    const hasReason = reason && reason !== status.word && reason !== '待核对' && reason !== '停止中';
+    /* 截图审裁定乙 1: without a reason word the sentence stops there; the banner
+       before it already says the line is retired. */
+    return '不能重新启用' + (hasReason ? '：' + reason : '') + '。';
+  }
+
+  memberLifecycle(line, lineKey, busy, lineAct, set) {
+    const actions = this.props.actions;
+    const state = this.state;
+    const card = state.lineDialogs?.[lineKey];
+    const error = state.mErr && state.mErr.line === lineKey ? state.mErr : null;
+    const controls = line ? line.controls : [];
+    const reactivate = controls.find(control => control.kind === 'reactivate');
+    // A late receipt belongs to the line that opened the card, even after a rail click.
+    const setCard = (content, patch) => set({ lineDialogs: { ...this.state.lineDialogs, [lineKey]: content }, ...patch });
+    const note = (message, refusals = []) => {
+      setCard(null, { mNote: { ...this.state.mNote, [lineKey]: [message, ...refusals] } });
+    };
+    const show = (kind, content) => setCard({ ...content, kind }, {
+      confirm: false, lvConfirm: false, mAttestOpen: false, mErr: null, tip: null });
+    const archiveReport = ({ message, refusals, recovery }) => {
+      if (!recovery) { note(message, refusals); return; }
+      setCard({ kind: 'archive', title: message, details: refusals, keepLabel: '不归档了', confirmLabel: '再试一次',
+        release: recovery.release, confirm: recovery.retry });
+    };
+    const close = () => {
+      if (this.state.mBusy?.includes(lineKey)) return;
+      this.cancelClosed(card.kind);
+      setCard(null, { mErr: null });
+    };
+    const open = !!card;
+    const off = busy || open;
+    const unconnected = card && card.choices && card.choices.length ? actions.notConnectedAttrs() : null;
+    /* 8b's failure row is the composer foot, and an open card hides the composer: a refused 归档 or
+       换手 closes its card, so the refusal ("刷新后再选" and the like) shows there and the person reopens
+       the card after the refresh. The partial-archive card keeps its failure inside: it holds the
+       only 再试一次 and 不归档了. */
+    const submit = () => card.confirm().catch(error => { this.cancelClosed(card.kind); setCard(null); throw error; });
+    return {
+      canReactivate: reactivate?.availability === 'available',
+      explanation: this.reactivationExplanation(reactivate, line?.status),
+      canArchive: controls.some(control => control.kind === 'archive' && control.availability === 'available'),
+      canHandoff: line && line.duty.code === 'secretary' && !line.archived && !line.readOnly,
+      buttonClass: 'btn btn-sm' + (off ? ' is-off' : ''), off, busy, busyClass: busy ? ' is-off' : '',
+      notes: state.mNote?.[lineKey] || [],
+      error: error && error.place === 'dialog' ? error.text : '',
+      reactivate: lineAct(async () => {
+        if (open) return;
+        await actions.reactivateLine();
+        note('已重新启用');
+      }),
+      openArchive: lineAct(async event => {
+        if (open) return;
+        this.cancelOpened('archive', event);
+        const draft = await actions.archiveLine(archiveReport);
+        const shown = this.props.data?.line?.key;
+        if (shown?.projectId === line.key.projectId && shown.sessionId === line.key.sessionId) show('archive', this.archivePrompt(draft));
+      }),
+      openHandoff: event => {
+        if (off) return;
+        this.cancelOpened('handoff', event);
+        show('handoff', { title: '换手：平台新开一位秘书，接手它没办完的请求；这条线会归档，原历史仍可读。',
+          keepLabel: '不换手', confirmLabel: '换手', confirm: () => actions.handoffLine(note) });
+      },
+      open, title: card?.title, choices: card?.choices || [], details: card?.details || [],
+      leave: () => { if (card && !card.release) setCard(null); },
+      keepLabel: card?.keepLabel, confirmLabel: card?.confirmLabel,
+      keep: card?.release ? lineAct(card.release, 'dialog') : close,
+      confirm: !open ? null : card.release ? lineAct(card.confirm, 'dialog') : lineAct(submit),
+      keepRef: el => { if (open) this.cancelRef(card.kind, el); },
+      // Escape dismisses a confirmation. Releasing an accepted archive requires its own click.
+      key: event => { if (open && !card.release) this.cancelKey(card.kind, event, close); },
+      unconnected, forwardOff: unconnected && unconnected['aria-disabled'], notConnected: actions?.notConnected,
+    };
+  }
   memberDataVals(D, s, set, DUTY, read) {
     const actions = this.props.actions || {};
     const line = D.line;
-    /* B6: a record selected on one line must not resolve against another
-       line's groups, so opening a line drops the old selection. */
-    const openLineFromRail = (key) => { set({ psel: null }); actions.openLine(key); };
     /* M10 (Decide's D11): a failed first read has no data; the base's error text and its retry are the only body. */
     const err = read !== null && read.status === 'error' ? String(read.message || '') : '';
     const canRetry = err !== '' && typeof read.retry === 'function';
@@ -2310,20 +2436,24 @@ class Component extends DCLogic {
     const empty = !draft.trim();
     const status = line === null ? { live: false, advancing: false, still: true, word: '', dot: 'dot s-idle', advText: '' } : line.status;
     const lineKey = line === null ? '' : line.key.projectId + '|' + line.key.sessionId;
-    const busy = line !== null && s.mBusy === lineKey;
-    const errText = s.mErr && s.mErr.line === lineKey ? s.mErr.text : '';
+    const busy = !!s.mBusy?.includes(lineKey);
+    const errText = s.mErr && s.mErr.line === lineKey && !s.mErr.place ? s.mErr.text : '';
     const sendKey = lineKey + '|' + draftMode;
     const sending = s.mSending === sendKey;
-    /* One write at a time on the shown line: every control greys while it is in
-       flight and a second click sends nothing (boot's own latch is the second
-       guard). A failure stays in this line's composer foot until the next
-       control or send; it is keyed by line, so another line never shows it. */
-    const writeFailed = (error) => set({ mErr: { line: lineKey, text: String(error && error.message ? error.message : error) } });
-    const lineAct = (go) => () => {
-      if ((this.state || {}).mBusy === lineKey) return;
-      set({ mErr: null, mBusy: lineKey });
-      go().catch(writeFailed).finally(() => { if ((this.state || {}).mBusy === lineKey) set({ mBusy: null }); });
+    /* Controls share a latch per line. A failure stays in this line's composer
+       foot (8b's failure row) until the next attempt, across page rereads; only
+       the partial-archive card keeps its failure inside (place 'dialog'). */
+    const writeFailed = (error, place) => set({ mErr: { line: lineKey, place, text: String(error && error.message ? error.message : error) } });
+    const lineAct = (go, place) => (event) => {
+      const pending = this.state.mBusy || [];
+      if (pending.includes(lineKey)) return;
+      set({ mErr: null, mBusy: [...pending, lineKey] });
+      go(event).catch(error => writeFailed(error, place))
+        .finally(() => set({ mBusy: this.state.mBusy.filter(key => key !== lineKey) }));
     };
+    const lineActions = this.memberLifecycle(line, lineKey, busy, lineAct, set);
+    // The history selection and an unsubmitted confirmation belong to the line being left.
+    const openLineFromRail = (key) => { lineActions.leave(); set({ psel: null }); actions.openLine(key); };
     /* A8: a Query command's 停止 cancels its own run; a Work one opens this
        line's existing cancel confirmation, whose 取消执行 stays the one path. */
     const stopStep = (stop, failKey) => {
@@ -2405,6 +2535,8 @@ class Component extends DCLogic {
     const attestWhy = c.attestWhyText.replace(/。$/, '') + '。';
     const attestOff = attestConfirm && (busy || attestDraft.trim() === '');
     const confirmOpen = (!!s.confirm && c.canCancel) || attestConfirm;
+    // Both centre views have one confirmation slot. Keep an accepted archive's recovery while another card is open.
+    if (showLv ? s.lvConfirm && line.canCancel : confirmOpen) lineActions.open = false;
     const ropen = s.ropen || {};
 
     const runOpen = (id, live) => { const value = ropen[id]; return value === undefined || value === null ? live || autoOpen : !!value; };
@@ -2687,7 +2819,7 @@ class Component extends DCLogic {
         resumeReview: lineAct(() => this.props.actions.releaseReviewHold()),
         tipPause: tipTo('pause'), tipResume: tipTo('resume'), tipCancel: tipTo('cancel'), tipRequeue: tipTo('requeue') },
       /* B5: another line open in the centre uses Chain's one archive banner. */
-      banner: { has: line !== null && line.archivedText !== '', text: line === null ? '' : line.archivedText },
+      banner: { has: line !== null && line.archivedText !== '', text: line === null ? '' : line.archivedText + lineActions.explanation },
       items: lvRows,
       confirm: { show: !!s.lvConfirm && line !== null && line.canCancel,
         line: '任务记为“已取消”，之后只有你能重新入队；改动和工作记录保留。',
@@ -2695,7 +2827,7 @@ class Component extends DCLogic {
         keepRef: (el) => this.cancelRef('line', el),
         key: (e) => this.cancelKey('line', e, () => { this.cancelClosed('line'); set({ lvConfirm: false }); }),
         go: () => { set({ lvConfirm: false }); control('cancel'); } },
-      cm: { show: !(!!s.lvConfirm && line !== null && line.canCancel), isAsk: lvAsk, isAct: !lvAsk,
+      cm: { show: !lineActions.open && !(!!s.lvConfirm && line !== null && line.canCancel), isAsk: lvAsk, isAct: !lvAsk,
         actOff: line === null || !line.canIntervene,
         groupLabel: '怎么发给 ' + (line === null ? '' : line.title),
         askCls: 'mode-btn lv-mb' + (lvAsk ? ' is-on' : ''),
@@ -2754,7 +2886,7 @@ class Component extends DCLogic {
       head: D.head,
       goals: D.goals.map((g) => ({ cls: 'row is-static' + (g.goalId === (D.goal === null ? null : D.goal.id) ? ' is-on' : ''),
         ord: g.ordinal === null ? '' : String(g.ordinal), name: g.objective, sub: g.sub, hasSub: g.hasSub,
-        n: String(g.n), hasN: g.hasN,
+        n: g.nText, hasN: g.hasN,
         sq: 'sq z10 ' + (g.future ? 's-future' : 's-' + (g.st === 'pending' ? 'pending' : g.st)) })),
       rows: D.lines.map((m) => railRow(m, false)).concat([{
         isLink: false, isLine: false, isArch: true, cls: 'row wl-line wl-arch',
@@ -2768,9 +2900,10 @@ class Component extends DCLogic {
       }]).concat(s.arch ? D.archived.map((m) => railRow(m, true)) : []),
     };
 
-    const composerOpen = !confirmOpen;
+    const composerOpen = !confirmOpen && !lineActions.open;
     const cancelWhen = line !== null && line.status.still ? '它已停在安全点，取消立即生效' : '它会在下一个安全点停下，然后取消生效';
-    const footNote = isBranch ? '复制一份上下文来回答，不改文件，也不打扰它'
+    const footNote = lineActions.explanation ? '这条工作线已结束，只能问一问（只读）。' + lineActions.explanation
+      : isBranch ? '复制一份上下文来回答，不改文件，也不打扰它'
       : line === null || !line.canIntervene ? (line === null ? '这条工作线不在了' : (line.interveneReason || '这条工作线已结束，只能问一问（只读）'))
         : '下一个安全点交给它';
     const densities = ['简洁', '标准', '详细', '完全展开'].map((d) => ({
@@ -2784,7 +2917,7 @@ class Component extends DCLogic {
       themeLabel: theme === 'light' ? '切换到深色' : '切换到浅色',
       toggleTheme: () => set({ theme: theme === 'light' ? 'dark' : 'light' }),
       togglePanel: () => set({ panel: (this.state || {}).panel === false }),
-      wl: wl, lv: lv, inboxRows: inboxRows,
+      wl: wl, lv: lv, lineActions, inboxRows: inboxRows,
       isChat: pane === 'chat', isTrace: pane === 'trace',
       paneChatCls: 'tab' + (pane === 'chat' ? ' is-on' : ''), paneTraceCls: 'tab' + (pane === 'trace' ? ' is-on' : ''),
       showChat: () => { const cur = this.state || {}; set({ pane: 'chat' }); if (cur.pane === 'trace') this.props.actions.readMore({ traceOpen: false }); },
@@ -2820,7 +2953,7 @@ class Component extends DCLogic {
       confirmGo: () => {
         if (attestConfirm) {
           const reason = attestDraft.trim();
-          if (reason === '' || (this.state || {}).mBusy === lineKey) return;
+          if (reason === '' || this.state.mBusy?.includes(lineKey)) return;
           lineAct(() => this.props.actions.attestLine(reason)
             .then(() => set({ mAttestOpen: false, mAttestDraft: '' })))();
           return;

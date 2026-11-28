@@ -7,6 +7,7 @@
  * page sent (the same `project_notice:` suffix `boot.ts` slices).
  *
  *   --scene tests/ui/scenes/Decide.scene.mjs
+ *   SCENE_MODE=rule-ask 从待批准的派活卡开始；rule-fail 第一次保存失败；rule-saved 从已存规则开始。
  *
  * The conflict notice's `bad_file` place is recoverable from its snapshot only
  * while the same `itemNo` is still an `unreadable` recovery item
@@ -30,6 +31,7 @@
  * `input.node.ref.taskId`, as the review wrapper did.
  */
 import { readFileSync } from 'node:fs';
+import { adviserQueueReply } from './Goals.scene.mjs';
 
 const HAVE = JSON.parse(readFileSync(new URL('./Decide.scene.json', import.meta.url), 'utf8'));
 const TASKMAP = JSON.parse(readFileSync(new URL('./TaskMap.scene.json', import.meta.url), 'utf8'));
@@ -120,6 +122,24 @@ const conflict = { ...oldConflict, cardKey: conflictKey, source: { ...oldConflic
   state: 'waiting_answer', actions: ['answer'], answer: null, application: null, answerMessageRef: null };
 let conflictAnswer = null;
 
+const dispatchCard = HAVE.routes['decisions/queue'].value.answeredPendingApplication
+  .find((card) => card.source.kind === 'action_release');
+const ruleMode = process.env.SCENE_MODE;
+let dispatchAnswer = ruleMode === 'rule-ask' || ruleMode === 'rule-fail' ? null : dispatchCard.answer;
+let refuseRule = ruleMode === 'rule-fail';
+const ruleView = structuredClone(HAVE.routes['autonomy-rules'].value);
+function addRule(input) {
+  const projectId = goalPin.ref.projectId;
+  ruleView.set.revision += 1;
+  ruleView.rules.push({ ...input, ref: { aggregateType: 'AutonomyRule', projectId,
+    ruleId: 'scene-rule-' + ruleView.set.revision }, revision: 1, projectRef: { projectId },
+    approvedBy: { kind: 'human', id: 'scene-person' }, state: 'active' });
+}
+if (ruleMode === 'rule-saved') addRule({ actions: ['agent_dispatch'], scope: [dispatchCard.subject],
+  limits: { open: {} }, expiresAt: null, approvedFrom: {
+    cardKey: dispatchCard.cardKey, answerMessageRef: dispatchCard.answerMessageRef,
+  } });
+
 export const scene = {
   now: HAVE.now,
   routes: HAVE.routes,
@@ -129,6 +149,13 @@ export const scene = {
     if (candidate !== undefined) return candidate;
     if (route === 'decisions/queue') {
       const queue = structuredClone(HAVE.routes['decisions/queue']);
+      const release = queue.value.answeredPendingApplication.find((card) => card.cardKey === dispatchCard.cardKey);
+      release.answer = dispatchAnswer;
+      if (!dispatchAnswer || dispatchAnswer.decision.selection.optionId === 'deny') {
+        queue.value.answeredPendingApplication = queue.value.answeredPendingApplication.filter((card) => card !== release);
+        if (!dispatchAnswer) queue.value.waitingAnswer.unshift({ ...release, state: 'waiting_answer', actions: ['answer'], answerMessageRef: null });
+        else queue.value.history.push({ ...release, state: 'closed', closedReason: 'source_resolved', readOnly: true });
+      }
       queue.value.waitingAnswer.push(...candidates.waiting(), interrupted);
       if (conflictAnswer === null) queue.value.waitingAnswer.push(conflict);
       else if (conflictAnswer.state === 'applied') queue.value.history.unshift(conflictAnswer);
@@ -145,6 +172,21 @@ export const scene = {
       }
       return queue;
     }
+    if (route === 'autonomy-rules') return { status: 'ready', value: ruleView };
+    if (route === 'autonomy-rules/create') {
+      if (refuseRule) {
+        refuseRule = false;
+        return { status: 'rejected', code: 'unavailable', reason: 'rule write unavailable' };
+      }
+      addRule(winput);
+      return committedAnswer(ruleView);
+    }
+    if (route === 'messages/read' && input.messageId === dispatchCard.answerMessageRef.messageId) {
+      return { status: 'ready', value: { createdAt: dispatchAnswer.respondedAt, decision: { source: dispatchCard.source } } };
+    }
+    if (route === 'decisions/card' && input.source.key === dispatchCard.cardKey) {
+      return { status: 'ready', value: { subject: dispatchCard.subject } };
+    }
     if (route === 'knowledge/recovery-items') {
       const noticeId = input?.noticeId;
       const answer = recoveryOf(noticeId);
@@ -155,6 +197,10 @@ export const scene = {
     }
     if (route === 'decisions/answer') {
       const key = winput && winput.source ? winput.source.key : '';
+      if (key === dispatchCard.cardKey) {
+        dispatchAnswer = { ...dispatchCard.answer, decision: { selection: winput.selection } };
+        return committedAnswer();
+      }
       if (key === conflictKey) {
         const applied = conflictAnswer !== null;
         conflictAnswer = { ...conflict, state: applied ? 'applied' : 'answered_pending_application',
@@ -211,6 +257,7 @@ export const scene = {
       return JSON.parse(text);
     }
     if (route === 'queries/ask') return { status: 'queued' };
+    if (route === 'goals/adviser-queue') return adviserQueueReply(HAVE.routes.bootstrap.workspaces[0].scope.projectId);
     return HAVE.routes[route];
   },
 };

@@ -25,6 +25,7 @@ import {
   type SettingsRules, type SettingsRuleView, type SettingsSnapshot, type SettingsSnapshotData,
 } from './adapters/settings.js';
 import type { CreatorContactV1, RoleLineDutyV1 } from '../contracts/role-lines.js';
+import type { GoalAutonomyV1 } from '../contracts/goal-decisions.js';
 import {
   adaptDone, type DoneData, type DoneDeliveryRead, type DonePolicyRead, type DoneRoundRead, type DoneRunActivity, type DoneSource,
 } from './adapters/done.js';
@@ -54,8 +55,10 @@ import {
 } from './adapters/aux-panel.js';
 import { adaptGoals, conflictSelectionOf, goalOrderOf, type GoalsData } from './adapters/goals.js';
 import {
-  adaptDecide, budgetTokensOf, draftOf, factsOf, pinsFor, reworkRefusalTextOf, roundChainFactsOf, subjectGoalId, taskTripleOf,
-  type CandidateDetail, type CandidateFactsRead, type DecideCard, type DecideCheckRow, type DecideData, type DecideRow, type DecideStepKey, type KnowledgeNoticeRead,
+  adaptDecide, budgetTokensOf, draftOf, factsOf, pinsFor, reworkRefusalTextOf, roundChainFactsOf,
+  saveRuleActionOf, storedRuleOf, subjectGoalId, taskTripleOf,
+  type CandidateDetail, type CandidateFactsRead, type DecideCard, type DecideCheckRow, type DecideData, type DecideRow, type DecideSource, type DecideStepKey, type KnowledgeNoticeRead,
+  type NodeReviewDeliveryRead, type TaskNodeReviewRowV1,
 } from './adapters/decide.js';
 import {
   adaptArchOverview, adaptArchSemantics, SEMANTIC_CHECK_FAIL_WORD, type ArchCatalogRead, type ArchNoteRead, type ArchObservedRead,
@@ -70,6 +73,8 @@ import type { ControlIntentSnapshotV1 } from '../contracts/control-intent.js';
 import type { ContinuationBriefV1 } from '../contracts/continuation-brief.js';
 import type { GraphHoverReadV1, LineControlV1, LineExecutionItemV1, LineMessageStateV1, WorkLineDetailV1, WorkLineSectionPageV1 } from '../contracts/work-line.js';
 import type { SessionMessageRef } from '../contracts/core/session-message.js';
+import type { SessionRecord, SessionWorkLink } from '../contracts/core/session.js';
+import type { ArchiveTaskChoiceV1, ArchiveWaitChoiceV1 } from '../contracts/core/session-archive.js';
 import type { QueryJobAnswerSnapshot } from '../contracts/query-job.js';
 import type { QueryExecutionRecord } from '../contracts/query-job.js';
 import type { QueryRunRef } from '../contracts/query-job.js';
@@ -119,6 +124,19 @@ let latestLine: {
   /** K3 L7: the line's task-row review record, from the same Main read. */
   review: MainLineRecord['review'];
 } | null = null;
+
+type MemberArchivePrompt = {
+  taskNames: string[]; waiting: boolean; running: boolean; unknownStopped: boolean; secretary: boolean;
+  confirm: () => Promise<void>;
+};
+type MemberArchiveReceipt = {
+  message: string; refusals: string[];
+  recovery: { retry: () => Promise<void>; release: () => Promise<void> } | null;
+};
+type ArchiveReadResult = {
+  state: 'archived' | 'pending' | 'partial'; message: string;
+  session: SessionRecord; requeueRefusals: unknown[];
+};
 /** 5.5-10: this page's last 继续, kept with its own request id and the two pins it
  * used, so 重试恢复 resends exactly that write. Cleared on a Goal pick. */
 let lastResume: {
@@ -128,6 +146,22 @@ let lastResume: {
 /** K2: the shown delivery's write facts, set by `publish` from a successful Done
  * read only; a failed reread keeps the previous ones like every other write seam. */
 let latestDelivery: DoneData['deliveryWrite'] = null;
+/** 121-45: the shown node review cards' pins, by goalId, from the `goals/delivery`
+ * read that filled them. A write uses the Goal revision and the row's reduction
+ * revision the person saw; a failed delivery read leaves no entry. */
+const latestNodeReviews = new Map<string, {
+  scope: CoreScope; goalRevision: number; reductions: Map<string, number>;
+}>();
+/** 121-45/NR-07: one request id per node write until its result arrives; a
+ * disconnected 再点一次 resends the same id and the Host replays its answer. */
+const nodeWriteIds = new Map<string, string>();
+function nodeWriteIdOf(key: string): string {
+  const found = nodeWriteIds.get(key);
+  if (found !== undefined) return found;
+  const id = crypto.randomUUID();
+  nodeWriteIds.set(key, id);
+  return id;
+}
 /** D42/decision 121-…: after 采用 the request's candidate closes, so the Plan
  * read no longer carries the adopted draft; the page keeps the adopted card
  * (prototype `Plan.dc.html:4506` 已采用, checks included) while that version is
@@ -210,6 +244,16 @@ export type BoardReadDemand = TaskMapReadDemand & {
    * withdraw; `detailTaskId` is in `TaskMapReadDemand`. */
   auxTab?: AuxTab | null;
   auxPath?: string | null;
+  /** 121-45: the Diff tab keeps only this step's files; `null` shows every
+   * uncommitted file. It filters the same one `files/uncommitted` read. */
+  auxDiffPaths?: string[] | null;
+  /** 121-45: the node review card is open, so this read carries its
+   * `goals/delivery` and `files/uncommitted`; a page load does not. */
+  nodeReview?: boolean;
+  /** 截图审裁定乙 7: the node review card of this Goal was just opened; the
+   * first read that finds its pending row also turns the right panel to that
+   * step's Diff, so opening the card reads `goals/delivery` once. */
+  nodeDiffGoal?: string | null;
   /** Which Goal the right panel's two maps show; `null`/undefined means
    * `nav.selectedGoalId`. */
   mapGoal?: string | null;
@@ -534,6 +578,8 @@ export type BoardActions = {
    * last showed, then the same refresh loop rereads the chrome. Returns the
    * receipt's system lines (5.5-2/5.6-6). */
   controlGoal: (control: 'pause' | 'resume' | 'cancel') => Promise<GoalControlReportLine[]>;
+  setGoalAutonomy: (autonomy: GoalAutonomyV1) => Promise<void>;
+  acceptPartial: (rationale: string) => Promise<void>;
   /** 5.5-10: resend this page's last 继续 with its own request id and pins. */
   retryResume: () => Promise<void>;
   /** K3: one `goals/accept-delivery` with the shown delivery's Goal and GoalPhase pins. */
@@ -564,7 +610,19 @@ export type BoardActions = {
    * the repropose reason; every other card sends `''`. */
   answerCard: (cardKey: string, optionId: string | null, text?: string,
     annotations?: readonly { objectKey: string; text: string }[]) => Promise<ApplicationRetry | void>;
+  saveRule: (cardKey: string, scope: 'goal' | 'project') => Promise<void>;
   writeCandidate: (cardKey: string, action: 'adopt' | 'abandon') => Promise<void>;
+  /** 121-45: one `nodes/commit` for the shown node review card. `reviewed` is
+   * the row's own `{path, blob}` list; `message` is null exactly for 认可. */
+  commitNodeCard: (taskRef: TaskTriple, decision: 'commit' | 'acknowledge',
+    message: string | null, reviewed: readonly { path: string; blob: string | null }[]) => Promise<void>;
+  /** 121-45: one `nodes/rework` with the person's reason; the changes stay. */
+  reworkNodeCard: (taskRef: TaskTriple, reason: string) => Promise<void>;
+  /** 121-45: read the node review card's delivery (opening it or 重试); the
+   * read that finds the Goal's pending row opens that step's Diff with it. */
+  readNodeReview: (goalId: string) => Promise<void>;
+  /** 121-45: reread after 刚变了/刚有变化/已经审过; the person looks again. */
+  rereadNodeReview: () => Promise<void>;
   /** 7D2 X9: one `knowledge/recover` for the shown knowledge notice's recovery
    * item (the notice id is the row's `project_notice:` suffix), then a reread. */
   recoverKnowledge: (itemKey: string, itemNo: number) => Promise<void>;
@@ -623,6 +681,9 @@ export type BoardActions = {
     => Promise<{ root: string; input: string; answer: string | null } | null>;
   /** E3 Member §2.12: one published control of the line in the centre. */
   controlLine: (kind: 'pause' | 'resume' | 'cancel') => Promise<void>;
+  reactivateLine: () => Promise<void>;
+  archiveLine: (report: (receipt: MemberArchiveReceipt) => void) => Promise<MemberArchivePrompt>;
+  handoffLine: (report: (message: string) => void) => Promise<void>;
   /** K3 L7: "我来处理" holds this line's unknown-call review (the page's last task read). */
   holdReview: () => Promise<void>;
   /** K3 L7: release that hold; the line continues by the original Task and Run. */
@@ -802,6 +863,17 @@ export async function bootBoardPage(): Promise<void> {
   /** The navigation data the page last published; a control write pins those
    * exact revisions (§2.8), never a second read after the click. */
   let latest: NavData | null = null;
+  function shownGoalWrite() {
+    const data = latest;
+    if (!data?.scope || !data.selectedGoalId || data.selectedGoalRevision === null || data.phaseRevision === null) {
+      throw new Error('暂时读不到目标状态，稍后再试。');
+    }
+    const scope = data.scope;
+    const goalRef = goalRefIn(scope.projectId, data.selectedGoalId);
+    const goalPin = { ref: goalRef, revision: data.selectedGoalRevision };
+    const phasePin = { ref: { ...goalRef, aggregateType: 'GoalPhase' as const }, revision: data.phaseRevision };
+    return { data, scope, goalRef, goalPin, phasePin };
+  }
   /** The Goals data and scope the page last published successfully. A failed
    * reread must not become the pins of a reorder/answer write. */
   let latestGoals: GoalsData | null = null;
@@ -1043,6 +1115,48 @@ export async function bootBoardPage(): Promise<void> {
     await refresh.reread();
   }
 
+  /** 121-45: one node review write with the pins the delivery read gave. The
+   * request id is kept until the Host answers, so a disconnected 再点一次
+   * replays the same command; a stale/conflicting answer rereads before the
+   * person looks again. */
+  async function writeNode(taskRef: TaskTriple, route: 'nodes/commit' | 'nodes/rework',
+    input: Record<string, unknown>, key: string,
+  ): Promise<void> {
+    const basis = latestNodeReviews.get(taskRef.goalId);
+    const reduction = basis?.reductions.get(taskRef.taskId);
+    const goalRef = { aggregateType: 'Goal' as const, projectId: taskRef.projectId, goalId: taskRef.goalId };
+    try {
+      committedRouteValue(await client.write(route, basis!.scope, {
+        input,
+        meta: { requestId: nodeWriteIdOf(key), expected: [
+          { ref: goalRef, revision: basis!.goalRevision },
+          { ref: { aggregateType: 'TaskReduction' as const, projectId: taskRef.projectId,
+            goalId: taskRef.goalId, taskId: taskRef.taskId }, revision: reduction! },
+        ] },
+      }), route);
+    } catch (error) {
+      logReadError(error);
+      if (error instanceof RouteReadError) nodeWriteIds.delete(key);
+      /* 截图审裁定乙 4: reviewed elsewhere. The reread moves the card to the next
+         node, so the page writes this as a conversation line, not on the card. */
+      const reviewedElsewhere = error instanceof RouteReadError && error.code === 'invalid'
+        && error.reason.includes('already reviewed');
+      if (error instanceof RouteReadError && (error.code === 'source_stale' || error.code === 'revision_conflict'
+        || reviewedElsewhere)) {
+        await refresh.reread();
+      }
+      const gitRefusal = route === 'nodes/commit' && error instanceof RouteReadError
+        && error.code === 'unavailable';
+      throw Object.assign(new Error(nodeWriteTextOf(error, route)), {
+        code: error instanceof RouteReadError ? error.code : '',
+        detail: gitRefusal && error instanceof RouteReadError ? error.reason : '',
+        reviewedElsewhere,
+      });
+    }
+    nodeWriteIds.delete(key);
+    await refresh.reread();
+  }
+
   const actions: BoardActions = {
     readMore(next: BoardReadDemand): void {
       /* Explicit fields replace the old demand, including `false`/`null`, so a
@@ -1133,19 +1247,9 @@ export async function bootBoardPage(): Promise<void> {
     notConnected: guardNotConnected,
     notConnectedAttrs: () => notConnectedAttrs(),
     async controlGoal(control: 'pause' | 'resume' | 'cancel'): Promise<GoalControlReportLine[]> {
-      const data = latest;
-      if (data === null || data.scope === null || data.selectedGoalId === null
-        || data.selectedGoalRevision === null || data.phaseRevision === null) {
-        throw new Error('goals/control needs the shown Goal and its GoalPhase revision');
-      }
-      const scope = data.scope;
-      const goalRef = { aggregateType: 'Goal' as const, projectId: scope.projectId, goalId: data.selectedGoalId };
-      const phaseRef = { aggregateType: 'GoalPhase' as const, projectId: scope.projectId, goalId: data.selectedGoalId };
+      const { data, scope, goalRef, goalPin, phasePin } = shownGoalWrite();
       const requestId = crypto.randomUUID();
-      const expected = [
-        { ref: goalRef, revision: data.selectedGoalRevision },
-        { ref: phaseRef, revision: data.phaseRevision },
-      ];
+      const expected = [goalPin, phasePin];
       let outcome: GoalControlOutcomeReadV1;
       try {
         outcome = committedRouteValue<GoalControlOutcomeReadV1>(await client.write('goals/control', scope, {
@@ -1179,6 +1283,58 @@ export async function bootBoardPage(): Promise<void> {
       const lines = goalControlReportOf(outcome, control, data.tasks, entered);
       await refresh.reread();
       return lines;
+    },
+    async setGoalAutonomy(autonomy) {
+      const { data, scope, goalRef, goalPin } = shownGoalWrite();
+      const { waitForGoalRef } = data.goals.find((goal) => goal.goalId === goalRef.goalId)!;
+      const expected: { ref: unknown; revision: number }[] = [goalPin];
+      if (waitForGoalRef) {
+        const previous = data.goals.find((goal) => goal.goalId === waitForGoalRef.goalId);
+        try {
+          if (!previous) throw new Error('predecessor is missing from goals/list');
+          const graph = await readNavTaskGraph(client, scope, waitForGoalRef);
+          expected.push({ ref: waitForGoalRef, revision: previous.revision },
+            { ref: { ...waitForGoalRef, aggregateType: 'GoalPhase' }, revision: completionRevisionOf(graph) });
+        } catch (error) {
+          logReadError(error);
+          throw new Error('暂时读不到前一个目标的状态，稍后再试。');
+        }
+      }
+      try {
+        committedRouteValue(await client.write('goals/settings/set', scope, {
+          input: { goalRef, autonomy, waitForGoalRef }, meta: { requestId: crypto.randomUUID(), expected },
+        }), 'goals/settings/set');
+      } catch (error) {
+        if (error instanceof RouteReadError && error.code === 'revision_conflict') {
+          await refresh.reread();
+          throw new Error('目标刚变过，已重新读取，请再选一次。');
+        }
+        throw new Error(writeTextOf(error));
+      }
+      await refresh.reread();
+    },
+    async acceptPartial(rationale) {
+      const { scope, goalRef, goalPin, phasePin } = shownGoalWrite();
+      try {
+        committedRouteValue(await client.write('goals/accept-partial', scope, {
+          input: { goalRef, rationale }, meta: { requestId: crypto.randomUUID(), expected: [goalPin, phasePin] },
+        }), 'goals/accept-partial');
+      } catch (error) {
+        if (error instanceof RouteReadError && error.code === 'revision_conflict') {
+          await refresh.reread();
+          throw new Error(goalControlTextOf(error));
+        }
+        if (error instanceof RouteReadError && error.code === 'busy') {
+          switch (error.reason) {
+            case 'the Goal is paused; a Goal that is not active is not completed': throw new Error('目标已暂停，先继续再结束。');
+            case 'the Goal is cancelled; a Goal that is not active is not completed': throw new Error('目标已经取消，不能再结束。');
+            case 'the Goal is already completed for its active Plan': throw new Error('这个目标的活动计划已经记了结果，不用再结束。');
+          }
+          if (error.reason.startsWith('an execution is not settled yet:')) throw new Error('还有执行没停下，等它停下再结束。');
+        }
+        throw new Error(writeTextOf(error));
+      }
+      await refresh.reread();
     },
     async retryResume(): Promise<void> {
       const saved = lastResume;
@@ -1573,6 +1729,16 @@ export async function bootBoardPage(): Promise<void> {
         meta: { requestId: crypto.randomUUID(), expected: pins },
       });
     },
+    async saveRule(cardKey, ruleScope) {
+      const card = decideCardOf(cardKey)!;
+      const scope = latestDecideScope!;
+      const target = ruleScope === 'goal' && card.subject.kind === 'goal' ? card.subject : { kind: 'project' };
+      await projectWrite('autonomy-rules/create', () => client.write('autonomy-rules/create', scope, {
+        input: { actions: [saveRuleActionOf(card)!], scope: [target], limits: { open: {} }, expiresAt: null,
+          approvedFrom: { cardKey, answerMessageRef: card.answerMessageRef! } },
+        meta: { requestId: crypto.randomUUID(), expected: [] },
+      }));
+    },
     async writeCandidate(cardKey, action) {
       const card = decideCardOf(cardKey);
       const scope = latestDecideScope;
@@ -1599,6 +1765,28 @@ export async function bootBoardPage(): Promise<void> {
         }
         throw new Error(planWriteTextOf(error));
       }
+      await refresh.reread();
+    },
+    async commitNodeCard(taskRef, decision, message, reviewed) {
+      const goalRef = { aggregateType: 'Goal' as const, projectId: taskRef.projectId, goalId: taskRef.goalId };
+      await writeNode(taskRef, 'nodes/commit', {
+        goalRef, taskRef, decision, message: decision === 'commit' ? message : null,
+        reviewed: reviewed.map((file) => ({ path: file.path, blob: file.blob })),
+      }, 'commit:' + taskRef.goalId + ':' + taskRef.taskId + ':' + decision);
+    },
+    async reworkNodeCard(taskRef, reason) {
+      const goalRef = { aggregateType: 'Goal' as const, projectId: taskRef.projectId, goalId: taskRef.goalId };
+      await writeNode(taskRef, 'nodes/rework', { goalRef, taskRef, reason },
+        'rework:' + taskRef.goalId + ':' + taskRef.taskId);
+    },
+    async readNodeReview(goalId: string): Promise<void> {
+      /* nru-work §5 规则 15: the card body is read only while the card is
+         open, so opening or retrying it turns the demand on before the reread. */
+      Object.assign(demand, { nodeReview: true, nodeDiffGoal: goalId });
+      await refresh.reread();
+    },
+    async rereadNodeReview(): Promise<void> {
+      Object.assign(demand, { nodeReview: true });
       await refresh.reread();
     },
     async recoverKnowledge(itemKey: string, itemNo: number): Promise<void> {
@@ -1908,6 +2096,105 @@ export async function bootBoardPage(): Promise<void> {
             throw new Error(controlWriteTextOf(error));
           }
           await refresh.reread();
+        }
+      });
+    },
+    async reactivateLine() {
+      const { line, scope } = latestLine!;
+      const sessionRef = line.controls.find(control => control.kind === 'reactivate')!.target.sessionRef!;
+      await withLineWrite(line.key.projectId + '|' + line.key.sessionId, async () => {
+        const { record } = await readMemberSession<{ record: SessionRecord }>(client, scope, sessionRef, 'sessions/read');
+        const route = 'sessions/reactivate';
+        try {
+          committedRouteValue(await client.write(route, scope, {
+            input: { sessionRef, reason: '在工作线页面重新启用' },
+            meta: { requestId: crypto.randomUUID(), expected: [{ ref: record.ref, revision: record.revision }] },
+          }), route);
+        } catch (error) {
+          if (error instanceof RouteReadError && error.code === 'invalid') {
+            await refresh.reread();
+            throw new Error('这条线已经回到活跃的工作线里。');
+          }
+          if (error instanceof RouteReadError && error.code === 'capacity') {
+            throw new Error(line.duty.word + '工作线已到上限。先归档一条，或到设置里调高上限。');
+          }
+          throw new Error(writeTextOf(error));
+        }
+        await refresh.reread();
+      });
+    },
+    async archiveLine(report) {
+      const { line, scope } = latestLine!;
+      const sessionRef = line.controls.find(control => control.kind === 'archive')!.target.sessionRef!;
+      const [{ record, links }, facts] = await Promise.all([
+        readMemberSession<{ record: SessionRecord; links: SessionWorkLink[] }>(client, scope, sessionRef, 'sessions/read'),
+        readMemberSession<{ wait: Pick<ArchiveWaitChoiceV1, 'runRef' | 'messageRef'> | null }>(client, scope, sessionRef, 'sessions/facts'),
+      ]);
+      const tasks = archiveResponsibilities(line, links);
+      const wait: ArchiveWaitChoiceV1 | null = facts.wait === null ? null
+        : { kind: 'cancel', runRef: facts.wait.runRef, messageRef: facts.wait.messageRef };
+      const unknownStopped = line.attest?.target.runRef != null;
+      const key = line.key.projectId + '|' + line.key.sessionId;
+
+      const release = (archiveRequestId: string, session: SessionRecord) => withLineWrite(key, async () => {
+        const route = 'sessions/archive-release';
+        try {
+          committedRouteValue(await client.write(route, scope, {
+            input: { sessionRef, archiveRequestId, reason: '你在成员页取消了归档' },
+            meta: { requestId: crypto.randomUUID(), expected: [{ ref: session.ref, revision: session.revision }] },
+          }), route);
+        } catch (error) {
+          throw new Error(writeTextOf(error));
+        }
+        report({ message: '已取消归档', refusals: [], recovery: null });
+        await refresh.reread();
+      });
+      // Retry continues the registered request. Only the original confirmation submits its choices.
+      const submit = (pendingId?: string): Promise<void> => withLineWrite(key, async () => {
+        const route = pendingId ? 'sessions/archive-continue' : 'sessions/archive-line';
+        let value: ArchiveReadResult;
+        try {
+          const reply = pendingId ? await client.post(route, scope, { sessionRef, archiveRequestId: pendingId })
+            : await client.write(route, scope, {
+              input: { sessionRef, reason: '在工作线页面归档', tasks: tasks.map(task => task.choice), wait, confirmUnknownStopped: unknownStopped },
+              meta: { requestId: crypto.randomUUID(), expected: [{ ref: record.ref, revision: record.revision }] },
+            });
+          value = readyRouteValue(reply, route);
+        } catch (error) {
+          throw new Error(archiveWriteTextOf(error));
+        }
+        const archiveRequestId = value.session.archiveRequest?.requestId;
+        const recovery = value.state === 'partial' && archiveRequestId ? {
+          retry: () => submit(archiveRequestId),
+          release: () => release(archiveRequestId, value.session),
+        } : null;
+        report({ message: value.message + (value.state === 'partial' ? '。' : ''),
+          refusals: value.requeueRefusals.map(refusal => reworkRefusalTextOf('requeue', refusal)), recovery });
+        await refresh.reread();
+      });
+      return {
+        taskNames: tasks.map(task => task.name), waiting: wait !== null, running: line.status.live,
+        unknownStopped, secretary: line.duty.code === 'secretary',
+        confirm: () => submit(),
+      };
+    },
+    async handoffLine(report) {
+      const { line, scope } = latestLine!;
+      await withLineWrite(line.key.projectId + '|' + line.key.sessionId, async () => {
+        const route = 'secretaries/handoff';
+        let progress: { stage: string; successor: LineKey | null; archived: boolean };
+        try {
+          progress = readyRouteValue(await client.post(route, scope, { commandId: crypto.randomUUID(), session: line.key }), route);
+        } catch (error) {
+          throw new Error(error instanceof RouteReadError && error.code === 'busy'
+            ? '这条线上还有一项交接或归档没做完，等它做完。' : writeTextOf(error));
+        }
+        await refresh.reread();
+        if (progress.archived) {
+          const name = latest && lineNameOfSession([...latest.lines, ...latest.archived], progress.successor);
+          report('已换手给 ' + (name || '新秘书'));
+        } else if (progress.stage !== 'finished') {
+          report('换手进行中，平台会接着做完。');
         }
       });
     },
@@ -2803,20 +3090,26 @@ async function settingsRuleAnswerOf(
   return { at, scope: 'project', goalId: null };
 }
 
-/** `autonomy-rules`, the Goal names it may need, and each rule's source card. */
-async function readSettingsRules(
-  client: ReturnType<typeof createHostClient>, projectId: string, scope: CoreScope,
-  workspaces: BootstrapReply['workspaces'],
-): Promise<SettingsRules | null> {
-  let view: SettingsRuleView;
+async function readAutonomyRules(
+  client: ReturnType<typeof createHostClient>, scope: CoreScope, projectId: string,
+): Promise<SettingsRuleView | null> {
   try {
-    view = readyRouteValue<SettingsRuleView>(
+    return readyRouteValue<SettingsRuleView>(
       await client.post('autonomy-rules', scope, { projectRef: { projectId } }), 'autonomy-rules',
     );
   } catch (error) {
     logReadError(error);
     return null;
   }
+}
+
+/** `autonomy-rules`, the Goal names it may need, and each rule's source card. */
+async function readSettingsRules(
+  client: ReturnType<typeof createHostClient>, projectId: string, scope: CoreScope,
+  workspaces: BootstrapReply['workspaces'],
+): Promise<SettingsRules | null> {
+  const view = await readAutonomyRules(client, scope, projectId);
+  if (view === null) return null;
   /* The Goal names and the per-rule source cards do not depend on each other:
      both groups start here and are awaited together. A failed `goals/list` only
      leaves its own Goal names unread, and a failed source read only leaves that
@@ -3039,7 +3332,30 @@ type GoalListRead = { goals: Array<Record<string, unknown>> };
 type ArchivedLineRead = { rows?: unknown[]; nextCursor?: string | null };
 
 /** `decisions/queue`'s value: the counts are taken before paging (§2.11). */
-type QueueCountsRead = { counts?: unknown; capabilities?: unknown };
+type QueueCountsRead = {
+  counts?: unknown; capabilities?: unknown; waitingAnswer?: unknown[]; nextCursor?: string | null;
+};
+
+async function readAdviserQueue(client: ReturnType<typeof createHostClient>, scope: CoreScope) {
+  try {
+    return readyRouteValue<NonNullable<NavData['adviserQueue']>>(
+      await client.post('goals/adviser-queue', scope, {}), 'goals/adviser-queue');
+  } catch (error) {
+    logReadError(error);
+    return null;
+  }
+}
+
+/** A goal without an adopted plan has no graph or recorded phase. */
+async function readNavTaskGraph(client: ReturnType<typeof createHostClient>, scope: CoreScope,
+  goalRef: ReturnType<typeof goalRefIn>) {
+  try {
+    return readyRouteValue<TaskGraph>(await client.post('tasks/query', scope, { goalRef }), 'tasks/query');
+  } catch (error) {
+    if (error instanceof RouteReadError && error.code === 'not_found') return null;
+    throw error;
+  }
+}
 
 /**
  * E3-NAV §2.2/§2.4/§2.7/§2.11: the chrome read of Main and of every board that
@@ -3090,13 +3406,31 @@ export async function readNav(
   const lines = readyRouteValue<unknown>(
     await client.post('lines/list', scope, { workspace: scope }), 'lines/list',
   );
+  const adviserQueue = await readAdviserQueue(client, scope);
   /* The inbox is the workspace's, as the rail's two rows were; a failed count
    * hides the item and is not an error of the page. */
   let queue: QueueCountsRead | null = null;
   try {
-    queue = readyRouteValue<QueueCountsRead>(await client.post('decisions/queue', scope, {
-      workspace: scope, sections: ['waiting_answer', 'notices'], page: { limit: 1 },
-    }), 'decisions/queue');
+    /* 左栏目标行的数按 subject.goalId 数一次全工作区的队列读；第一页的 limit 1 只够
+       藏/显“需要你决定”这一行，数不了每个目标，所以读第一页 100 张卡，有下一页时
+       顺着 `nextCursor` 读完。counts 是分页前取的，每页相同，取第一页；capabilities
+       与 waitingAnswer 合并。 */
+    const pages: QueueCountsRead[] = [];
+    let after: string | null = null;
+    for (let guard = 0; guard < 1000; guard += 1) {
+      const page: QueueCountsRead = readyRouteValue<QueueCountsRead>(await client.post('decisions/queue', scope, {
+        workspace: scope, sections: ['waiting_answer', 'notices'],
+        page: { limit: 100, ...(after === null ? {} : { cursor: after }) },
+      }), 'decisions/queue');
+      pages.push(page);
+      after = page.nextCursor ?? null;
+      if (after === null) break;
+    }
+    queue = {
+      counts: pages[0]?.counts,
+      capabilities: pages.flatMap((page) => Array.isArray(page.capabilities) ? page.capabilities : []),
+      waitingAnswer: pages.flatMap((page) => Array.isArray(page.waitingAnswer) ? page.waitingAnswer : []),
+    };
   } catch {
     queue = null;
   }
@@ -3121,18 +3455,8 @@ export async function readNav(
   const display = selected === null ? null : displays.get(selected) ?? null;
   /* §2.8: the GoalPhase pin is read with the display. `not_found` is a Goal
    * without an adopted Plan (0); any other failure is a read error, not 0. */
-  let phase: unknown;
-  if (selected !== null && readPhase) {
-    try {
-      phase = readyRouteValue<unknown>(
-        await client.post('tasks/query', scope, { goalRef: refOf(selected) }), 'tasks/query',
-      );
-    } catch (error) {
-      if (!(error instanceof RouteReadError) || error.code !== 'not_found') throw error;
-      phase = null;
-    }
-  }
-  const nav = adaptNav({ goals, lines, display, queue, archived, detail, phase, tasks: phase }, selected, scope);
+  const phase = selected !== null && readPhase ? await readNavTaskGraph(client, scope, refOf(selected)) : undefined;
+  const nav = adaptNav({ goals, lines, display, queue, adviserQueue, archived, detail, phase, tasks: phase }, selected, scope);
   for (const failure of nav.selectedDisplay?.facts.reentryFailures ?? []) {
     if (failure.reason !== '') {
       logNavReasonOnce('reentry:' + failure.runRef.runId + ':' + failure.reason, failure.reason);
@@ -3210,13 +3534,35 @@ async function readSnapshotCheckRows(
   }
 }
 
+async function readDecisionRules(client: ReturnType<typeof createHostClient>, scope: CoreScope,
+  pages: DecisionQueueReadV1[]): Promise<Pick<DecideSource, 'rules' | 'saveRuleAnswerAt'>> {
+  const approved = pages.flatMap((page) => [...(page.answeredPendingApplication ?? []), ...(page.history ?? [])])
+    .filter((card) => saveRuleActionOf(card) !== null);
+  if (approved.length === 0) return {};
+  const rules = await readAutonomyRules(client, scope, scope.projectId);
+  if (rules === null) return { rules };
+  const saveRuleAnswerAt: Record<string, string | null> = {};
+  await Promise.all(approved.map(async (card) => {
+    const from = storedRuleOf(card.cardKey, rules)?.approvedFrom;
+    if (!from) return;
+    try {
+      saveRuleAnswerAt[card.cardKey] = (await settingsRuleAnswerOf(client, from.answerMessageRef)).at;
+    } catch (error) {
+      logReadError(error);
+      saveRuleAnswerAt[card.cardKey] = null;
+    }
+  }));
+  return { rules, saveRuleAnswerAt };
+}
+
 export async function readDecisionQueue(
   client: ReturnType<typeof createHostClient>, scope: CoreScope, nav: NavData,
   demand: BoardReadDemand, workspaceRevision: number, readCardDetails = false,
-  readCheckRows = false, readAnswerBody = false,
+  readNodeReviews = false, readCheckRows = false, readAnswerBody = false,
 ): Promise<DecideData> {
+  const done = demand.decideDone === true;
   const sections: Array<'waiting_answer' | 'notices' | 'answered_pending_application' | 'history'> =
-    demand.decideDone === true ? ['answered_pending_application', 'history'] : ['waiting_answer', 'notices'];
+    done ? ['answered_pending_application', 'history'] : ['waiting_answer', 'notices'];
   const pages: DecisionQueueReadV1[] = [];
   let after: string | null = null;
   for (let guard = 0; guard < 1000; guard += 1) {
@@ -3352,6 +3698,67 @@ export async function readDecisionQueue(
       answerBodies[demand.decideAnswer] = asText(material.body);
     }
   }
+  const ruleFacts = done ? await readDecisionRules(client, scope, pages) : {};
+  /* 121-45: every `node_review` card is the Goal's, so the card's body is one
+     `goals/delivery` read per such Goal (and one `files/uncommitted` read for
+     all their files). A failed delivery read stays that card's error; it is
+     never folded into “nothing waits”. nru-work §5 规则 15: a page load reads
+     only the queue; the card body joins the read when that card is open
+     (`nodeReview` demand), so a card-details read alone does not ask for it. */
+  let nodeReviews: Record<string, { delivery: NodeReviewDeliveryRead; files: UncommittedFileV1[] } | null> | undefined;
+  if (readNodeReviews) {
+    const goalIds = [...new Set(pages.flatMap((page) => page.waitingAnswer ?? [])
+      .filter((card) => card.source.kind === 'node_review')
+      .map((card) => asText(asRecord(asRecord(card.subject).goalRef).goalId))
+      .filter((id) => id !== ''))];
+    if (goalIds.length > 0) {
+      nodeReviews = {};
+      for (const id of goalIds) {
+        try {
+          const delivery = readyRouteValue<NodeReviewDeliveryRead>(await client.post('goals/delivery', scope,
+            { goalRef: { aggregateType: 'Goal', projectId: scope.projectId, goalId: id } }), 'goals/delivery');
+          nodeReviews[id] = { delivery, files: [] };
+          /* 截图审裁定乙 3: a draft that failed carries the Host's own (English)
+             reason; the card says it plainly, the reason goes to the console once. */
+          for (const row of delivery.nodes) {
+            if (row.pending && row.draft?.status === 'failed') {
+              logNavReasonOnce('node-draft:' + id + ':' + row.task.taskId + ':' + String(row.reduction?.revision ?? ''),
+                row.draft.failureReason ?? 'the secretary draft failed');
+            }
+          }
+          const goal = asRecord(delivery.goal);
+          const workspaceId = asText(asRecord(goal.workspaceRef).workspaceId) || scope.workspaceId;
+          latestNodeReviews.set(id, {
+            scope: { projectId: scope.projectId, workspaceId },
+            goalRevision: delivery.goal.revision,
+            reductions: new Map(delivery.nodes.filter((row) => row.pending && row.reduction !== null)
+              .map((row) => [row.task.taskId, row.reduction!.revision] as const)),
+          });
+        } catch (error) {
+          logReadError(error);
+          nodeReviews[id] = null;
+        }
+      }
+      const entries: Array<{ workspaceId: string; path: string }> = [];
+      for (const value of Object.values(nodeReviews)) {
+        if (value === null) continue;
+        const workspaceId = asText(asRecord(asRecord(value.delivery.goal).workspaceRef).workspaceId) || scope.workspaceId;
+        for (const row of value.delivery.nodes) {
+          if (!row.pending) continue;
+          for (const file of row.files) entries.push({ workspaceId, path: file.path });
+        }
+      }
+      if (entries.length > 0) {
+        const read = await readUncommittedByWorkspace(client, scope, entries);
+        for (const value of Object.values(nodeReviews)) {
+          if (value === null) continue;
+          const wanted = new Set(value.delivery.nodes.filter((row) => row.pending)
+            .flatMap((row) => row.files.map((file) => file.path)));
+          value.files = read.files.filter((file) => wanted.has(file.path));
+        }
+      }
+    }
+  }
   return adaptDecide({
     nav, scope, workspaceRevision, queue: pages, tasks, candidates, selectedGoalId: nav.selectedGoalId,
     ...(proposalFiles === undefined ? {} : { proposalFiles }),
@@ -3359,8 +3766,10 @@ export async function readDecisionQueue(
     ...(workspaceNames === undefined ? {} : { workspaceNames }),
     ...(checkRows === undefined ? {} : { checkRows }),
     ...(Object.keys(answerBodies).length === 0 ? {} : { answerBodies }),
+    ...ruleFacts,
+    ...(nodeReviews === undefined ? {} : { nodeReviews }),
   }, {
-    tab: demand.decideDone === true ? 'done' : 'open',
+    tab: done ? 'done' : 'open',
     goalFilter: demand.decideGoal ?? null,
     selectedCardKey: demand.decideAnswer ?? null,
     factsOpen: false, step: null, form: {}, lineKey: demand.lineKey ?? null,
@@ -3398,7 +3807,7 @@ export async function readDecide(
   const queueDemand: BoardReadDemand = demand.decideGoal === undefined && goalId !== null
     ? { ...demand, decideGoal: goalId } : demand;
   const queue = await readDecisionQueue(client, scope, navRead.data, queueDemand,
-    registration.workspace.revision, true, true, true);
+    registration.workspace.revision, true, false, true, true);
   /* §2.2 step 8: a card-bearing selected Goal hands its own `tasks/query`
      completion revision to the navigation segment; no separate read. A
      `not_found` read is still a read and keeps the original 0. */
@@ -4133,7 +4542,8 @@ async function readUncommittedPage(
  * other failure still fails the page (B-09).
  */
 export async function readAuxPanel(
-  client: ReturnType<typeof createHostClient>, scope: CoreScope, nav: NavData, demand: AuxDemand & { auxTab: AuxTab },
+  client: ReturnType<typeof createHostClient>, scope: CoreScope, nav: NavData,
+  demand: AuxDemand & { auxTab: AuxTab; diffPaths?: string[] | null },
   commands: { allowed: boolean; runs: Record<string, string | 'gone'> },
 ): Promise<AuxPanelData> {
   const tab = demand.auxTab;
@@ -4247,17 +4657,23 @@ export async function readAuxPanel(
     }
     if (tab === 'diff') {
       const page = await readUncommittedPage(client, scope);
-      const rows = auxChangedRowsOf(page.files);
+      /* 121-45: a node review card shows only that step's files. The filter is on
+         the one `files/uncommitted` answer, not a second read. */
+      const wanted = demand.diffPaths ?? null;
+      const files = wanted === null || page.files === null || page.files.repository !== 'git'
+        ? page.files
+        : { ...page.files, files: page.files.files.filter((file) => wanted.includes(file.path)) };
+      const rows = auxChangedRowsOf(files);
       /* 选中行照画板自己的规则（Main.dc.html）：点过的路径还在清单里就用它，否则第一行；清单外的路径不读。 */
       const row = rows.find((entry) => entry.path === demand.auxPath) ?? rows[0] ?? null;
       let view: AuxDiffView | null = null;
-      if (row !== null && page.files !== null && page.files.repository === 'git') {
+      if (row !== null && files !== null && files.repository === 'git') {
         if (row.added === null) {
           view = auxDiffViewOf(row, null);
         } else {
           try {
             /* 先读 HEAD、再读工作区（readDiffSide）；两侧都读（B2）。 */
-            const before = await readDiffSide(client, scope, row.path, { kind: 'git', commit: page.files.head });
+            const before = await readDiffSide(client, scope, row.path, { kind: 'git', commit: files.head });
             const after = await readDiffSide(client, scope, row.path, { kind: 'working_tree' });
             if (before === 'not_text') {
               view = after === 'not_text' ? auxDiffViewOf(row, 'not_text')
@@ -4275,7 +4691,7 @@ export async function readAuxPanel(
           }
         }
       }
-      return { ...empty, diff: { files: page.files, checkedFirst: page.checkedFirst, rows, view } };
+      return { ...empty, diff: { files, checkedFirst: page.checkedFirst, rows, view } };
     }
     if (tab === 'commands') {
       /* 121-147：和检查轮读同一张已装检查的登记表。 */
@@ -4350,6 +4766,7 @@ async function readPageAux(
     : await readAuxPanel(client, scope, nav, {
       auxTab: demand.auxTab,
       auxPath: demand.auxPath ?? null,
+      diffPaths: demand.auxDiffPaths ?? null,
       detailTaskId: demand.detailTaskId ?? null,
       workOnly: demand.workOnly === true,
       semantic: demand.auxTab === 'arch' && demand.semantic === true,
@@ -4442,7 +4859,7 @@ export async function readMainThread(
   let decisions: DecideData | null = null;
   try {
     decisions = await readDecisionQueue(client, scope, nav, { decideGoal: null }, 0,
-      options.noticeTokens !== false);
+      options.noticeTokens !== false, demand.nodeReview === true);
   } catch {
     decisions = null;
   }
@@ -4591,10 +5008,23 @@ export async function readMain(
   const nav = navRead.data;
   const scope = nav.scope;
   if (scope === null) return { data: null, cursor: navRead.cursor };
-  const [thread, recipientNote] = await Promise.all([
-    readMainThread(client, nav, demand), readRecipient(client, scope, nav),
+  const selected = nav.goals.find((goal) => goal.goalId === nav.selectedGoalId);
+  const currentArchitecture = selected && !selected.hasAdoptedPlan
+    ? client.post('architecture/read', scope, { selection: { kind: 'current' } }) : null;
+  const [thread, recipientNote, autonomyLock] = await Promise.all([
+    readMainThread(client, nav, demand), readRecipient(client, scope, nav), readAutonomyLock(currentArchitecture),
   ]);
   const { pages, decisions, older: cursor, track } = thread;
+  /* 截图审裁定乙 7: opening a node review card reads `goals/delivery` once. The
+     read that first finds the opened card's pending row turns the right panel
+     to that step's Diff in the same read; the board then only switches its
+     tab. It happens once: later reads follow the board's own tab again. */
+  const nodeDiffPaths = demand.nodeDiffGoal ? nodeReviewPathsOf(decisions, demand.nodeDiffGoal) : null;
+  if (nodeDiffPaths !== null) {
+    const diffDemand: BoardReadDemand = { auxTab: 'diff', auxPath: null, auxDiffPaths: nodeDiffPaths,
+      detailTaskId: null, workOnly: false, semantic: false, nodeDiffGoal: null };
+    Object.assign(demand, diffDemand);
+  }
   /* A8: every live Run block this refresh draws is matched against the one
      running-commands read, after the line view's own block is built. */
   const runStepViews: MainRunSteps[] = [];
@@ -4614,7 +5044,12 @@ export async function readMain(
   const mapNav = mapGoal && mapGoal !== nav.selectedGoalId
     ? { ...nav, selectedGoalId: mapGoal, tasks: (decisions?.plans[mapGoal] ?? null) as TaskGraph | null }
     : nav;
-  const aux = await readPageAux(client, boot, scope, mapNav, demand);
+  // Both the menu and the open architecture tab use this refresh's current catalog.
+  const auxClient = currentArchitecture && demand.auxTab === 'arch' ? { ...client,
+    post: (route: string, at: CoreScope, input: unknown) =>
+      route === 'architecture/read' ? currentArchitecture : client.post(route, at, input),
+  } : client;
+  const aux = await readPageAux(auxClient, boot, scope, mapNav, demand);
   /* §2.8/T37: the conversation's current request is the newest root on the
      newest page; read that ORIGINAL root's own feedback, not a round, so the
      request surface can show what the handling changed. `not_found` (the
@@ -4668,10 +5103,35 @@ export async function readMain(
   }
   const data: MainData = adaptMain({
     nav, pages, decisions, older: cursor, track, line, aux, requestFeedback, recipientNote, retry,
-    cardAnswers, noticeSnapshot, noticeSnapshotError,
+    cardAnswers, noticeSnapshot, noticeSnapshotError, autonomyLock,
     settingsHref: settingsHrefOf('Main', location.search),
   });
   return { data, cursor: navRead.cursor };
+}
+
+/** 截图审裁定乙 7: the files of `goalId`'s node under review in this read, or
+ * null while its card has no pending row (the read failed or nothing waits). */
+function nodeReviewPathsOf(decisions: DecideData | null, goalId: string): string[] | null {
+  for (const section of decisions?.sections ?? []) {
+    for (const row of section.rows) {
+      const node = row.goalId === goalId ? row.view?.nodeReview?.row ?? null : null;
+      if (node !== null) return node.files.map((file) => file.path);
+    }
+  }
+  return null;
+}
+
+async function readAutonomyLock(currentArchitecture: Promise<RouteReply> | null) {
+  try {
+    if (currentArchitecture) readyRouteValue(await currentArchitecture, 'architecture/read');
+    return { off: false, tip: '' };
+  } catch (error) {
+    if (error instanceof RouteReadError && error.code === 'not_found') {
+      return { off: true, tip: '第一个方案采用以前不能改档，改了第一次采用会失败；采用以后再改，只影响以后的动作' };
+    }
+    logReadError(error);
+    return { off: true, tip: '暂时读不到项目状态，稍后再试。' };
+  }
 }
 
 /** P2: the one Task row's phase in this read, or '' when the map has no row. */
@@ -5348,8 +5808,23 @@ async function loadTaskMapForGoal(
        from `phase/disposition` (a future intention must stay 未来意图); its
        reason comes from the same row, not from the verdict-less summary. */
     const mapRow = data.tasks.find((task) => task.id === node);
+    /* 121-45: only a Goal that has a node review card pays for `goals/delivery`,
+       and only while a detail is open. A failed read adds nothing (lead 7). */
+    let reviewPending = false;
+    if (decisionCards?.nodeReview === true) {
+      try {
+        const delivery = readyRouteValue<{ nodes?: unknown[] }>(
+          await client.post('goals/delivery', scope, { goalRef: ref }), 'goals/delivery');
+        reviewPending = (Array.isArray(delivery.nodes) ? delivery.nodes : []).some((entry) => {
+          const row = asRecord(entry);
+          return asText(asRecord(row.task).taskId) === node && row.pending === true;
+        });
+      } catch (error) {
+        logReadError(error);
+      }
+    }
     data.detail = await readNodeDetail(client, scope, ref, graph, node,
-      mapRow?.st ?? '', mapRow?.why ?? '');
+      mapRow?.st ?? '', mapRow?.why ?? '', reviewPending);
     if (data.detail !== null) {
       await addTaskDetailFacts(client, scope, ref, graph, node, data.detail);
       try {
@@ -5406,10 +5881,10 @@ async function addTaskDetailFacts(
  * item; it is not an error of the page and never a 0. */
 async function readDecisionCards(
   client: ReturnType<typeof createHostClient>, scope: CoreScope, goalRef: TaskMapGoalRef,
-): Promise<{ n: number; atLeast: boolean } | null> {
+): Promise<{ n: number; atLeast: boolean; nodeReview?: boolean } | null> {
   try {
     return adaptTaskMapDecisionCards(readyRouteValue<TaskMapQueueRead>(await client.post('decisions/queue', scope,
-      { workspace: scope, goalRef, sections: ['waiting_answer'], page: { limit: 1 } }), 'decisions/queue'));
+      { workspace: scope, goalRef, sections: ['waiting_answer'], page: { limit: 100 } }), 'decisions/queue'));
   } catch {
     return null;
   }
@@ -5482,6 +5957,7 @@ async function readNodeDetail(
   client: ReturnType<typeof createHostClient>, scope: CoreScope,
   goalRef: { aggregateType: 'Goal'; projectId: string; goalId: string },
   graph: TaskMapGraphRead, taskId: string, state: string, mapWhy: string,
+  reviewPending = false,
 ): Promise<TaskMapNodeDetailData | null> {
   const found = taskDetailNodeOf(graph, taskId);
   if (found === null) return null;
@@ -5552,7 +6028,8 @@ async function readNodeDetail(
   const changeAt = change === null ? '' : await acceptedAtText(client, scope, goalRef, asRecord(change).setIn);
   return adaptTaskMapDetail(summary, participants, null,
     catalog as Parameters<typeof adaptTaskMapDetail>[3], state, mapWhy, change, changeAt, risks,
-    typeof row.attemptOrdinal === 'number' ? row.attemptOrdinal : null, uncommitted, graph.plan, row);
+    typeof row.attemptOrdinal === 'number' ? row.attemptOrdinal : null, uncommitted, graph.plan, row,
+    reviewPending);
 }
 
 /** Ruling 7: the one write path. Read the real Workspace pin, commit, then let
@@ -5588,6 +6065,65 @@ function writeTextOf(error: unknown): string {
   const code = error instanceof RouteReadError ? error.code : '';
   const reason = error instanceof RouteReadError ? error.reason : '';
   return WRITE_ERROR_TEXT[code + ':' + reason] ?? WRITE_ERROR_TEXT[code] ?? '写入失败。';
+}
+
+async function readMemberSession<T>(client: ReturnType<typeof createHostClient>, scope: CoreScope, ref: LineKey,
+  route: 'sessions/read' | 'sessions/facts'): Promise<T> {
+  try {
+    return readyRouteValue(await client.post(route, scope, ref), route);
+  } catch (error) {
+    logReadError(error);
+    throw new Error(error instanceof RouteReadError && error.code === 'not_found' ? '找不到这条工作线。' : pageTextOf(error));
+  }
+}
+
+function archiveResponsibilities(line: MemberLine, links: SessionWorkLink[]): Array<{ name: string; choice: ArchiveTaskChoiceV1 }> {
+  const tasks: Array<{ name: string; choice: ArchiveTaskChoiceV1 }> = [];
+  for (const { ref, until } of links) {
+    if (until !== null || ref.relation !== 'responsible') continue;
+    const target = ref.target;
+    if (target.kind === 'goal' || target.kind === 'project') continue;
+    if (target.kind === 'module' && line.duty.code !== 'executor') continue;
+    let name = target.kind === 'module' ? '它维护的模块' : '一项工作';
+    if (target.kind === 'task') {
+      const brief = line.responsibleNow.find(({ task }) => task.projectId === target.ref.projectId
+        && task.goalId === target.ref.goalId && task.taskId === target.ref.taskId);
+      if (brief?.phase === 'satisfied' || brief?.disposition === 'cancelled' || brief?.disposition === 'superseded') continue;
+      name = brief?.title || '一项任务';
+    }
+    tasks.push({ name, choice: { target, disposition: { kind: 'drop' } } });
+  }
+  return tasks;
+}
+
+function archiveWriteTextOf(error: unknown): string {
+  if (error instanceof RouteReadError) {
+    if (error.code === 'busy' && error.reason.startsWith('archive_unknown_confirmation_required')) {
+      return '这次执行的结果未知，刷新后在确认框里确认它已停下。';
+    }
+    if (error.code === 'busy' && error.reason.startsWith('archive_wait_disposal_required')) {
+      return '它刚开始等回复，刷新后选怎么处理这个等待。';
+    }
+    if (error.code === 'invalid' && error.reason.startsWith('archive_disposal_required')) {
+      return '它手上又多了没做完的任务，刷新后再选。';
+    }
+  }
+  return writeTextOf(error);
+}
+
+/** 121-45: the node review writes' own words. A stale/conflicting fact is read
+ * again before the person taps; a dropped connection leaves the outcome
+ * unknown, and 再点一次 replays the same request (截图审裁定乙 7); anything else
+ * keeps the one generic wording. “Reviewed elsewhere” is the page's own line. */
+function nodeWriteTextOf(error: unknown, route: 'nodes/commit' | 'nodes/rework'): string {
+  if (!(error instanceof RouteReadError)) return '没收到结果：连接断了，不知道这次成没成。再点一次不会重复提交。';
+  if (error.code === 'source_stale') return '刚变了：你看过以后文件又变了。下面已经重读，再看一遍。';
+  if (error.code === 'revision_conflict') return '刚有变化，再看一遍。';
+  /* Only the node commit's git refusal reads as this line: the raw git words
+     travel as the error's `detail` and are the first line under it. A rework
+     `unavailable` keeps the common write text and carries no `detail`. */
+  if (route === 'nodes/commit' && error.code === 'unavailable') return '提交没成功：';
+  return writeTextOf(error);
 }
 
 function gateWriteTextOf(error: unknown): string {

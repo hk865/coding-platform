@@ -54,6 +54,14 @@ const S = {
       limits: null, expiresAt: null, approvedBy: { kind: 'human', id: 'scene-person' },
       approvedFrom: null, state: 'revoked',
     },
+    {
+      ref: { aggregateType: 'AutonomyRule', projectId: P, ruleId: 'scene-goal-dispatch' }, revision: 1,
+      projectRef: { projectId: P }, actions: ['agent_dispatch'], scope: [{ kind: 'goal', goalRef: GOAL_REF }],
+      limits: { open: {} }, expiresAt: null, approvedBy: { kind: 'human', id: 'scene-person' },
+      approvedFrom: { cardKey: 'scene-card', answerMessageRef: {
+        aggregateType: 'SessionMessage', projectId: P, workspaceId: MAIN, messageId: 'scene-answer',
+      } }, state: 'active',
+    },
   ],
   setRevision: 3,
   limitsRevision: 1,

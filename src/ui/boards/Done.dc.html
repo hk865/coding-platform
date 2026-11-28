@@ -220,7 +220,7 @@ body { margin: 0; background: #1F1F1F; }
     <header class="head">
       <span class="head-title">{{headTitle}}</span>
       <span class="head-sub">秘书（主对话）</span>
-      <span class="head-sub" title="确认目标和第一版方案后，细化、返工、重新检查自动进行；改目标、验收或范围、超出预算或需要升级时会问你">方案确认后自动</span>
+      <sc-if value="{{autonomy}}" hint-placeholder-val="{{ true }}"><span class="head-sub" title="{{autonomyTip}}">{{autonomy}}</span></sc-if>
       <span class="sp"></span>
       <div class="tabs" role="tablist" aria-label="对话视图">
         <button class="{{paneChatCls}}" type="button" role="tab" aria-selected="{{isChat}}" onClick="{{showChat}}">对话</button>
@@ -2731,7 +2731,7 @@ class Component extends DCLogic {
     };
     const selected = nav.selectedDisplay || null;
     const phase = selected ? selected.phase : '';
-    const finished = phase === 'COMPLETED' || phase === 'CANCELLED';
+    const finished = selected && selected.finished;
     const D = data ? data.delivery : null;
     const BLANK = { no_goal: '还没有目标', no_completed_goal: '选一个已完成的目标查看交付' };
     const ds = data && data.blank == null ? data.deliveryState : null;
@@ -2749,7 +2749,7 @@ class Component extends DCLogic {
     const goals = nav.goals.map((g) => ({
       ord: g.ordinal === null || g.ordinal === undefined ? '' : g.ordinal,
       name: g.objective || g.name, sq: 'sq z10 s-' + g.st, sub: g.sub, hasSub: !!g.hasSub,
-      n: g.n, hasN: !!g.hasN, tip: g.tip,
+      n: g.nText, hasN: !!g.hasN, tip: g.tip,
       cls: 'row' + (g.goalId === nav.selectedGoalId ? ' is-on' : ''),
       current: g.goalId === nav.selectedGoalId ? 'true' : null,
       pick: () => { if (typeof A.pickGoal === 'function') A.pickGoal(g.goalId); },
@@ -2969,7 +2969,7 @@ class Component extends DCLogic {
         if (sent.problemOpen) {
           await hold('send', A.reportDeliveryProblem(text));
           entries.push({ goal: goalId, isUser: true, text: '有问题：' + text, t: '' },
-            { goal: goalId, isSys: true, text: '已发给秘书。目标已经完成，会先请你确认一个接续的新目标。', t: '' });
+            { goal: goalId, isSys: true, text: data.problemReceipt, t: '' });
           patch.heldQuoteIds = quotes.map((q) => q.id);
         } else {
           const refs = quotes.map((q) => ({ path: q.path, startLine: q.a, endLine: q.b, snapshot: q.snapText ?? null }));
@@ -3002,6 +3002,7 @@ class Component extends DCLogic {
     return this.auxRenderVals(Object.assign(base, {
       inboxRows: inboxRows, goals: goals, lvr: lvr, rail: rail, members: [],
       headTitle: selectedGoal ? (selectedGoal.objective || selectedGoal.name) : '交付',
+      autonomy: data && data.autonomy, autonomyTip: data && data.autonomyTip,
       isG1: true, isG2: false, isG3: false,
       isChat: (s.pane || 'chat') === 'chat', isTrace: (s.pane || 'chat') === 'trace',
       sampleChat: false, sampleTrace: false,
@@ -4020,6 +4021,7 @@ class Component extends DCLogic {
         { href: 'Main.dc.html', title: '在主对话里查看', sq: 'sq z10 s-waiting', name: '请知悉', n: String(inbox.noticeN) },
       ],
       headTitle: this.goalInfo()[goal].name, isG1: goal === 'g1', isG2: goal === 'g2', isG3: goal === 'g3',
+      autonomy: '方案确认后自动', autonomyTip: '确认目标和第一版方案后，细化、返工、重新检查自动进行；改目标、验收或范围、超出预算或需要升级时会问你',
 
       isChat: (s.pane || 'chat') === 'chat', isTrace: s.pane === 'trace',
       sampleChat: true, sampleTrace: true,

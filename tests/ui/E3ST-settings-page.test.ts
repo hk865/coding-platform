@@ -501,6 +501,9 @@ describe('settings page shell', () => {
       await waitFor(() => workspaceRow(settings.page.root, 'S11 empty') !== undefined);
       expect(findAllClass(settings.page.root, 'rl-empty').map(textOf))
         .toContain('这个工作区没有在平台里装上的检查。');
+      /* lead A3 4: the rule block's empty sentence narrows to dispatch/stop cards; today 的旧句红。 */
+      expect(findAllClass(settings.page.root, 'rl-empty').map(textOf))
+        .toContain('还没有规则。答完派活、叫停的卡时，平台会问你‘以后这类都这样吗’。');
     } finally {
       await settings.page.restore();
     }

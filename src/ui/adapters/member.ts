@@ -133,7 +133,8 @@ export type MemberLine = {
   duty: { code: string; word: string; text: string };
   scopeText: string;
   task: { name: string; st: string; tip: string } | null;
-  status: { live: boolean; advancing: boolean; still: boolean; word: string; dot: string; advText: string };
+  status: { live: boolean; advancing: boolean; still: boolean; word: string; readonly railWord: string; dot: string; advText: string };
+  readonly responsibleNow: Readonly<LineRowV1['responsibleNow']>;
   attempt: { ordinal: number | null; text: string };
   controls: LineControlV1[];
   canPause: boolean;
@@ -704,9 +705,11 @@ export function adaptMemberLine(source: MemberSource, detail: WorkLineDetailV1):
       text: row.duty === 'executor' ? '写代码、跑检查' : '',
     },
     scopeText: scopeParts.join('、'),
+    responsibleNow: row.responsibleNow,
     task,
     status: {
       live,
+      railWord: view.railWord,
       advancing,
       still: !live && !advancing,
       word: settled ? intentWord!.word : cancelLanded ? '已取消，可重新入队' : view.word,

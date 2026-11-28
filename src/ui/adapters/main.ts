@@ -26,13 +26,14 @@ import {
 } from './run-steps.js';
 import { subjectGoalId, adaptDecide, answerBodyViewOf, cardFromOf, cardReplyOf, cardStateWordOf, FAILURE_WORD,
   type DecideCardReply, type DecideData, type DecideRow, type DecisionCardV1, type DecisionQueueReadV1 } from './decide.js';
-import { AUTONOMY_TEXT, goalCauseSentenceOf, taskProgressOf, taskRowIn, taskTitleOf } from './goals.js';
+import { AUTONOMY_EFFECT, AUTONOMY_TEXT, autonomyChoicesOf, FOLLOW_UP_RECEIPT, followUpTextOf,
+  goalCauseSentenceOf, taskProgressOf, taskRowIn, taskTitleOf } from './goals.js';
 import {
   messageBodyKey, messageFlagsOf, runWordOf, type MemberCopySource, type MemberLine, type MemberWriteBasis,
 } from './member.js';
 import type { LineReview } from './line-shared.js';
 import {
-  dutyWordOf, lineNameOfSession, sessionRefAtEdge, type NavData, type NavGoal, type NavGoalFacts, type NavDisplay,
+  dutyWordOf, goalControlsOf, lineNameOfSession, queuePositionText, sessionRefAtEdge, type NavData, type NavGoal, type NavGoalFacts, type NavDisplay,
   type NavRunStopFact,
 } from './nav.js';
 import type { AuxPanelData } from './aux-panel.js';
@@ -222,6 +223,9 @@ export type MainGoal = NavGoal & {
   notices: string[];
 };
 
+/** 121-173: one node review receipt as the conversation draws it. */
+export type MainReceiptRow = { key: string; text: string; time: string };
+
 export type MainData = NavData & {
   /** The rail rows with this Goal's folded notice lines (main/read is one Goal's view). */
   goals: MainGoal[];
@@ -229,6 +233,12 @@ export type MainData = NavData & {
   decisions: DecideData | null;
   /** Time order, oldest first (the prototype draws the newest at the bottom). */
   conversation: MainLogRow[];
+  /** 121-173: the Goal's node review receipts, oldest first, drawn after the
+   * conversation; `[]` also when the read carried none. */
+  receipts: MainReceiptRow[];
+  /** The main read carried no receipt field (no node review owner): the node
+   * card says 回执暂时读不到 instead of drawing an empty conversation. */
+  receiptsUnreadable: boolean;
   recipientNote: string;
   /** The last page's `next`; non-null is what draws “更早”. */
   older: MainPageCursorV1 | null;
@@ -246,7 +256,9 @@ export type MainData = NavData & {
   requestFeedback: MainRequestFeedback | null;
   /** 5.5-4/5.5-5: the Goal bar's reason line and its hover, from this read's
    * `goals/display` facts; the board only binds it. */
-  goalBar: { why: string; tip: string; live: string };
+  goalBar: ReturnType<typeof goalControlsOf> & { why: string; tip: string; live: string; autonomy: string; autoOff: boolean; autoTip: string;
+    choices: ReturnType<typeof autonomyChoicesOf>; autoNote: string };
+  lineInterventionReceipt: string;
   /** 5.5-10: this page may retry the resume it last sent (`boot` keeps that
    * request id and pins; the Host still reports the re-entry failure). */
   retry: boolean;
@@ -322,6 +334,15 @@ export type MainNoticeRead = {
   objects?: readonly unknown[];
 };
 
+/** `main/read`'s node review receipt (`NodeReviewReceiptV1`), narrowed to the words the page draws. */
+export type MainNodeReceipt = {
+  taskRef: { taskId: string; title: string | null };
+  decision: 'committed' | 'acknowledged';
+  sha: string | null;
+  reviewedAt: string;
+  files: number;
+};
+
 /** `main/read`'s value (`MainPageV1`), narrowed to what the page reads. */
 export type MainPageV1 = {
   notices: MainNoticeRead[];
@@ -330,6 +351,9 @@ export type MainPageV1 = {
   cards?: DecisionCardV1[];
   /** The Goal's source requests still without an effective Goal; optional on scene pages that predate it. */
   pendingSourceRequests?: number;
+  /** 121-173: the Goal's node review receipts, oldest first; absent when the
+   * platform has no node review owner. */
+  nodeReceipts?: MainNodeReceipt[];
   next: MainPageCursorV1 | null;
 };
 
@@ -574,6 +598,23 @@ export function conversationOf(pages: readonly MainPageV1[], nav: NavData): Main
   return rows;
 }
 
+/** 121-173: the node review receipts in the conversation's own words, oldest
+ * first (the read already sorts them). A commit names its short id (7
+ * characters, as git writes it); an 认可 made no commit, so it does not say
+ * “已提交” (截图审裁定乙 7、8). */
+export function receiptRowsOf(receipts: readonly MainNodeReceipt[] | undefined): MainReceiptRow[] {
+  if (receipts === undefined) return [];
+  return receipts.map((receipt, index) => {
+    const name = receipt.taskRef.title ?? receipt.taskRef.taskId;
+    const files = String(receipt.files) + ' 个文件';
+    const text = receipt.decision === 'committed'
+      ? '已提交「' + name + '」：' + files + '，提交 ' + (receipt.sha ?? '').slice(0, 7) + '，没有推送'
+      : '已认可「' + name + '」：' + files + '和最近一次提交一样，不用再提交';
+    return { key: receipt.taskRef.taskId + ':' + receipt.reviewedAt + ':' + String(index),
+      text, time: localShortAt(receipt.reviewedAt) };
+  });
+}
+
 /** `lvView`'s day and time cells: `localShortAt` (the one stamp rule) split at
  * its space; `''` stays `''`. Decide's `timeOf` keeps the whole stamp or null. */
 function dayTimeOf(at: string): { day: string; time: string } {
@@ -769,6 +810,7 @@ function resumePendingSentenceOf(fact: { runRef: { runId: string }; intentKind: 
  * the first thing the board draws). */
 export function goalBarTextOf(
   display: NavDisplay | null, facts: NavGoalFacts | null, tasks: TaskGraph | null, working: number,
+  pendingSourceRequests = 0,
 ): { why: string; tip: string; live: string } {
   if (display === null || facts === null) return { why: '', tip: '', live: '' };
   const tip: string[] = [];
@@ -802,13 +844,20 @@ export function goalBarTextOf(
   } else {
     why = '';
   }
+  const position = queuePositionText(facts.queuePosition);
   if (why === '') {
-    why = (working > 0 ? String(working) + ' 条工作线工作中' : '没有工作线在工作')
-      + (facts.resumePending.length > 0 ? '；恢复等待中 ' + String(facts.resumePending.length) + ' 个执行' : '');
+    /* A queued Goal has no line yet: its place in the queue says more than 没有工作线在工作 (w2 shot ruling 1). */
+    const lines = working > 0 ? String(working) + ' 条工作线工作中' : position === '' ? '没有工作线在工作' : '';
+    const resume = facts.resumePending.length > 0 ? '恢复等待中 ' + String(facts.resumePending.length) + ' 个执行' : '';
+    why = [lines, resume].filter(Boolean).join('；');
   }
   const live = facts.liveRuns.length === 0 ? ''
     : '会停下的执行：' + facts.liveRuns.map((run) => '「' + taskNameOfRun(tasks, run.runId) + '」').join('、');
-  return { why, tip: tip.join('\n'), live };
+  /* After the reason: the queue position, the 9-2 relation and the later requests. The bar's one line cuts
+     them off at its width, so the hover repeats them in full (w2 shot ruling 1). */
+  const extras = [position, followUpTextOf(facts.followsCompletedGoal, facts.succeededBy),
+    pendingSourceRequests > 0 ? '之后加的工作：' + pendingSourceRequests + ' 条请求等你确认' : ''].filter(Boolean);
+  return { why: [why, ...extras].filter(Boolean).join(' · '), tip: [...tip, ...extras].join('\n'), live };
 }
 
 /** The fan-out receipt's narrow read shape, declared here at the JSON edge as
@@ -1325,6 +1374,7 @@ export function adaptMain(input: {
   line?: MainLineRecord | null; aux?: AuxPanelData | null;
   requestFeedback: MainRequestFeedback | null;
   recipientNote?: string;
+  autonomyLock?: { off: boolean; tip: string };
   retry?: boolean;
   /** M2: the one on-demand answer body this read fetched, by cardKey; `null`
    * is that read's failure, absent is not read. */
@@ -1341,6 +1391,9 @@ export function adaptMain(input: {
     notices: notices.filter((notice) => subjectGoalId(notice.subject) === goal.goalId).map((notice) => notice.summary),
   }));
   const display = input.nav.selectedDisplay;
+  const selected = goals.find((goal) => goal.goalId === input.nav.selectedGoalId);
+  const lineGoal = goals.find((goal) => goal.goalId === input.line?.line.goalId);
+  const linePhase = lineGoal?.displayPhase ?? lineGoal?.phase;
   const folds = foldRowsOf({
     nav: input.nav, pages: input.pages, decisions: input.decisions, page,
     cardAnswers: input.cardAnswers ?? {}, noticeSnapshot: input.noticeSnapshot,
@@ -1349,10 +1402,20 @@ export function adaptMain(input: {
   return {
     ...input.nav,
     goals,
-    goalBar: goalBarTextOf(display, display === null ? null : display.facts, input.nav.tasks, input.nav.counts.working),
+    goalBar: {
+      ...goalControlsOf(display),
+      ...goalBarTextOf(display, display?.facts ?? null, input.nav.tasks, input.nav.counts.working, page?.pendingSourceRequests),
+      autonomy: selected ? AUTONOMY_TEXT[selected.autonomy] : '',
+      choices: selected ? autonomyChoicesOf(selected.autonomy) : [], autoNote: AUTONOMY_EFFECT,
+      autoOff: display?.phase === 'CANCELLED' || input.autonomyLock?.off === true,
+      autoTip: display?.phase === 'CANCELLED' ? '目标已取消，不能改档' : input.autonomyLock?.tip ?? '',
+    },
+    lineInterventionReceipt: linePhase === 'COMPLETED' || linePhase === 'ACCEPTED_PARTIAL' ? FOLLOW_UP_RECEIPT : '',
     retry: input.retry === true,
     decisions: input.decisions,
     conversation: conversationOf(input.pages, input.nav),
+    receipts: receiptRowsOf(page?.nodeReceipts),
+    receiptsUnreadable: page !== null && page.nodeReceipts === undefined,
     recipientNote: input.recipientNote ?? '',
     older: input.older,
     track: input.track,

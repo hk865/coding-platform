@@ -25,7 +25,7 @@ import type { UncommittedFileListV1, UncommittedFileV1 } from '../../contracts/w
 import type { CheckHostActor } from '../../contracts/verification.js';
 import { asText } from '../values.js';
 import { goalHref, type NavData } from './nav.js';
-import { goalTaskIdsOf, taskProgressOf } from './goals.js';
+import { AUTONOMY_TEXT, autonomyChoicesOf, FOLLOW_UP_RECEIPT, goalTaskIdsOf, taskProgressOf } from './goals.js';
 import type { AuxPanelData } from './aux-panel.js';
 import { splitWorkspacePath } from '../../contracts/workspace-path.js';
 import { briefRowsOf } from './member.js';
@@ -201,6 +201,9 @@ export type DoneDeliveryCard = {
 
 export type DoneData = {
   nav: NavData;
+  autonomy: string;
+  autonomyTip: string;
+  problemReceipt: string;
   /** C1: the right panel's current tab read (`readPageAux`), `null` when closed. */
   aux: AuxPanelData | null;
   /** C3: the main workspace's paths this Goal changed, for the architecture map's 当前工作. */
@@ -579,6 +582,9 @@ export function adaptDone(source: DoneSource): DoneData {
     : nav.goals.length === 0 ? 'no_goal' : 'no_completed_goal';
   return {
     nav,
+    autonomy: goal ? AUTONOMY_TEXT[goal.autonomy] : '',
+    autonomyTip: goal ? autonomyChoicesOf(goal.autonomy).find((choice) => choice.on)?.desc ?? '' : '',
+    problemReceipt: FOLLOW_UP_RECEIPT,
     aux: source.aux,
     archChanged: source.changeScope.files
       .map((file) => splitWorkspacePath(file.path))

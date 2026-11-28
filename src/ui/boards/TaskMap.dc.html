@@ -625,6 +625,7 @@ textarea.dc-input { min-height: 52px; }
             </button>
           </div>
           <p class="d-state"><span class="{{det.tx}}">{{det.word}}</span>{{det.why}}</p>
+          <sc-if value="{{det.reviewPending}}" hint-placeholder-val="{{ false }}"><p class="d-state">{{det.reviewPendingText}}</p></sc-if>
           <sc-if value="{{det.hasPendingWork}}" hint-placeholder-val="{{ false }}"><p class="d-state"><button class="btn-text" type="button" onClick="{{det.pendingWorkGo}}">{{det.pendingWorkText}}</button></p></sc-if>
           <sc-if value="{{det.hasAt}}" hint-placeholder-val="{{ false }}"><p class="d-state dg-at">{{det.atTime}}：<span class="{{det.atTx}}">{{det.atWord}}</span>{{det.atWhy}}</p></sc-if>
           <dl class="d-dl">
@@ -3234,6 +3235,8 @@ class Component extends DCLogic {
     out.acts = [];
     const grp = (k, items, text) => ({ k: k, items: items, files: [], lines: [], hasText: !!text, text: text || '' });
     const real = n.kind === 'task' && data.detailFor === String(id).replace(/^task:/, '') && data.detail ? data.detail : null;
+    out.reviewPending = !!(real && real.reviewPending);
+    out.reviewPendingText = real ? real.reviewPendingText : '';
     if (n.kind === 'task') {
       out.sq = 'sq ' + this.sqAt(n.st);
       out.agent = real && real.hasOwner ? real.owner : this.taskAgent(n);

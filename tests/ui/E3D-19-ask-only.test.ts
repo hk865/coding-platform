@@ -104,7 +104,10 @@ const answerBox = (root: FakeElement): FakeElement | undefined =>
 /* Lead 11-25 (fix 2/3/4, items 1 and 4): a card's pick, words and annotations
    are kept by its cardKey. The card the page shows on opening answers without
    a click on its row; answered, it leaves the queue and the card the page falls
-   to shows its own empty inputs; words on a card stay on it across a close. */
+   to shows its own empty inputs; words on a card stay on it across a close.
+   A3 (save-rule start brief §1, §5): an approved dispatch or stop card now stays
+   on screen to ask about a rule instead of leaving at once, so this case answers
+   拒绝, which still leaves the queue at once; the ask after 批准 is A3-save-rule T1's. */
 it('Q3 the card shown on opening answers at once, and its pick and words stay on that card', async () => {
   const { p1 } = await openT33();
   const { page, log } = await bootE3N(p1.world, 'Decide');
@@ -113,8 +116,8 @@ it('Q3 the card shown on opening answers at once, and its pick and words stay on
     await settle(() => card(page.root) !== undefined, 2_000);
     const first = cardPos(page.root);
     const option = descendants(card(page.root)!).find((element) => element.tagName.toLowerCase() === 'button'
-      && hasClass(element, 'opt-top'));
-    expect(option, 'the opening card has options').toBeDefined();
+      && hasClass(element, 'opt-top') && textOf(element) === '拒绝');
+    expect(option, 'the opening card offers 拒绝').toBeDefined();
     click(option!);
     await settle(() => onOptions(page.root).length === 1, 1_000);
     /* 具名改坏: 选中项仍只认 `s.dec === cur.key`；打开页面时显示的卡点选项不亮，本行红。 */

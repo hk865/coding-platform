@@ -14,7 +14,7 @@
 import { asRecord, asText } from '../values.js';
 import type { AuxPanelData } from './aux-panel.js';
 import { goalDisplayState, lineNameOf, stopWordOf, type GoalDisplayPhaseCode } from './task-map.js';
-import { completionRevisionOf } from './nav.js';
+import { completionRevisionOf, goalSuccessorsOf, type NavContinuationFact } from './nav.js';
 import type { DecisionSelectionV1, GoalAutonomyV1 } from '../../contracts/goal-decisions.js';
 import type { GoalRef } from '../../contracts/ledger.js';
 import type { TaskGraph, TaskRow } from '../../contracts/task-graph.js';
@@ -43,6 +43,8 @@ export type GoalsGoal = {
   order: number;
   autonomy: GoalAutonomyV1;
   waitForGoalRef: GoalRef | null;
+  followsCompletedGoal: GoalRef | null;
+  succeededBy: NavContinuationFact[];
   /** The `goals/display` phase when the list phase was null; null stays null. */
   displayPhase: string | null;
   statusWord: string;
@@ -189,6 +191,8 @@ type GoalBase = {
   order: number;
   autonomy: GoalAutonomyV1;
   waitForGoalRef: GoalRef | null;
+  followsCompletedGoal: GoalRef | null;
+  succeededBy: NavContinuationFact[];
   displayPhase: string | null;
 };
 
@@ -207,12 +211,36 @@ export const AUTONOMY_TEXT: Record<GoalAutonomyV1, string> = {
   every_step: '每一步都等你确认',
 };
 
+export const AUTONOMY_EFFECT = '改了只影响以后的动作；已经在等你的派活或叫停仍逐条等你。';
+export const FOLLOW_UP_RECEIPT = '已发给秘书。目标已经完成，会先请你确认一个接续的新目标。';
+
+const AUTONOMY_DESC: Record<GoalAutonomyV1, string> = {
+  after_plan_confirmation: '确认目标卡和第一版方案后，细化、返工、重新检查自动进行；改目标、验收或范围、超出预算或需要升级时会问你。',
+  every_step: '每个任务开始前问你；返工、重新检查也先问你；改目标、验收或范围时问你。',
+};
+
+export function autonomyChoicesOf(current: GoalAutonomyV1) {
+  return (Object.keys(AUTONOMY_TEXT) as GoalAutonomyV1[]).map((key) => ({
+    key, label: AUTONOMY_TEXT[key], desc: AUTONOMY_DESC[key], on: key === current,
+  }));
+}
+
 function worstState(a: string, b: string): string {
   return WORST_ORDER.indexOf(a) <= WORST_ORDER.indexOf(b) ? a : b;
 }
 
 function ordinalLabel(ordinal: number | null, objective: string): string {
   return ordinal === null ? objective : String(ordinal);
+}
+
+export function followUpTextOf(previous: Pick<NavContinuationFact, 'ordinal' | 'name'> | null,
+  successors: readonly NavContinuationFact[]): string {
+  const label = (goal: Pick<NavContinuationFact, 'ordinal' | 'name'>) =>
+    (goal.ordinal === null ? '' : '目标 ') + ordinalLabel(goal.ordinal, goal.name);
+  const parts: string[] = [];
+  if (previous) parts.push('接着' + label(previous) + (previous.ordinal === null ? '' : ' ') + '之后加的工作');
+  if (successors.length) parts.push('之后的工作在' + successors.map(label).join('、'));
+  return parts.join(' · ');
 }
 
 /** A `null`/unknown display phase has no state; the page shows 状态未读 and never
@@ -439,6 +467,7 @@ export function goalOrderOf(orderById: ReadonlyMap<string, number>, id: string):
 export function adaptGoals(input: GoalsInput, selected: string | null): GoalsData {
   const goalList = asRecord(input.goals);
   const rawRows = Array.isArray(goalList.goals) ? goalList.goals : [];
+  const successors = goalSuccessorsOf(rawRows);
   const displays = input.displays ?? {};
   const records = rawRows.map((entry) => asRecord(entry))
     .map((row, index) => ({ row, order: typeof row.order === 'number' ? row.order : index }))
@@ -461,6 +490,8 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
       objective: asText(row.objective),
       order,
       autonomy: autonomy as GoalAutonomyV1,
+      followsCompletedGoal: (row.followsCompletedGoal ?? null) as GoalRef | null,
+      succeededBy: successors.get(id) ?? [],
       waitForGoalRef: row.waitForGoalRef === null || row.waitForGoalRef === undefined
         ? null : asRecord(row.waitForGoalRef) as unknown as GoalRef,
       displayPhase,
@@ -633,6 +664,9 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
       line += ' · 等目标 ' + ordinalLabel(target?.ordinal ?? null, target?.objective ?? waitId) + ' 完成';
     }
     if (wait.waiting) line += ' · 在等回复或新进展';
+    const previous = goal.followsCompletedGoal && byId.get(goal.followsCompletedGoal.goalId);
+    const relation = followUpTextOf(previous ? { ordinal: previous.ordinal, name: previous.objective } : null, goal.succeededBy);
+    if (relation) line += ' · ' + relation;
     const rows = taskRowsOf(graph);
     const progress = taskProgressOf(graph);
     const changed = new Set(rows.flatMap((row) => plannedFilesOf(row))).size;
@@ -650,6 +684,8 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
       order: goal.order,
       autonomy: goal.autonomy,
       waitForGoalRef: goal.waitForGoalRef,
+      followsCompletedGoal: goal.followsCompletedGoal,
+      succeededBy: goal.succeededBy,
       displayPhase: goal.displayPhase,
       statusWord,
       st,

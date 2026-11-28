@@ -8,8 +8,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { sceneLine } from './scene-line.mjs';
+import { adviserQueueReply } from './Goals.scene.mjs';
 
 const HAVE = JSON.parse(readFileSync(new URL('./Plan.scene.json', import.meta.url), 'utf8'));
+HAVE.routes['goals/adviser-queue'] = adviserQueueReply(HAVE.routes.bootstrap.workspaces[0].scope.projectId);
 /* 5b's right panel reads, answered as the Main scene answers them (the same e3w-scene workspace). */
 const MAIN = JSON.parse(readFileSync(new URL('./Main.scene.json', import.meta.url), 'utf8'));
 const AUX = ['graph/hover', 'architecture/read', 'architecture/work-scope', 'files/list',
@@ -100,6 +102,7 @@ const GOALS = {
 };
 const SOURCE_REQUEST = MR.value.requests.find((request) => request.requestRoot.queryJobId === 'scene-req-1');
 SOURCE_REQUEST.source = { goalRef: { goalId: DONE_GOAL.ref.goalId } };
+SOURCE_REQUEST.rounds[0].goalCardDrafts[0].draft.autonomy = 'every_step';
 const PLAN_NOTICE = (goalId) => ({ itemKey: `deviation-notice:${goalId}:scene`, category: 'plan_notice',
   subject: { kind: 'goal', goalRef: { aggregateType: 'Goal', projectId: 'e3w-scene', goalId } },
   position: { kind: 'commit', cursor: 'c0000000002', itemKey: `deviation-notice:${goalId}:scene` },

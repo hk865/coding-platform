@@ -206,7 +206,7 @@ export type SettingsRoleLimits = { revision: number; rows: SettingsRoleLimitRow[
 
 /** 7D2 §5 lead's action words. The record makes a new `RuleActionV1` a type error
  *  instead of a wordless rule row. */
-const RULE_ACTION_TEXT: Record<RuleActionV1, string> = {
+export const RULE_ACTION_TEXT: Record<RuleActionV1, string> = {
   refine_future: '范围内细化',
   system_requeue: '系统自动重新入队',
   agent_requeue: 'agent 发起的返工',

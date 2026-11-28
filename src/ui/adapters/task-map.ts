@@ -122,7 +122,7 @@ export type TaskMapData = {
   /** Ruling 4: present only after the track is opened. */
   time?: TaskMapTimeData;
   /** This Goal's waiting decision cards (HO:2051); null when unread or none. */
-  decisionCards?: { n: number; atLeast: boolean } | null;
+  decisionCards?: { n: number; atLeast: boolean; nodeReview?: boolean } | null;
   /** `graph/hover` `modules[]`: moduleId → name, the 模块 group names (no id reaches the page). */
   moduleNames?: Record<string, string>;
   /** D42-2: the unclaimed anchor total for 需要关注; null when there is none. */
@@ -166,6 +166,8 @@ export function runningCommandsByTask(
 export type TaskMapQueueRead = {
   counts?: { waitingAnswer?: unknown };
   capabilities?: Array<{ source?: unknown; availability?: unknown }>;
+  /** The first page's cards; `node_review` marks this Goal's review card. */
+  waitingAnswer?: Array<{ source?: { kind?: unknown } }>;
 };
 
 /* The eleven notice-only categories (`NoticeCategoryV1`, without `note_review`):
@@ -192,10 +194,14 @@ export function decisionCardCountPartial(read: TaskMapQueueRead | null): boolean
 /** HO:2051: the number of this Goal's cards waiting for an answer; a zero or
  * an unreadable count is no item (a complete 0 needs nothing, a partial 0 is
  * no fact). */
-export function adaptTaskMapDecisionCards(read: TaskMapQueueRead | null): { n: number; atLeast: boolean } | null {
+export function adaptTaskMapDecisionCards(read: TaskMapQueueRead | null): { n: number; atLeast: boolean; nodeReview?: boolean } | null {
   const n = asRecord(asRecord(read).counts).waitingAnswer;
   if (typeof n !== 'number' || n <= 0) return null;
-  return { n, atLeast: decisionCardCountPartial(read) };
+  /* The field is present only when this Goal's card is a node review card, so
+     an existing card-only caller's answer keeps its old shape. */
+  const nodeReview = (Array.isArray(read?.waitingAnswer) ? read.waitingAnswer : [])
+    .some((card) => asText(card?.source?.kind) === 'node_review');
+  return { n, atLeast: decisionCardCountPartial(read), ...(nodeReview ? { nodeReview: true } : {}) };
 }
 
 /** Ruling item 2: the ten formal display phases, worded as the board's own goal
@@ -216,10 +222,9 @@ export function goalDisplayState(phase: GoalDisplayPhaseCode): { st: string; wor
   }[phase];
 }
 
-/** Ruling item 2 and ruling 8: a Goal is finished in the display state only when
- * it is completed or cancelled; `desiredState` is not the display. */
+/** Only the display phase settles whether a Goal has ended. */
 export function isFinishedGoalDisplayPhase(phase: GoalDisplayPhaseCode): boolean {
-  return phase === 'COMPLETED' || phase === 'CANCELLED';
+  return phase === 'COMPLETED' || phase === 'ACCEPTED_PARTIAL' || phase === 'CANCELLED';
 }
 
 /** Ruling item 6's task words: the TaskRow phase plus the adopted execution intent.
@@ -939,6 +944,10 @@ export type TaskMapOverlapGate = {
 };
 export type TaskMapNodeDetailData = {
   id: string; word: string; why: string;
+  /** 121-45: this Task is done and waits for the person's review; the map square
+   * stays 已满足, the detail adds the one sentence. */
+  reviewPending: boolean;
+  reviewPendingText: string;
   workspaceId: string; awaitingStart: boolean;
   moduleNames: Record<string, string>; overlapGates: TaskMapOverlapGate[];
   stageName: string;
@@ -1290,6 +1299,9 @@ export function adaptTaskMapDetail(
   currentPlan: unknown = null,
   /** The `tasks/query` Task row read at this place; the stop Run is worded against it. */
   taskRow: Record<string, unknown> | null = null,
+  /** 121-45: this Task sits in the Goal's pending node review rows; only the
+   * detail says so, the map square keeps its satisfied state. */
+  reviewPending = false,
 ): TaskMapNodeDetailData | null {
   const task = summary.task;
   if (task === null) return null;
@@ -1620,6 +1632,7 @@ export function adaptTaskMapDetail(
   const cardStatus = cardParts.join(' · ');
   return {
     id, word, why: mapWhy !== '' ? mapWhy : detailWhy(task),
+    reviewPending, reviewPendingText: reviewPending ? '做完了，等你审' : '',
     workspaceId: taskWorkspaceId,
     awaitingStart: (task.phase === 'pending' || task.phase === 'ready')
       && disposition !== 'cancelled' && disposition !== 'superseded',

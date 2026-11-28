@@ -12,6 +12,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=Noto+Sans+SC:wght@400;500&display=swap">
 <style>
 body { margin: 0; background: #1F1F1F; }
+.head .menu.at-left { left: 0; right: auto; width: min(300px, 85vw); }
+.head .menu-item.two { height: auto; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; white-space: normal; text-align: left; }
+.head .mi-t { display: inline-flex; align-items: center; gap: 6px; }
+.head .mi-d { color: var(--text-3); font-size: 12px; }
+.head .menu-item[aria-disabled="true"] { opacity: .55; }
+.goalbar:has(.accept-partial) { flex-wrap: wrap; height: auto; min-height: 32px; row-gap: 2px; }
+.btn.accept-partial[aria-disabled="true"] { opacity: .45; }
 /* G2: the strip (spacing, 88px file-name cap, overflow), the 草稿里 n 条引用 line, the ≤ 1240px split shell and the
    detail's file rows that open (.d-fline, .d-file.is-link) are kit.css §15.10 (consistency pass) */
 /* review pass (2026-10-05), Main only; candidates for kit.css §15 (the lead decides): */
@@ -241,7 +248,26 @@ textarea.dc-input { min-height: 52px; }
     <header class="head">
       <span class="head-title">{{headTitle}}</span>
       <span class="head-sub">秘书（主对话）</span>
-      <span class="head-sub" title="确认目标和第一版方案后，细化、返工、重新检查自动进行；改目标、验收或范围、超出预算或需要升级时会问你">方案确认后自动</span>
+      <sc-if value="{{sampleAutonomy}}" hint-placeholder-val="{{ false }}"><span class="head-sub">{{sampleAutonomy}}</span></sc-if>
+      <sc-if value="{{gb.auto.label}}" hint-placeholder-val="{{ true }}">
+        <div class="menu-wrap" onKeyDown="{{gb.auto.key}}">
+          <button class="btn btn-sm" type="button" onClick="{{gb.auto.toggle}}" title="{{gb.auto.desc}}" aria-haspopup="menu" aria-expanded="{{gb.auto.open}}">
+            {{gb.auto.label}}<svg class="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg>
+          </button>
+          <sc-if value="{{gb.auto.open}}" hint-placeholder-val="{{ false }}">
+            <div class="menu at-left" role="menu" aria-label="自治档位">
+              <sc-for list="{{gb.auto.items}}" as="mi" hint-placeholder-count="2">
+                <button class="{{mi.cls}}" type="button" role="menuitemradio" aria-checked="{{mi.on}}" aria-disabled="{{mi.off}}" title="{{mi.tip}}" onClick="{{mi.pick}}">
+                  <span class="mi-t">{{mi.label}}<sc-if value="{{mi.on}}" hint-placeholder-val="{{ false }}"><svg class="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.25 8.5 3 3 6.5-7"></path></svg></sc-if></span>
+                  <span class="mi-d">{{mi.desc}}</span>
+                </button>
+              </sc-for>
+              <span class="menu-note">{{gb.auto.note}}</span>
+              <sc-if value="{{gb.auto.error}}" hint-placeholder-val="{{ false }}"><span class="menu-note" role="alert"><span class="tx-failed">{{gb.auto.error}}</span></span></sc-if>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
       <span class="sp"></span>
       <div class="tabs" role="tablist" aria-label="对话视图">
         <button class="{{paneChatCls}}" type="button" role="tab" aria-selected="{{isChat}}" onClick="{{showChat}}">对话</button>
@@ -774,6 +800,9 @@ textarea.dc-input { min-height: 52px; }
                 取消
               </button>
             </sc-if>
+            <sc-if value="{{gb.accept.show}}" hint-placeholder-val="{{ false }}">
+              <button class="btn btn-sm accept-partial" type="button" onClick="{{gb.accept.ask}}" aria-disabled="{{gb.accept.off}}" title="{{gb.accept.tip}}">接受现有结果、结束目标</button>
+            </sc-if>
             <sc-if value="{{gb.hasRetry}}" hint-placeholder-val="{{ false }}">
               <button class="{{gb.retryCls}}" type="button" onClick="{{gb.retry}}" title="{{gb.retryTip}}" aria-disabled="{{gb.retryOff}}">重试恢复</button>
             </sc-if>
@@ -796,6 +825,21 @@ textarea.dc-input { min-height: 52px; }
             </div>
           </div>
         </sc-if>
+
+        <sc-if value="{{gb.accept.confirm}}" hint-placeholder-val="{{ false }}">
+          <div class="decision" role="alertdialog" aria-label="接受现有结果、结束目标" onKeyDown="{{gb.accept.key}}">
+            <div class="dc-field">
+              <label for="partial-reason">接受现有结果的理由</label>
+              <textarea id="partial-reason" class="dc-input" rows="2" value="{{gb.accept.reason}}" onChange="{{gb.accept.onReason}}" disabled="{{gb.accept.busy}}"></textarea>
+            </div>
+            <sc-if value="{{gb.accept.error}}" hint-placeholder-val="{{ false }}"><p class="dc-line" role="alert"><span class="tx-failed">{{gb.accept.error}}</span></p></sc-if>
+            <div class="dc-foot">
+              <button class="btn btn-sm first" type="button" onClick="{{gb.accept.keep}}" onKeyDown="{{gb.accept.key}}" ref="{{gb.accept.keepRef}}" disabled="{{gb.accept.busy}}">先不结束</button>
+              <button class="btn btn-sm btn-primary" type="button" onClick="{{gb.accept.go}}" aria-disabled="{{gb.accept.goOff}}" disabled="{{gb.accept.goOff}}" title="{{gb.accept.tip}}">确认结束目标</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{gb.accept.barError}}" hint-placeholder-val="{{ false }}"><p class="dc-line" role="alert"><span class="tx-failed">{{gb.accept.barError}}</span></p></sc-if>
 
         <sc-if value="{{gb.copy.show}}" hint-placeholder-val="{{ false }}">
           <div class="decision" role="alertdialog" aria-label="确认重新入队" onKeyDown="{{gb.copy.key}}">
@@ -832,14 +876,63 @@ textarea.dc-input { min-height: 52px; }
               <span class="pos">{{dc.pos}}</span>
               <a class="btn-text" href="{{dc.allHref}}" title="“需要你决定”页：全部目标的待处理和已处理">全部</a>
               <sc-if value="{{dc.hasNext}}" hint-placeholder-val="{{ false }}">
-                <button class="btn btn-icon btn-sm" type="button" onClick="{{dc.next}}" aria-label="下一条" title="下一条">
+                <button class="btn btn-icon btn-sm" type="button" onClick="{{dc.next}}" aria-label="下一条" title="下一条" aria-disabled="{{dc.busyOff}}">
                   <svg class="ico sm" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"></path></svg>
                 </button>
               </sc-if>
-              <button class="btn btn-icon btn-sm" type="button" onClick="{{dc.close}}" aria-label="稍后处理" title="稍后处理">
+              <button class="btn btn-icon btn-sm" type="button" onClick="{{dc.close}}" aria-label="稍后处理" title="稍后处理" aria-disabled="{{dc.busyOff}}">
                 <svg class="ico sm" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"></path></svg>
               </button>
             </div>
+            <sc-if value="{{dc.nr.show}}" hint-placeholder-val="{{ false }}">
+              <p class="dc-title">{{dc.nr.title}}</p>
+              <p class="dc-line">{{dc.nr.line}}</p>
+              <sc-if value="{{dc.nr.filesShow}}" hint-placeholder-val="{{ true }}">
+                <div class="dc-files">
+                  <sc-for list="{{dc.nr.files}}" as="f" hint-placeholder-count="2">
+                    <button class="frow" type="button" onClick="{{f.go}}" title="{{f.path}}">
+                      <span class="fname">{{f.name}}</span><span class="fdir">{{f.dir}}</span>
+                      <span class="fmeta">{{f.lines}}</span>
+                      <sc-if value="{{f.hasChanged}}" hint-placeholder-val="{{ false }}"><span class="tx-decide">刚变了</span></sc-if>
+                      <sc-if value="{{f.hasNote}}" hint-placeholder-val="{{ false }}"><span class="t3">{{f.note}}</span></sc-if>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{dc.nr.noteShow}}" hint-placeholder-val="{{ true }}">
+                <div class="dc-field">
+                  <label for="dc-nr-note">{{dc.nr.noteLabel}}</label>
+                  <textarea id="dc-nr-note" class="dc-input" rows="2" value="{{dc.nr.note}}" onChange="{{dc.nr.onNote}}" disabled="{{dc.nr.noteDisabled}}"></textarea>
+                </div>
+              </sc-if>
+              <p class="dc-line">{{dc.nr.draftNote}}</p>
+              <sc-if value="{{dc.nr.nextShow}}" hint-placeholder-val="{{ false }}"><p class="dc-line">{{dc.nr.next}}</p></sc-if>
+              <sc-if value="{{dc.nr.reworkOpen}}" hint-placeholder-val="{{ false }}">
+                <div class="dc-field">
+                  <label for="dc-nr-reason">哪里不对</label>
+                  <textarea id="dc-nr-reason" class="dc-input" rows="2" maxlength="2000" placeholder="写哪里不对，退回时交给秘书" value="{{dc.nr.reason}}" onChange="{{dc.nr.onReason}}" disabled="{{dc.nr.reasonDisabled}}"></textarea>
+                </div>
+              </sc-if>
+              <sc-if value="{{dc.nr.errorShow}}" hint-placeholder-val="{{ false }}"><p class="dc-line"><span class="tx-failed">{{dc.nr.error}}</span></p></sc-if>
+              <sc-if value="{{dc.nr.errorDetailShow}}" hint-placeholder-val="{{ false }}"><p class="dc-line">{{dc.nr.errorDetail}}</p></sc-if>
+              <div class="dc-foot">
+                <button class="btn btn-sm first {{dc.nr.askCls}}" type="button" onClick="{{dc.ask}}" title="{{dc.nr.askTip}}" aria-disabled="{{dc.nr.askOff}}">
+                  <svg class="ico sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 3.25h10.5v7.25H8l-3 2.5v-2.5H2.75Z"></path></svg>
+                  问秘书
+                </button>
+                <button class="btn btn-sm btn-line {{dc.nr.reworkCls}}" type="button" onClick="{{dc.nr.reworkStart}}" title="{{dc.nr.reworkTip}}" aria-disabled="{{dc.nr.reworkOff}}">退回去改</button>
+                <sc-if value="{{dc.nr.reworkOpen}}" hint-placeholder-val="{{ false }}">
+                  <button class="btn btn-sm" type="button" onClick="{{dc.nr.reworkBack}}">返回</button>
+                  <button class="{{dc.nr.reworkGoCls}}" type="button" onClick="{{dc.nr.reworkGo}}" title="{{dc.nr.reworkGoTip}}" aria-disabled="{{dc.nr.reworkGoOff}}">{{dc.nr.reworkGoLabel}}</button>
+                </sc-if>
+                <sc-if value="{{dc.nr.primaryShow}}" hint-placeholder-val="{{ true }}">
+                  <button class="{{dc.nr.primaryCls}}" type="button" onClick="{{dc.nr.primaryGo}}" title="{{dc.nr.primaryTip}}" aria-disabled="{{dc.nr.primaryOff}}">{{dc.nr.primaryLabel}}</button>
+                </sc-if>
+              </div>
+              <sc-if value="{{dc.nr.retryShow}}" hint-placeholder-val="{{ false }}"><button class="btn-text" type="button" onClick="{{dc.nr.retry}}">重试</button></sc-if>
+              <sc-if value="{{dc.nr.receiptShow}}" hint-placeholder-val="{{ false }}"><p class="dc-line"><span class="tx-failed">{{dc.nr.receiptError}}</span></p></sc-if>
+            </sc-if>
+            <sc-if value="{{dc.nr.plain}}" hint-placeholder-val="{{ true }}">
             <p class="dc-title">{{dc.title}}</p>
             <p class="dc-line">{{dc.line}}</p>
             <sc-if value="{{dc.hasAnswerBox}}" hint-placeholder-val="{{ false }}">
@@ -892,6 +985,7 @@ textarea.dc-input { min-height: 52px; }
                 <button class="{{dc.primaryCls}}" type="button" onClick="{{dc.primaryGo}}" title="{{dc.primaryTip}}" aria-disabled="{{dc.primaryOff}}">{{dc.primaryLabel}}</button>
               </sc-if>
             </div>
+            </sc-if>
           </section>
         </sc-if>
 
@@ -2014,6 +2108,32 @@ class Component extends DCLogic {
     /* a successful reread is the new state: an action error no longer shows, and the
        local bubbles the read now carries are not drawn twice (Main A §2.6/Main 6) */
     if (prev && prev.dataVersion !== this.props.dataVersion) {
+      /* Decide's node review row hands over with `review=1`: the first read
+         opens this Goal's node review card, once; the parameter then leaves the
+         address bar, so a refresh does not open it again. A Goal without the
+         card does nothing. */
+      if (this._reviewOnce !== true) {
+        this._reviewOnce = true;
+        if (typeof location !== 'undefined') {
+          const query = new URLSearchParams(String(location.search || ''));
+          if (query.get('review') === '1') {
+            const kept = new URLSearchParams(query);
+            kept.delete('review');
+            const rest = kept.toString();
+            if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+              const href = String(location.href).split('#')[0];
+              const cut = href.indexOf('?');
+              history.replaceState(history.state, '',
+                (cut >= 0 ? href.slice(0, cut) : href) + (rest === '' ? '' : '?' + rest) + String(location.hash || ''));
+            }
+            const rows = this.mainDecisionRows((this.props.data || {}).decisions);
+            const goal = s.navGoalId !== undefined ? s.navGoalId : (this.props.data || {}).selectedGoalId || null;
+            const at = rows.findIndex((row) => row.card && row.card.source
+              && row.card.source.kind === 'node_review' && row.goalId === goal);
+            if (at >= 0) this.clearCardLocation({ dcAt: at, dcOpen: true, facts: false });
+          }
+        }
+      }
       const data = this.props.data || {};
       const roots = new Set((data.conversation || []).map((r) => r.root));
       const pending = (s.pending || []).filter((p) => !roots.has(p.root));
@@ -2022,7 +2142,7 @@ class Component extends DCLogic {
          lines fixes it, and only the offered re-sort changes it later. */
       const lines = data.lines || [];
       if (!s.railOrder && lines.length > 0) patch.railOrder = lines.map((line) => line.id);
-      if (s.err) patch.err = '';
+      if (s.err) { patch.err = ''; patch.autoErrorGoal = null; }
       if (pending.length !== (s.pending || []).length) patch.pending = pending;
       if (s.aconf && s.confCardKey) {
         const rows = this.mainDecisionRows(data.decisions);
@@ -2033,6 +2153,59 @@ class Component extends DCLogic {
         }
       }
       if (Object.keys(patch).length > 0) this.setState(patch);
+    }
+    /* 121-45: opening a node review card turns the right panel to Diff and keeps
+       only this step's files; a later node of the same card moves the filter. The
+       read is the one `files/uncommitted`; this only narrows it. */
+    const dcData = this.props.data || {};
+    const dcRows = this.mainDecisionRows(dcData.decisions);
+    const dcRow = s.dcOpen && dcRows.length ? dcRows[(s.dcAt || 0) % dcRows.length] : null;
+    const isNodeCard = !!(dcRow && dcRow.view && dcRow.view.nodeReview);
+    const dcNr = isNodeCard && dcRow.view.nodeReview.row ? dcRow.view.nodeReview.row : null;
+    const nrKey = dcRow && dcNr ? dcRow.key + ':' + dcNr.task.taskId : '';
+    /* nru-work §5 规则 15: the card body's `goals/delivery` and
+       `files/uncommitted` are read only while the card is open; opening it asks
+       for them, a page load does not. The page cannot tell from the view alone
+       (a card without the read draws the same body), so one latch remembers
+       that opening this card already asked. */
+    if (isNodeCard && this._nrOpen !== true) {
+      this._nrOpen = true;
+      /* No row yet means the card body has never been read; ask for it now. With
+         a row the `readMore` below already carries the demand. */
+      if (nrKey === '') {
+        /* 截图审裁定乙 7: this one read also turns the right panel to the step's
+           Diff, so the row's arrival below reads nothing more. */
+        const a = this.props.actions;
+        this._nrAsked = dcRow.goalId;
+        if (a && typeof a.readNodeReview === 'function') a.readNodeReview(dcRow.goalId);
+      }
+    }
+    if (nrKey !== '' && nrKey !== this._nrKey) {
+      this._nrKey = nrKey;
+      const paths = (dcNr.files || []).map((file) => file.path);
+      const tabs = (s.axTabs || []).indexOf('diff') >= 0 ? s.axTabs : (s.axTabs || []).concat(['diff']);
+      this.setState({ ptab: 'diff', panel: true, axTabs: tabs, axDiffPaths: paths, axDiff: null, hover: null });
+      /* The opening read already brought this step's Diff; a later node, or a
+         card opened with its row already read, asks for it here. */
+      const asked = this._nrAsked === dcRow.goalId;
+      this._nrAsked = null;
+      const a = this.props.actions;
+      if (!asked && a && typeof a.readMore === 'function') {
+        a.readMore({ auxTab: 'diff', auxPath: null, auxDiffPaths: paths, detailTaskId: null, workOnly: false, semantic: false, nodeReview: true });
+      }
+    } else if (!isNodeCard && (this._nrKey || this._nrOpen === true)) {
+      /* The node card is gone (committed, reviewed elsewhere or no longer a
+         node card in this slot): hand the composer back instead of showing the
+         next notice in its place, and withdraw the card-body read so a later
+         refresh does not read it with no card open. */
+      const hadRow = !!this._nrKey;
+      this._nrKey = null;
+      this._nrOpen = false;
+      this._nrAsked = null;
+      if (s.axDiffPaths) this.setState({ axDiffPaths: null });
+      const a = this.props.actions;
+      if (a && typeof a.readMore === 'function') a.readMore({ auxDiffPaths: null, nodeReview: false, nodeDiffGoal: null });
+      if (hadRow && s.dcOpen) this.clearCardLocation({ dcOpen: false, facts: false });
     }
     /* The boot read went to 任务图; a `#flow=` page asks for the architecture tab's
        semantic read once, then the deep link's flow is selected when it arrives. */
@@ -3606,7 +3779,7 @@ class Component extends DCLogic {
     const base = this.sampleRenderVals();
     /* No read state: the E3-1 sample mount (a page without a token). A wired
        page keeps the chrome empty rather than falling back to the sample. */
-    if (!this.dataMode()) return Object.assign(base, { settingsHref: this.props.settingsHref || 'Settings.dc.html' });
+    if (!this.dataMode()) return Object.assign(base, { sampleAutonomy: '方案确认后自动', settingsHref: this.props.settingsHref || 'Settings.dc.html' });
     const data = this.props.data && Array.isArray(this.props.data.goals) ? this.props.data : {
       goals: [], selectedGoalId: null, selectedGoalRevision: null, selectedDisplay: null,
       lines: [], archived: [], archivedText: '没有已归档的工作线', head: '工作中 0 · 待命 0',
@@ -3762,10 +3935,12 @@ class Component extends DCLogic {
         /* M1: the line and way of the send in flight (lvSending) keep its send off until it is answered,
            as the main composer's `st.sending` does */
         const lvModeOf = (x) => (D.readOnly ? 'ask' : x.lvMode === 'act' ? 'act' : 'ask');
+        const receipt = s.lvReceipt;
         const busy = s.lvSending === openLine.id + '|' + lvModeOf(s);
         lv.cm = Object.assign({}, lv.cm, {
           /* A37: a line lvView already ended (its 直接干预 is drawn off) reads off too */
-          show: !confirmShow, actOff: !D.canIntervene || !!lv.cm.actOff, foot: err || lv.cm.foot,
+          show: !confirmShow, actOff: !D.canIntervene || !!lv.cm.actOff,
+          foot: err || (receipt && receipt.key === openLine.id + '|' + lvModeOf(s) && receipt.goalId === D.goalId && receipt.text) || lv.cm.foot,
           sendOff: lv.cm.sendOff || busy, sendCls: busy ? 'send is-off' : lv.cm.sendCls,
           send: () => {
             const st = this.state || {};
@@ -3773,11 +3948,12 @@ class Component extends DCLogic {
             const dkey = openLine.id + '|' + mode;
             const text = String((st.lvDrafts || {})[dkey] || '').trim();
             if (!text || st.lvSending === dkey) return;
-            set({ lvSending: dkey });
+            set({ lvSending: dkey, lvReceipt: null });
             /* SPEC-9: the draft is cleared once the send is answered, so a failed send keeps its words */
             lvGuarded(() => (mode === 'ask' ? actions.askLine(text) : actions.interveneLine(text)).then(() => {
               const patch = Object.assign({}, (this.state || {}).lvDrafts || {}); patch[dkey] = '';
-              set(this.lvAttach({ lvDrafts: patch }));
+              const receipt = mode === 'act' ? { key: dkey, goalId: D.goalId, text: data.lineInterventionReceipt } : null;
+              set(this.lvAttach({ lvDrafts: patch, lvReceipt: receipt }));
             }).finally(() => { if ((this.state || {}).lvSending === dkey) set({ lvSending: null }); }))();
           }
         });
@@ -3804,12 +3980,8 @@ class Component extends DCLogic {
         lv.facts = (lv.facts || []).map((fact) => fact.k === '尝试' ? Object.assign({}, fact, { v: '—' }) : fact);
       }
     }
-    /* §2.3: the goal bar's why slot carries the stream text when it is down;
-       §2.8's visibility: pause off only when PAUSED/CANCELLED/COMPLETED,
-       resume only when PAUSED, cancel off only when CANCELLED/COMPLETED. */
+    /* A stale read keeps the last goal and puts the stream status in the reason slot. */
     const selected = data.selectedDisplay;
-    const phase = selected ? selected.phase : '';
-    const finished = phase === 'COMPLETED' || phase === 'CANCELLED';
     const read = this.props.readState || null;
     const goalBar = data.goalBar || null;
     /* One in-flight state for pause, resume, cancel and retry; the guard reads
@@ -3827,16 +3999,16 @@ class Component extends DCLogic {
     };
     const busy = !!s.ctlBusy;
     const gb = Object.assign({}, base.gb, {
+      auto: this.autonomyMenuVals(goalId === data.selectedGoalId ? goalBar : null, goalId),
+      accept: this.partialAcceptanceVals(goalId === data.selectedGoalId ? selectedGoal : null, selected),
       sq: 'sq z10 s-' + this.goalSt(),
       word: this.goalWord(),
       why: read && read.stale && read.staleText ? String(read.staleText)
         : goalBar ? goalBar.why : selected ? selected.why : '',
       whyTip: goalBar ? goalBar.tip : null,
       hasDecide: !!data.inbox.hasDecide, decideN: data.inbox.decideText,
-      canPause: selected !== null && !finished && phase !== 'PAUSED',
-      canResume: phase === 'PAUSED',
-      canCancel: selected !== null && !finished,
-      canRequeue: phase === 'CANCELLED',
+      canPause: goalBar && goalBar.canPause, canResume: goalBar && goalBar.canResume,
+      canCancel: goalBar && goalBar.canCancel, canRequeue: goalBar && goalBar.canRequeue,
       hasLive: !!(goalBar && goalBar.live),
       liveText: goalBar ? goalBar.live : '',
       hasRetry: !!data.retry,
@@ -3861,7 +4033,7 @@ class Component extends DCLogic {
       pause: () => control('pause'),
       resume: () => control('resume'),
       confirm: !!s.confirmCancel,
-      askCancel: (e) => { this.cancelOpened('goal', e); this.setState({ confirmCancel: true, copyOpen: false }); },
+      askCancel: (e) => { this.cancelOpened('goal', e); this.setState({ confirmCancel: true, copyOpen: false, acceptGoal: null, acceptError: '' }); },
       keep: () => { this.cancelClosed('goal'); this.setState({ confirmCancel: false }); },
       keepRef: (el) => this.cancelRef('goal', el),
       key: (e) => this.cancelKey('goal', e, () => { this.cancelClosed('goal'); this.setState({ confirmCancel: false }); }),
@@ -3871,6 +4043,77 @@ class Component extends DCLogic {
       /* LEAD-1: never the sample's goal; DC4's empty sentence only when the read says the project has none */
       headTitle: selectedGoal ? selectedGoal.objective : this.noGoalText(),
       inbox: inbox, goals: goals, rail: rail, lvr: lvr, lv: lv, gb: gb });
+  }
+
+  autonomyMenuVals(bar, goalId) {
+    if (!bar || !bar.autonomy) return { label: '' };
+    const s = this.state;
+    const open = s.autoMenuGoal === goalId;
+    const close = () => this.setState({ autoMenuGoal: null, autoErrorGoal: null, err: '' });
+    const pick = async (choice) => {
+      if (bar.autoOff || this.state.autoBusy || this.state.autoMenuGoal !== goalId) return;
+      if (choice.on) { close(); return; }
+      this.setState({ autoBusy: true, autoErrorGoal: null, err: '' });
+      try {
+        await this.props.actions.setGoalAutonomy(choice.key);
+        if (this.state.autoMenuGoal === goalId) close();
+      } catch (error) {
+        if (this.state.autoMenuGoal === goalId) this.setState({ autoErrorGoal: goalId, err: error.message });
+      } finally {
+        this.setState({ autoBusy: false });
+      }
+    };
+    return {
+      label: bar.autonomy, desc: bar.choices.find((choice) => choice.on).desc, open, note: bar.autoNote,
+      error: s.autoErrorGoal === goalId ? s.err : '',
+      toggle: () => open ? close() : this.setState({ autoMenuGoal: goalId, densMenu: false }),
+      key: (e) => this.cancelKey('autonomy', e, close),
+      items: bar.choices.map((choice) => Object.assign({}, choice, {
+        cls: 'menu-item two' + (choice.on ? ' is-on' : ''), off: bar.autoOff || !!s.autoBusy,
+        tip: bar.autoTip || choice.desc, pick: () => pick(choice)
+      }))
+    };
+  }
+
+  partialAcceptanceVals(goal, display) {
+    const s = this.state;
+    const goalId = goal && goal.goalId;
+    const show = !!(goal && goal.hasAdoptedPlan && display && !display.finished);
+    const tip = !show ? '' : display.phase === 'PAUSED' ? '目标已暂停，先继续'
+      : display.facts.liveRuns.length ? '有执行在跑，等它停下' : '';
+    const confirm = show && s.acceptGoal === goalId;
+    const reason = confirm ? s.acceptReason : '';
+    const error = goalId && s.acceptErrorGoal === goalId ? s.acceptError : '';
+    const off = !show || !!tip || !!s.acceptBusy;
+    const keep = () => {
+      if (this.state.acceptBusy) return;
+      this.cancelClosed('partial');
+      this.setState({ acceptGoal: null, acceptReason: '', acceptError: '' });
+    };
+    return {
+      show, off, tip, confirm, reason, busy: !!s.acceptBusy, goOff: off || !reason.trim(),
+      error, barError: confirm ? '' : error,
+      ask: (e) => {
+        if (off || this.state.acceptBusy || confirm) return;
+        this.cancelOpened('partial', e);
+        this.setState({ acceptGoal: goalId, acceptReason: '', acceptError: '', confirmCancel: false, dcOpen: false });
+      },
+      keep, keepRef: (el) => this.cancelRef('partial', el), key: (e) => this.cancelKey('partial', e, keep),
+      onReason: (e) => this.setState({ acceptReason: e.target.value }),
+      go: async () => {
+        const rationale = this.state.acceptReason;
+        if (off || this.state.acceptBusy || this.state.acceptGoal !== goalId || !rationale.trim()) return;
+        this.setState({ acceptBusy: true, acceptError: '' });
+        try {
+          await this.props.actions.acceptPartial(rationale);
+          this.setState({ acceptGoal: null, acceptReason: '' });
+        } catch (error) {
+          if (this.state.acceptGoal === goalId) this.setState({ acceptErrorGoal: goalId, acceptError: error.message });
+        } finally {
+          this.setState({ acceptBusy: false });
+        }
+      }
+    };
   }
 
   /* ------------------------------------------------------------ Main A data layer */
@@ -3947,7 +4190,8 @@ class Component extends DCLogic {
       const n = nBy[data.goals[i].goalId] || 0;
       return Object.assign({}, row, { n: countsPartial && n > 0 ? '至少 ' + n : n, hasN: n > 0, pick: () => {
         this.clearCardLocation({ mainPages: 1, dcOpen: false, facts: false, editingRound: null, askCardKey: '', askRef: '', askSq: '',
-          pending: [], ctlReport: null, copyOpen: false, copyDraft: null, copyPick: [] });
+          pending: [], ctlReport: null, copyOpen: false, copyDraft: null, copyPick: [],
+          acceptGoal: null, acceptReason: '', acceptError: '', autoMenuGoal: null, autoErrorGoal: null, err: '' });
         row.pick();
       } });
     });
@@ -4086,6 +4330,19 @@ class Component extends DCLogic {
       if (!next || next.root !== row.root) {
         for (const item of (data.cardLines && data.cardLines[row.root]) || []) log.push(foldItem(item));
       }
+    }
+    /* 121-173: the node review receipts stay after the conversation, in the
+       read's oldest-first order; they are system lines, not request rows. */
+    for (const receipt of (data.receipts || [])) {
+      pushRow({ root: '', isSys: true, isUser: false, isAgent: false, isRun: false, text: receipt.text,
+        t: receipt.time, from: '', hasFrom: false, quotes: [], hasQuotes: false, ideas: [], hasIdeas: false }, []);
+    }
+    /* 截图审裁定乙 5: a rework receipt and “已经审过了” have no ledger record
+       (`main/read` carries only commits and acknowledgements), so the page keeps
+       this Goal's own list of them; later writes add to it, never replace it. */
+    for (const report of (s.nrReports && s.nrReports[data.selectedGoalId || '']) || []) {
+      pushRow({ root: '', isSys: true, isUser: false, isAgent: false, isRun: false, text: report.text,
+        t: '', from: '', hasFrom: false, quotes: [], hasQuotes: false, ideas: [], hasIdeas: false }, []);
     }
     const pageLines = (data.pageLines || []).map(foldItem);
     for (const row of pending) {
@@ -4267,7 +4524,7 @@ class Component extends DCLogic {
        with its line under the card (`cardErr[cardKey]`, kept across a card switch);
        a 标为已读 failure still closes it and lands in the composer's own `.to` slot. */
     const closeCard = (patch) => this.clearCardLocation({ dcOpen: false, facts: false, ...patch });
-    let dc = { show: false };
+    let dc = { show: false, nr: { show: false, plain: true } };
     if (decideRows.length > 0 && s.dcOpen && !s.confirmCancel) {
       const at = (s.dcAt || 0) % decideRows.length;
       const row = decideRows[at];
@@ -4352,16 +4609,211 @@ class Component extends DCLogic {
       const submitAnswer = (optionId) => writeCard(() => actions.answerCard(row.key, optionId, note.trim(), sentAnnotations()));
       const primaryOff = stepPrimary || cardBusy || (adopt && v.primary.off === 'true')
         || (needsPick && !wordsOnly) || (reproposePicked && note.trim() === '') || (hasAnswerBox && !isChoice && !wordsOnly);
+      /* 121-45: the node review card is one Goal's card; the body reads the
+         first pending row. The person's words, the rework step and the in-flight
+         latch are this card's own state, keyed by the card and the node. */
+      const nrBusy = !!(s.nrBusy && s.nrBusy[row.key]);
+      const busy = cardBusy || nrBusy;
+      const nrRetry = (s.nrRetry && s.nrRetry[row.key]) || null;
+      const nrRead = v && v.nodeReview ? v.nodeReview : null;
+      const nrRow = nrRead && nrRead.row ? nrRead.row : null;
+      const nrTaskId = nrRow ? String(nrRow.task.taskId) : '';
+      const nrRetryHere = nrRetry !== null && nrRetry.taskId === nrTaskId ? nrRetry : null;
+      const nrEdited = s.nrNote && s.nrNote.key === nrTaskId ? String(s.nrNote.text || '') : null;
+      const nrSent = s.nrSent && s.nrSent.taskId === nrTaskId ? s.nrSent.files : null;
+      const nrDataFiles = nrRead ? (nrRead.files || []) : [];
+      const goalsById = new Map((data.goals || []).map((goal) => [goal.goalId, goal]));
+      const nodeGoal = v && v.goalId ? goalsById.get(v.goalId) || null : null;
+      const goalPath = nodeGoal ? nodeGoal.name : '';
+      const nrFiles = !nrRow ? [] : (nrRow.files || []).map((file) => {
+        const path = String(file.path || '');
+        const read = nrDataFiles.find((entry) => entry.path === path);
+        const lines = read === undefined || read.state === 'unknown'
+          ? '改动暂时读不到'
+          : read.state === 'clean' ? '和最近一次提交一样'
+            : read.lines ? '+' + read.lines.added + ' −' + read.lines.deleted : '改动数暂时读不到';
+        const shared = (file.sharedWithGoalRefs || []).map((ref) => {
+          const other = goalsById.get(ref.goalId);
+          return other && other.ordinal !== null ? '目标 ' + other.ordinal + ' 也在改' : '别的目标也在改';
+        });
+        const slash = path.lastIndexOf('/');
+        const before = nrSent ? nrSent.find((entry) => entry.path === path) : null;
+        const changed = nrSent !== null && (before === undefined || before.blob !== file.blob);
+        return { path: path, name: slash < 0 ? path : path.slice(slash + 1),
+          /* 截图审裁定乙 7: “文件名 目录”, the right panel's own order and spelling. */
+          dir: slash < 0 ? '' : path.slice(0, slash), lines: lines,
+          hasChanged: changed, hasNote: shared.length > 0, note: shared.join('、'),
+          go: () => this.axOpenDiff(path) };
+      });
+      const nrChanged = nrSent !== null && nrFiles.some((file) => file.hasChanged);
+      const nrAllClean = !!nrRow && (nrRow.files || []).length > 0 && (nrRow.files || []).every((file) =>
+        (nrDataFiles.find((entry) => entry.path === file.path) || {}).state === 'clean');
+      const nrDraft = nrRow && nrRow.draft ? nrRow.draft : null;
+      const nrDraftText = nrDraft && nrDraft.status === 'ready' ? String(nrDraft.text || '') : '';
+      const nrNote = nrEdited !== null ? nrEdited : nrDraftText;
+      const nrNoteLabel = nrDraft && nrDraft.status === 'ready'
+        ? '提交说明 · 秘书 ' + nrRead.draftAtText + ' 写的，可以改'
+        : nrDraft && nrDraft.status === 'drafting' ? '提交说明 · 秘书在写，写好会换掉你还没改的字'
+          /* 截图审裁定乙 3: the failure reason is the Host's own words; boot logs it, the card does not show it. */
+          : nrDraft && nrDraft.status === 'failed' ? '提交说明 · 秘书没写成，你自己写一句。'
+            : '提交说明';
+      const nrReworkOpen = s.nrReworkKey === row.key;
+      const nrReason = String(s.nrReason || '');
+      /* 截图审裁定乙 4: a write's failure belongs to the node it was written for;
+         a reread that moved the card to the next node leaves it behind. */
+      const nrFail = s.nrErr && s.nrErr[row.key] && s.nrErr[row.key].taskId === nrTaskId ? s.nrErr[row.key] : null;
+      const nrErr = nrFail ? String(nrFail.text || '') : '';
+      const nrErrDetail = nrFail ? String(nrFail.detail || '') : '';
+      const nrReadFail = !nrRow;
+      /* 截图审裁定乙 2: a delivery read still in flight is not a failure: no red
+         text and no 重试, the two review actions stay off until the row comes. */
+      const nrLoading = nrReadFail && !!(nrRead && nrRead.loading);
+      const nrReadError = nrReadFail && !nrLoading
+        ? (nrRead && nrRead.error ? '读不到这一步的改动：' + nrRead.error : '这一步已经不在等你审了，重读一下。')
+        : '';
+      const nrTitle = nrReadFail
+        ? (nodeGoal && nodeGoal.ordinal !== null ? '目标 ' + nodeGoal.ordinal + ' 有一步做完了，等你审' : '有一步做完了，等你审')
+        : '「' + (nrRow.task.title || nrRow.task.taskId) + '」做完了，等你审';
+      const nrFileCount = nrRow ? (nrRow.files || []).length : 0;
+      const nrLine = nrLoading ? '正在读这一步的改动…' : nrReadFail ? '' : nrRead.reducedAtText
+        + ' 做完，改动 ' + nrFileCount + ' 个文件；平台只提交下面这 ' + nrFileCount + ' 个文件，不推送';
+      const nrNext = v && v.nodeReviewNext ? '还有「' + v.nodeReviewNext + '」等你审……审完这个就轮到它' : '';
+      const nrTaskRef = nrRow ? { projectId: data.scope ? data.scope.projectId : '', goalId: v.goalId || '', taskId: nrTaskId } : null;
+      const nrReviewed = nrRow ? (nrRow.files || []).map((file) => ({ path: file.path, blob: file.blob })) : [];
+      const nrReworkOff = nrBusy || nrReadFail;
+      const nrRetryRework = nrRetryHere !== null && nrRetryHere.payload.kind === 'rework';
+      const nrRetryCommit = nrRetryHere !== null && nrRetryHere.payload.kind === 'commit';
+      const writeNr = (send, report, retry) => {
+        const again = retry !== null && retry !== undefined;
+        if (nrBusy && !again) return;
+        /* 截图审裁定乙 5: this Goal's receipt lines are a list. A rework receipt has
+           no ledger record and no read of its own; its item goes in with the click,
+           so the card closing and the line appearing are one render, and only this
+           rework failing takes that item back. No other write touches the list. */
+        const goalKey = v.goalId || '';
+        const item = report ? { text: report } : null;
+        const nodeName = nrRow.task.title || nrRow.task.taskId;
+        const reports = (now, dropItem, add) => {
+          const kept = ((now.nrReports && now.nrReports[goalKey]) || []).filter((entry) => !dropItem || entry !== item);
+          return { nrReports: mapPut(now.nrReports, goalKey, add ? kept.concat([add]) : kept) };
+        };
+        set({ nrBusy: mapPut(s.nrBusy, row.key, true), nrErr: mapPut(s.nrErr, row.key, null),
+          ...(item ? reports(s, false, item) : {}) });
+        Promise.resolve(send()).then(() => {
+          const now = this.state || {};
+          set({ nrBusy: mapPut(now.nrBusy, row.key, false), nrNote: null,
+            nrReworkKey: null, nrReason: '', nrSent: null,
+            nrRetry: mapPut(now.nrRetry, row.key, null) });
+        }).catch((e) => {
+          const now = this.state || {};
+          const detail = e && e.code === 'unavailable' && typeof e.detail === 'string' ? e.detail : '';
+          const taken = item ? reports(now, true, null) : {};
+          if (e && e.reviewedElsewhere) {
+            /* 截图审裁定乙 4: the node was reviewed elsewhere and the reread moved the
+               card on; the sentence names that node in the conversation, not on the card. */
+            set({ nrBusy: mapPut(now.nrBusy, row.key, false), nrRetry: mapPut(now.nrRetry, row.key, null),
+              ...reports(now, true, { text: '「' + nodeName + '」已经审过了。' }) });
+          } else if (e && e.code) {
+            /* A definite refusal: the person may edit and send again. */
+            set({ nrBusy: mapPut(now.nrBusy, row.key, false),
+              nrErr: mapPut(now.nrErr, row.key, { taskId: nrTaskId, text: msg(e), detail: detail }),
+              ...taken, nrRetry: mapPut(now.nrRetry, row.key, null) });
+          } else {
+            /* The connection dropped before the answer arrived: the note stays
+               locked, and 再点一次 replays this exact request (same id, words and files). */
+            set({ nrErr: mapPut(now.nrErr, row.key, { taskId: nrTaskId, text: msg(e), detail: '' }), ...taken,
+              nrRetry: mapPut(now.nrRetry, row.key, retry) });
+          }
+        });
+      };
+      const nrResend = (retry) => {
+        const payload = retry.payload;
+        if (payload.kind === 'commit') {
+          writeNr(() => actions.commitNodeCard(payload.taskRef, payload.decision, payload.message, payload.reviewed),
+            retry.report, retry);
+        } else {
+          writeNr(() => actions.reworkNodeCard(payload.taskRef, payload.reason), retry.report, retry);
+        }
+      };
+      const nrPrimaryOff = nrReadFail || (nrRetryCommit ? false
+        : (nrBusy || (!nrAllClean && nrNote.trim() === '')));
+      const nrPrimaryGo = () => {
+        if (nrPrimaryOff || nrTaskRef === null) return;
+        if (nrRetryCommit) { nrResend(nrRetryHere); return; }
+        const retry = { key: row.key, taskId: nrTaskId, report: null,
+          payload: { kind: 'commit', taskRef: nrTaskRef,
+            decision: nrAllClean ? 'acknowledge' : 'commit',
+            message: nrAllClean ? null : nrNote, reviewed: nrReviewed } };
+        set({ nrSent: { taskId: nrTaskId, files: nrReviewed } });
+        writeNr(() => actions.commitNodeCard(nrTaskRef, nrAllClean ? 'acknowledge' : 'commit',
+          nrAllClean ? null : nrNote, nrReviewed), null, retry);
+      };
+      const nrReworkGoOff = nrReadFail || (nrRetryRework ? false : (nrBusy || nrReason.trim() === ''));
+      const nr = nrRead || v && v.nodeReview ? {
+        show: true, plain: false,
+        title: nrTitle, line: nrLine,
+        path: nrReadFail ? (goalPath || row.label) : (nrRow.task.title || nrRow.task.taskId),
+        filesShow: nrFiles.length > 0, files: nrFiles,
+        noteShow: !nrReadFail && !nrAllClean, note: nrNote, noteLabel: nrNoteLabel,
+        noteDisabled: nrBusy ? 'true' : 'false',
+        draftNote: nrChanged ? '说明是按改之前的内容写的，可以改一改，或点“问秘书”' : '',
+        onNote: (e) => set({ nrNote: { key: nrTaskId, text: e && e.target ? e.target.value : '' } }),
+        nextShow: nrNext !== '', next: nrNext,
+        reworkOpen: nrReworkOpen, reason: nrReason,
+        reasonDisabled: nrBusy ? 'true' : 'false',
+        onReason: (e) => set({ nrReason: e && e.target ? e.target.value : '' }),
+        reworkStart: () => { if (!nrReworkOff) set({ nrReworkKey: row.key, nrReason: '' }); },
+        reworkBack: () => { if (!nrBusy) set({ nrReworkKey: null }); },
+        reworkGo: () => {
+          if (nrReadFail || nrTaskRef === null) return;
+          if (nrRetryRework) { nrResend(nrRetryHere); return; }
+          if (nrBusy || nrReason.trim() === '') return;
+          /* The person's own full stop is dropped so the receipt has one, not two. */
+          const report = '已退回「' + (nrRow.task.title || nrRow.task.taskId) + '」重做：'
+            + nrReason.trim().replace(/[。.]+$/, '') + '。这次的改动留在工作区。';
+          const retry = { key: row.key, taskId: nrTaskId, report: report,
+            payload: { kind: 'rework', taskRef: nrTaskRef, reason: nrReason } };
+          writeNr(() => actions.reworkNodeCard(nrTaskRef, nrReason), report, retry);
+        },
+        reworkCls: nrReworkOff ? 'is-off' : '',
+        reworkOff: nrReworkOff ? 'true' : 'false',
+        reworkTip: nrReworkOff ? '' : '退回去改：这一步回到待执行，改动留在工作区',
+        reworkGoCls: 'btn btn-sm btn-primary' + (nrReworkGoOff ? ' is-off' : ''),
+        reworkGoOff: nrReworkGoOff ? 'true' : 'false',
+        reworkGoLabel: nrRetryRework ? '再点一次' : '退回重做',
+        reworkGoTip: nrReason.trim() === '' ? '先写哪里不对，才能退回重做' : '',
+        primaryShow: !nrReworkOpen,
+        primaryLabel: nrRetryCommit ? '再点一次' : nrBusy ? '提交中…' : nrAllClean ? '认可' : '通过并提交',
+        primaryCls: 'btn btn-sm btn-primary' + (nrPrimaryOff ? ' is-off' : ''),
+        primaryOff: nrPrimaryOff ? 'true' : 'false',
+        primaryTip: nrBusy || nrReadFail ? '' : (!nrAllClean && nrNote.trim() === '') ? '先写提交说明' : '',
+        primaryGo: nrPrimaryGo,
+        retryShow: nrReadError !== '', retry: () => { if (typeof actions.readNodeReview === 'function') actions.readNodeReview(v.goalId); },
+        errorShow: nrErr !== '' || nrReadError !== '', error: nrErr || nrReadError,
+        errorDetailShow: nrErrDetail !== '', errorDetail: nrErrDetail,
+        askCls: busy ? 'is-off' : '', askOff: busy ? 'true' : 'false', askTip: '',
+        receiptShow: data.receiptsUnreadable === true, receiptError: '回执暂时读不到',
+      } : { show: false, plain: true };
       dc = Object.assign({}, base.dc, {
         show: true,
         sq: 'sq z8 ' + (row.level === 'decide' ? 's-decide' : 's-waiting'),
         lvl: row.level === 'decide' ? '要决定' : '请知悉',
-        title: row.label, line: v ? v.line : row.sub + recoveryLine, path: v ? v.path : '',
+        title: row.label, line: v ? v.line : row.sub + recoveryLine,
+        path: nr.show ? nr.path : v ? v.path : '',
         pos: same.length > 1 ? (k + 1) + ' / ' + same.length : '',
+        busyOff: nrBusy ? 'true' : 'false',
+        nr: nr,
         hasNext: decideRows.length > 1,
-        next: () => openAt(((s.dcAt || 0) + 1) % decideRows.length),
-        close: () => closeCard(),
+        next: () => { if (!nrBusy) openAt(((s.dcAt || 0) + 1) % decideRows.length); },
+        close: () => { if (!nrBusy) closeCard(); },
         ...this.cardLocation(v, row.key),
+        ...(nr.show && !nrReadFail && nrTaskId !== '' ? {
+          locateCls: '', locateOff: 'false', locateTip: '在任务图里看这一步',
+          locate: () => {
+            this.setState({ panel: true, ptab: 'task', sel: nrTaskId, drill: null, q: '', hover: null });
+            this.axReadDetail(nrTaskId, v.goalId);
+          },
+        } : {}),
         isChoice: isChoice,
         opts: opts,
         hasFacts: facts.length > 0,
@@ -4369,12 +4821,12 @@ class Component extends DCLogic {
         factsLabel: s.facts ? '收起详情' : '详情',
         toggleFacts: () => set({ facts: !s.facts }),
         facts: facts,
-        ask: v === null || cardBusy ? nc : () => {
+        ask: v === null || busy ? nc : () => {
           closeCard({ askCardKey: row.key, askRef: row.label, editingRound: null,
             askSq: 'sq z8 ' + (row.level === 'decide' ? 's-decide' : 's-waiting'),
             pane: 'chat', confirmCancel: false });
         },
-        askCls: v === null || cardBusy ? 'is-off' : '', askTip: v === null ? '还没接通' : '', askOff: v === null || cardBusy ? 'true' : 'false',
+        askCls: v === null || busy ? 'is-off' : '', askTip: v === null ? '还没接通' : '', askOff: v === null || busy ? 'true' : 'false',
         /* M9/D42-1: the card's words and annotations, and the two ways a card
            answers without an option (an explicit {kind:'other'}). A card whose
            source needs an option never turns text-only. */
@@ -4419,7 +4871,7 @@ class Component extends DCLogic {
     const quoteNote = keptQuote ? '引用没有随这次发出（这一种发送不带引用），还在草稿里。'
       : base.ax.hasQuotes ? base.ax.quoteNote : '';
     const recipient = !s.askCardKey && !s.askRef && selectedId === data.selectedGoalId ? data.recipientNote : '';
-    const composerNote = s.err || quoteNote || recipient || '';
+    const composerNote = (!s.autoErrorGoal && s.err) || quoteNote || recipient || '';
     const readError = read && read.status === 'error'
       ? { show: true, text: read.message, retry: read.retry }
       : { show: false };
@@ -4427,7 +4879,7 @@ class Component extends DCLogic {
       isG1: false, isG2: false, isG3: false,
       inbox: inbox, goals: goals, rail: rail, lvr: lvr, gb: gb, dc: dc,
       log: log, pageLines: pageLines, track: track, plans: plans, older: older, fb: fb,
-      composerOpen: !dc.show && !s.confirmCancel && !s.copyOpen,
+      composerOpen: !dc.show && !s.confirmCancel && !s.copyOpen && !gb.accept.confirm,
       hasAsk: editing || !!s.askRef,
       composerContext: editing ? (outdated ? '方案已有新答复，请重新选择要修改的方案' : '正在修改这组方案') : base.composerContext,
       clearContextLabel: editing ? '退出修改' : base.clearContextLabel,
@@ -6191,7 +6643,9 @@ class Component extends DCLogic {
     if (key === 'task' || key === 'arch' || key === 'files' || key === 'diff') {
       const st = this.state || {};
       /* ruling 6: 任务图 keeps the selected task's detail */
-      return { auxTab: key, auxPath: key === 'diff' ? st.axDiff || null : null, detailTaskId: key === 'task' ? st.sel || null : null,
+      return { auxTab: key, auxPath: key === 'diff' ? st.axDiff || null : null,
+        auxDiffPaths: key === 'diff' ? st.axDiffPaths || null : null,
+        detailTaskId: key === 'task' ? st.sel || null : null,
         workOnly: key === 'arch' && st.ascope !== 'all' && !st.aconf,
         semantic: key === 'arch' && st.semOn === true };
     }

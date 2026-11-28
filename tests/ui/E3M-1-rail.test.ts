@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { findClass } from './helpers/boot-page.js';
+import { bootPage, findClass } from './helpers/boot-page.js';
 import type { FakeElement } from './helpers/dom.js';
-import { bootE3N, countRoute, descendants, hasClass, lineHeadTitle, lineRows, textOf } from './helpers/E3N-page.js';
+import { bootE3N, countRoute, descendants, hasClass, lineHeadTitle, lineRows, routeOf, textOf } from './helpers/E3N-page.js';
 import { openW1, openW2 } from './helpers/E3N-world.js';
+import { archivedRows, archivedToggle as archiveToggle } from './helpers/E3M-member-rail.js';
 import {
   buttonText, callsOf, elementsOf, memberSearch, openMemberS7C, press, radio, railRowOf, settle, worldSlot,
 } from './helpers/E3M-world.js';
@@ -30,12 +31,6 @@ const firstOf = (holder: FakeElement | undefined, tags: string[]): FakeElement |
   holder === undefined ? undefined : descendants(holder).find((element) => tags.includes(element.tagName.toLowerCase()));
 
 const clickHandlers = (element: FakeElement | undefined): number => element?.listeners.get('click')?.length ?? 0;
-
-const archiveToggle = (root: FakeElement): FakeElement | undefined =>
-  elementsOf(findClass(root, 'rail'), 'button').find((element) => element.getAttribute('aria-expanded') !== null);
-
-const archivedRows = (root: FakeElement): FakeElement[] =>
-  elementsOf(findClass(root, 'rail'), 'button').filter((element) => hasClass(element, 'is-arch'));
 
 describe('E3M-1 the Member rail', () => {
   it('R01 the inbox rows count the waiting cards and 0 notices and link to Main with the Goal (M01/M02)', async () => {
@@ -75,6 +70,45 @@ describe('E3M-1 the Member rail', () => {
         expect(row.getAttribute('onClick')).toBeNull();
       }
       expect(textOf(rail)).not.toContain('WorkGraph 拆分');
+    } finally {
+      await page.restore();
+    }
+  }, 120_000);
+
+  it('R02b a Goal row whose count is a lower bound writes 至少 n, and 暂时读不到 when that bound is 0', async () => {
+    /* nru-work §12（121-146/U3）：有卡的来源暂时读不到时，目标行的数是下限，写“至少 n”，下限是 0 时写
+       “暂时读不到”，不写 0。队列读换成一页：目标 1 一张待答卡、目标 2 没有，计划候选读失败；其余路由走
+       W0 的真 Host。
+       具名改坏: `Member.dc.html` 的目标行照旧画 `String(g.n)`；本格的 `['至少 1', '暂时读不到']` 红。 */
+    const { world } = await w0();
+    const goalRef = { aggregateType: 'Goal', projectId: world.scope.projectId, goalId: 'ag2b-goal' };
+    const queue = {
+      waitingAnswer: [{ cardKey: 'r02b-card', readOnly: true, actions: [],
+        source: { kind: 'node_review', key: '', subject: { kind: 'goal', goalRef }, pins: [] },
+        subject: { kind: 'goal', goalRef }, taskRef: null, runRef: null, openedAt: null, objects: [], options: [],
+        answer: null, application: null, state: 'waiting_answer', closedReason: null, senderSessionRef: null }],
+      answeredPendingApplication: [], history: [], notices: [],
+      counts: { waitingAnswer: 1, answeredPendingApplication: 0, notices: {} }, countsComplete: false,
+      nextCursor: null, sourceCursor: null, seenThrough: {}, displayToken: null,
+      capabilities: [{ source: 'candidate', availability: 'read_failed', reason: 'injected source failure' }],
+    };
+    let queueReads = 0;
+    const page = await bootPage({
+      name: 'Member', search: '?goal=ag2b-goal', token: world.token,
+      request: async (url, init, realFetch) => {
+        if (routeOf(url) === 'decisions/queue') {
+          queueReads += 1;
+          return new Response(JSON.stringify({ status: 'ready', value: queue }),
+            { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return await realFetch(new URL(url, world.base).toString(), init);
+      },
+    });
+    try {
+      const counts = (): string[] => elementsOf(findClass(page.root, 'rail'), 'div', 'row')
+        .filter((row) => hasClass(row, 'is-static')).map((row) => textOf(findClass(row, 'row-meta')));
+      await settle(() => queueReads > 0 && counts().length === 2 && counts()[0] !== '', 8_000);
+      expect(counts()).toEqual(['至少 1', '暂时读不到']);
     } finally {
       await page.restore();
     }

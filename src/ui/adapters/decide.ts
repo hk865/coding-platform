@@ -23,10 +23,11 @@ import {
   ACTOR_WORD, blockerTextOf, causeWordOf, decisionCardCountPartial, gapTextOf, goalDisplayState, localShortAt,
   planRefText, planVersionText, reworkLines, stopRunText, stopWordOf, taskState,
 } from './task-map.js';
-import { dutyWordOf, lineNameOfSession, sessionRefAtEdge, type NavData } from './nav.js';
+import { dutyWordOf, goalHref, lineNameOfSession, sessionRefAtEdge, type NavData } from './nav.js';
 import { OUTCOME_WORD } from './member.js';
 import { canonicalJson, type JsonValue } from '../../contracts/canonical-json.js';
-import type { SettingsCheckRow } from './settings.js';
+import { RULE_ACTION_TEXT, type SettingsCheckRow, type SettingsRuleView } from './settings.js';
+import type { SessionMessageRef } from '../../contracts/core/session-message.js';
 import type { SessionRef, WorkspaceScope } from '../../contracts/core/identity.js';
 import type {
   DecisionObjectV1, DecisionOptionV1, DecisionSelectionV1, DecisionSourceV1, DecisionSubjectV1,
@@ -35,6 +36,7 @@ import type {
 import type { QueryJobRef } from '../../contracts/query-job.js';
 import type { ArtifactRef } from '../../contracts/artifact.js';
 import type { RunRef, TaskTriple } from '../../contracts/dispatch.js';
+import type { UncommittedFileV1 } from '../../contracts/workspace-files.js';
 import type {
   KnowledgeFileSourceV1, KnowledgeProblemKindV1, KnowledgeProblemV1, KnowledgeRecoveryItemV1,
   KnowledgeRecoverySourceV1, ProposalBatchFileV1,
@@ -56,6 +58,7 @@ export type DecisionCardV1 = {
   objects: DecisionObjectV1[];
   options: DecisionOptionV1[];
   answer: { decision: { selection: DecisionSelectionV1 }; respondedAt: string; bodyRef: ArtifactRef | null } | null;
+  answerMessageRef?: SessionMessageRef | null;
   application: unknown;
   openedAt: string | null;
   taskRef: TaskTriple | null;
@@ -117,6 +120,33 @@ export type DecisionQueueReadV1 = {
   capabilities: Array<{ source?: unknown; availability?: unknown }>;
 };
 
+/** 121-173: the secretary's draft of a pending node's note, narrowed to the fields the review card draws. */
+export type NodeReviewDraftV1 = {
+  status: 'drafting' | 'ready' | 'failed';
+  text: string | null;
+  request: QueryJobRef | null;
+  requestedAt: string | null;
+  failureReason: string | null;
+};
+
+/** `goals/delivery`'s review row, narrowed to what the node review card reads. The
+ * UI names its own boundary shape and never imports `src/core`. */
+export type TaskNodeReviewRowV1 = {
+  task: { taskId: string; title: string; taskKind: string; requirementLevel: string; disposition: string; phase: string };
+  reduction: { revision: number; phase: string; reducedAt: string } | null;
+  runs: RunRef[];
+  files: Array<{ path: string; blob: string | null; sharedWithGoalRefs: Array<{ projectId: string; goalId: string }> }>;
+  review: unknown;
+  pending: boolean;
+  draft: NodeReviewDraftV1 | null;
+};
+
+/** `goals/delivery`'s value, narrowed to the Goal pin and the review rows. */
+export type NodeReviewDeliveryRead = {
+  goal: { revision: number; workspaceRef: { workspaceId: string } };
+  nodes: TaskNodeReviewRowV1[];
+};
+
 /** One read's inputs; each field is one route's value (`null` = not read). */
 export type DecideSource = {
   /** The shared navigation read (`adaptNav`), so the rail keeps the
@@ -142,6 +172,12 @@ export type DecideSource = {
   checkRows?: Record<string, DecideCheckRow> | null;
   /** Y12: the raw answer bodies by cardKey, read on demand. */
   answerBodies?: Record<string, string>;
+  /** 未按需读规则时不提议；读取失败时仍允许人确认新规则。 */
+  rules?: SettingsRuleView | null;
+  saveRuleAnswerAt?: Record<string, string | null>;
+  /** 121-45: each node review card's Goal delivery, by goalId; `null` is that
+   * Goal's failed read. Absent when the caller did not read the cards' details. */
+  nodeReviews?: Record<string, { delivery: NodeReviewDeliveryRead; files: UncommittedFileV1[] } | null>;
 };
 
 /** Y3: one settings check row plus the structured task list the snapshot carries
@@ -168,6 +204,7 @@ export type DecideUi = {
 export type DecideLineKey = { projectId: string; sessionId: string };
 
 export type DecideData = {
+  tab: DecideUi['tab'];
   nav: NavData;
   scope: WorkspaceScope;
   workspaceRevision: number;
@@ -224,6 +261,9 @@ export type DecideRow = {
   time: string | null;
   state: string;
   goalId: string | null;
+  /** A `node_review` row's hand-over to the Goal's card on Main (`review=1`);
+   * absent when the row names no Goal, so the row opens on this page. */
+  reviewHref?: string;
   /** The conflict card's composer quote, in `goals/list.order` (later first);
    * the card header `label` when either Goal has no ordinal (§2.6/READS-4). */
   askRef: string;
@@ -231,6 +271,15 @@ export type DecideRow = {
     seenThrough: Partial<Record<NoticeCategoryV1, NoticePositionV1>> } | null;
   /** The card's presentable facts; null on a notice row. */
   view: DecideCard | null;
+};
+
+type SaveRuleView = {
+  action: 'agent_dispatch' | 'agent_stop';
+  ruleName: string;
+  goalId: string | null;
+  goalName: string;
+  savedAt: string | null;
+  stored: boolean;
 };
 
 export type DecideCard = {
@@ -254,6 +303,16 @@ export type DecideCard = {
   roundRef: unknown | null;
   roundRevision: number | null;
   readOnly: boolean;
+  /** 121-45: the node review card's first pending row and that Goal's file reads;
+   * absent on every other card. `error` is the delivery read's failure, never
+   * “nothing waits”; `loading` is a delivery read that has not come back yet
+   * (截图审裁定乙 2). The two `…AtText` fields are the row's instants in the
+   * browser's own clock (`localShortAt`), so the board never slices an ISO
+   * string; they are `''` when there is no row. */
+  nodeReview?: { row: TaskNodeReviewRowV1 | null; files: UncommittedFileV1[]; error: string | null;
+    loading: boolean; reducedAtText: string; draftAtText: string };
+  /** The next pending node's title, for “还有「…」等你审”; '' when none. */
+  nodeReviewNext?: string;
   askable: boolean;
   answer: { selection: string; respondedAt: string | null; bodyRef: ArtifactRef | null;
     application: 'applied' | 'pending' | null } | null;
@@ -261,6 +320,7 @@ export type DecideCard = {
   /** Secondary actions and the primary one; the page renders the primary in the foot. */
   acts: DecideAct[];
   primary: DecideAct | null;
+  saveRule: SaveRuleView | null;
   checks: { checkId: string; reportRef: ArtifactRef | null; text: string }[];
   report: string;
   fixName: string;
@@ -312,11 +372,12 @@ export type DecideActionKey =
   | 'answer' | 'ask' | 'seen' | 'locate' | 'adopt' | 'abandon'
   | 'defer' | 'cancel' | 'restore' | 'continue'
   | 'requeue' | 'fix' | 'note' | 'attest' | 'answer-body'
-  | 'reverify' | 'withdraw' | 'speak';
+  | 'reverify' | 'withdraw' | 'speak' | 'saveRule';
 
 export type DecideStepKey = 'requeue' | 'fix' | 'note' | 'attest'
-  | 'defer' | 'cancel' | 'restore' | 'continue' | 'recover' | 'seen' | 'reverify' | 'withdraw' | 'abandon';
+  | 'defer' | 'cancel' | 'restore' | 'continue' | 'recover' | 'seen' | 'reverify' | 'withdraw' | 'abandon' | 'saveRule';
 export type DecideForm = {
+  ruleScope?: 'goal' | 'project';
   reason?: string; budget?: string; name?: string; checks?: boolean[]; note?: string;
 };
 
@@ -403,7 +464,7 @@ const KIND_WORD: Record<string, string> = {
   member_creation: '成员创建', rework_request: '返工请求', handoff_approval: '交接确认',
   adviser_creation: '参谋创建', module_maintainer_assignment: '模块维护者指派',
   repair_approval: '修复确认', structural_proposal: '结构提案', role_capacity: '容量',
-  role_line_change: '工作线变更',
+  role_line_change: '工作线变更', node_review: '节点审核',
 };
 
 const STATE_WORD: Record<string, string> = {
@@ -1094,9 +1155,42 @@ const STOP_WORDS_FIELD: Partial<Record<DecideActionKey, 'note' | 'reason'>> = {
   attest: 'reason', defer: 'reason', cancel: 'reason', restore: 'reason', fix: 'reason',
 };
 
+export function saveRuleActionOf(card: DecisionCardV1): SaveRuleView['action'] | null {
+  const selection = card.answer?.decision.selection;
+  if (card.source.kind !== 'action_release' || card.answerMessageRef == null
+    || selection?.kind !== 'option' || selection.optionId !== 'approve') return null;
+  switch (card.actionRelease?.action) {
+    case 'dispatch': return 'agent_dispatch';
+    case 'stop': return 'agent_stop';
+    default: return null;
+  }
+}
+
+function ruleInEffect(rule: SettingsRuleView['rules'][number]): boolean {
+  return rule.state === 'active' && (rule.expiresAt === null || Date.parse(rule.expiresAt) > Date.now());
+}
+
+export function storedRuleOf(cardKey: string, rules: SettingsRuleView): SettingsRuleView['rules'][number] | undefined {
+  return rules.rules.find((rule) => rule.approvedFrom?.cardKey === cardKey && ruleInEffect(rule));
+}
+
+function saveRuleViewOf(card: DecisionCardV1, rules: SettingsRuleView | null | undefined,
+  goalName: string, savedAt: string | null): SaveRuleView | null {
+  const action = saveRuleActionOf(card);
+  if (action === null || rules === undefined) return null;
+  const goal = card.subject.kind === 'goal' ? card.subject.goalRef : null;
+  const stored = rules !== null && storedRuleOf(card.cardKey, rules) !== undefined;
+  const coversCard = (item: SettingsRuleView['rules'][number]['scope'][number]) => item.kind === 'project'
+    || (item.kind === 'goal' && goal !== null && item.goalRef.projectId === goal.projectId && item.goalRef.goalId === goal.goalId);
+  if (!stored && rules?.rules.some((rule) => ruleInEffect(rule) && rule.actions.includes(action) && rule.scope.some(coversCard))) {
+    return null;
+  }
+  return { action, ruleName: RULE_ACTION_TEXT[action], goalId: goal?.goalId ?? null, goalName, savedAt, stored };
+}
+
 function actsOf(
   card: DecisionCardV1, row: Record<string, unknown> | null, conflict: boolean,
-  files: { path: string; parts: string[] }[],
+  files: { path: string; parts: string[] }[], saveRule: SaveRuleView | null,
 ): DecideAct[] {
   const out: DecideAct[] = [];
   const add = (key: DecideActionKey, label: string, step: DecideStepKey | null, primary: boolean,
@@ -1109,6 +1203,8 @@ function actsOf(
   const markPrimary = (key: DecideActionKey): void => {
     for (const act of out) act.primary = act.key === key;
   };
+  // 放行后卡可能已经只读。人仍能从这次答复创建项目规则。
+  if (saveRule !== null && !saveRule.stored) add('saveRule', '以后这类都这样…', 'saveRule', false);
   if (card.readOnly) return out;
   if (card.source.kind === 'candidate') {
     if (!card.actions.includes('abandon')) return out;
@@ -1237,6 +1333,8 @@ function makeView(args: {
   workspaceNames: Record<string, string>;
   checkRows?: Record<string, DecideCheckRow> | null;
   answerBody?: string;
+  rules?: SettingsRuleView | null;
+  saveRuleAnswerAt?: string | null;
 }): DecideCard {
   const { card, taskRow } = args;
   const files = args.files;
@@ -1244,7 +1342,8 @@ function makeView(args: {
   const round = asRecord(failure.round);
   const failingChecks = Array.isArray(round.failingChecks) ? round.failingChecks.map((entry) => asRecord(entry)) : [];
   const conflict = card.source.kind === 'goal_conflict';
-  const acts = actsOf(card, taskRow, conflict, files);
+  const saveRule = saveRuleViewOf(card, args.rules, args.goalName, args.saveRuleAnswerAt ?? null);
+  const acts = actsOf(card, taskRow, conflict, files, saveRule);
   const primary = acts.find((act) => act.primary) ?? null;
   const runRef = card.runRef;
   const failureRun = (failure.runRef ?? runRef) as RunRef | null;
@@ -1301,16 +1400,22 @@ function makeView(args: {
     : release !== null ? actionFacts
       : taskRow !== null ? factsOf(taskRow, args.checkRows)
         : conflict ? [{ k: '重叠文件', v: '', files }] : [];
+  let line = body !== null && body.line !== '' ? body.line : baseLine;
+  const facts = body === null ? factsBase : [...factsBase, ...body.facts];
+  if (saveRule?.stored) {
+    line += (line ? '；' : '') + '已存成规则，以后这类直接放行';
+    if (saveRule.savedAt !== null) facts.push({ k: '规则', v: localShortAt(saveRule.savedAt) + ' 存的：' + saveRule.ruleName });
+  }
   return {
     key: args.key,
     source: card.source,
     level: args.level,
     state: card.state,
     title,
-    line: body !== null && body.line !== '' ? body.line : baseLine,
+    line,
     path: args.path,
     position: '',
-    facts: body === null ? factsBase : [...factsBase, ...body.facts],
+    facts, saveRule,
     options,
     actions: [...new Set([
       ...(answerBox ? ['answer' as const] : []),
@@ -1441,11 +1546,42 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
       ...(proposalFiles === undefined ? {} : { proposalFiles }), workspaceNames: source.workspaceNames ?? {},
       ...(source.candidates?.[card.cardKey] && { candidate: source.candidates[card.cardKey] }),
       ...(source.checkRows === undefined ? {} : { checkRows: source.checkRows }),
+      ...(source.rules === undefined ? {} : { rules: source.rules }),
+      ...(source.saveRuleAnswerAt?.[card.cardKey] === undefined ? {} : { saveRuleAnswerAt: source.saveRuleAnswerAt[card.cardKey] }),
       ...(source.answerBodies?.[card.cardKey] === undefined ? {} : { answerBody: source.answerBodies[card.cardKey] }),
     });
+    if (card.source.kind === 'node_review') {
+      /* 121-45/121-173: the card is the Goal's; the first pending row is the one
+         node shown now, the next row's title is the “还有…等你审” sentence. A
+         delivery read that failed (`null`) stays an error, not an empty card; no
+         entry yet is the read still in flight (截图审裁定乙 2), not a failure. */
+      const read = goalId === null ? undefined : source.nodeReviews?.[goalId];
+      if (read === undefined || read === null) {
+        view.nodeReview = { row: null, files: [], error: read === null ? '暂时读不到' : null,
+          loading: read === undefined, reducedAtText: '', draftAtText: '' };
+      } else {
+        const pending = read.delivery.nodes.filter((row) => row.pending);
+        const row = pending[0] ?? null;
+        view.nodeReview = {
+          row,
+          files: row === null ? [] : row.files
+            .map((file) => read.files.find((entry) => entry.path === file.path))
+            .filter((entry): entry is UncommittedFileV1 => entry !== undefined),
+          error: null,
+          loading: false,
+          reducedAtText: row === null || row.reduction === null ? '' : localShortAt(row.reduction.reducedAt),
+          draftAtText: row === null || row.draft === null || row.draft.requestedAt === null
+            ? '' : localShortAt(row.draft.requestedAt),
+        };
+        view.nodeReviewNext = pending[1]?.task.title ?? '';
+      }
+    }
+    const reviewHref = card.source.kind === 'node_review' && goalId !== null && goalId !== ''
+      ? goalHref('Main.dc.html', goalId) + '&review=1' : undefined;
     rows.push({
       key: card.cardKey, level, card, notice: null, label, sub, time, state,
       goalId, askRef, noticeWindow: window, view,
+      ...(reviewHref === undefined ? {} : { reviewHref }),
     });
   };
   const pushNotice = (notice: NoticeItemV1, window: DecideRow['noticeWindow']): void => {
@@ -1525,6 +1661,7 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
     ? null
     : taskRowsOf(selectedTask).find((row) => taskIdOf(row) === selectedRow.card?.taskRef?.taskId) ?? null;
   return {
+    tab: ui.tab,
     nav: source.nav,
     scope: source.scope,
     workspaceRevision: source.workspaceRevision,

@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { asRecord } from '../../src/ui/values.js';
-import { findClass } from './helpers/boot-page.js';
 import { bootChain } from './helpers/E3C-world.js';
-import { callsOf, elementsOf, memberSearch, press, settle, worldSlot } from './helpers/E3M-world.js';
+import { callsOf, memberSearch, press, settle, worldSlot } from './helpers/E3M-world.js';
+import { archivedRows, archivedToggle as archiveToggle } from './helpers/E3M-member-rail.js';
 import { openW2 } from './helpers/E3N-world.js';
-import { countRoute, hasClass, textOf } from './helpers/E3N-page.js';
-import type { FakeElement } from './helpers/dom.js';
+import { countRoute, textOf } from './helpers/E3N-page.js';
 
 /**
  * E3C-12 (test sheet §2.4, E3C-25; wiring R8): the 已归档 row opens the
@@ -15,11 +14,6 @@ import type { FakeElement } from './helpers/dom.js';
 
 const slot = worldSlot();
 afterEach(async () => { await slot.close(); }, 180_000);
-
-const archiveToggle = (root: FakeElement): FakeElement | undefined =>
-  elementsOf(findClass(root, 'rail'), 'button').find((element) => element.getAttribute('aria-expanded') !== null);
-const archivedRows = (root: FakeElement): FakeElement[] =>
-  elementsOf(findClass(root, 'rail'), 'button').filter((element) => hasClass(element, 'is-arch'));
 
 describe('E3C-12 the archived lines', () => {
   it.each([

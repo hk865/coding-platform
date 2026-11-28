@@ -180,7 +180,10 @@ describe('E3D-2 tabs, the filter and the card controls', () => {
       expect(textOf(sub!)).toBe('目标 1 · ' + textOf(findClass(firstRow!, 'row-name')));
       expect(findClass(page.root, 'dq-filter')).toBeDefined();
       const fullReads = callsOf(log, 'decisions/queue').filter((call) => (call.input as { page?: { limit?: number } }).page?.limit === 100);
-      const firstRead = fullReads[0]!.input as { goalRef?: { goalId?: string } };
+      /* NR-U：页面首轮先发一次不带 `goalRef` 的 `limit:100` 队列读（左栏按目标计数），Decide 的带
+         `goalRef` 读排在其后，所以按 `goalId` 找那一次，不再取第一项（`nru-old-tests.md` §1）。 */
+      const firstRead = fullReads.map((call) => call.input as { goalRef?: { goalId?: string } })
+        .find((input) => input.goalRef?.goalId === first.goalId)!;
       expect(firstRead.goalRef?.goalId).toBe(first.goalId);
       const clear = labelled(page.root, '清除筛选');
       expect(clear).toBeDefined();

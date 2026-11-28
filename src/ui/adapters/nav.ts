@@ -12,6 +12,9 @@
  */
 
 import type { TaskGraph } from '../../contracts/task-graph.js';
+import type { GoalAutonomyV1 } from '../../contracts/goal-decisions.js';
+import type { GoalRef } from '../../contracts/ledger.js';
+import type { GoalAdviserQueueV1 } from '../../contracts/role-lines.js';
 import type { SessionRef } from '../../contracts/core/identity.js';
 import type { LineWokenByV1 } from '../../contracts/work-line.js';
 import { asRecord, asText } from '../values.js';
@@ -23,7 +26,7 @@ const DUTY_WORD: Record<string, string> = {
   secretary: '秘书', adviser: '参谋', scribe: '书记', reviewer: '审阅者', executor: '执行者',
 };
 
-export type NavGoalPhase = 'PLANNING' | 'PAUSED' | 'CANCELLED' | 'COMPLETED';
+export type NavGoalPhase = 'PLANNING' | 'PAUSED' | 'CANCELLED' | 'COMPLETED' | 'ACCEPTED_PARTIAL';
 
 /** One goal row of the rail (`GoalListRowV1` + the selected display read). */
 export type NavGoal = {
@@ -32,6 +35,12 @@ export type NavGoal = {
   ordinal: number | null;
   objective: string;
   order: number;
+  autonomy: GoalAutonomyV1;
+  waitForGoalRef: GoalRef | null;
+  hasAdoptedPlan: boolean;
+  followsCompletedGoal: GoalRef | null;
+  succeededBy: NavContinuationFact[];
+  queuePosition: number | null;
   /** The list's phase; `null` means this row still needs `goals/display`. */
   phase: NavGoalPhase | null;
   /** The selected row's formal display phase, when it was read. */
@@ -43,6 +52,12 @@ export type NavGoal = {
   hasSub: boolean;
   n: number;
   hasN: boolean;
+  /** The count is a lower bound: a card source could not be read. The board
+   * writes 至少 n instead of treating the number as complete. */
+  nAtLeast: boolean;
+  /** 给人看的数：`decideTextOf(n, nAtLeast)`，和收件箱同一条规则（下限时“至少 n”，下限是 0 时“暂时读不到”）。
+   * 直接画 `nav.goals` 的左栏（Done、Member）读这一项，不在画板里各拼一遍。 */
+  nText: string;
   tip: string;
   /** `waitForGoalRef` is set: the prototype draws this Goal's row hollow (s-future). */
   future: boolean;
@@ -153,10 +168,13 @@ export type NavGoalFacts = {
   resumePending: NavResumePendingFact[];
   reentryFailures: NavReentryFailureFact[];
   continuedFrom: NavContinuationFact | null;
+  followsCompletedGoal: NavContinuationFact | null;
+  succeededBy: NavContinuationFact[];
+  queuePosition: number | null;
 };
 
 export type NavDisplay = {
-  phase: string; st: string; word: string; why: string; facts: NavGoalFacts;
+  phase: string; finished: boolean; st: string; word: string; why: string; facts: NavGoalFacts;
 };
 
 /** §10: the selected line read's value, shared with Chain; the chrome reads
@@ -165,6 +183,7 @@ export type NavLineDetail = LineReadValue;
 
 export type NavData = {
   goals: NavGoal[];
+  adviserQueue: GoalAdviserQueueV1 | null;
   selectedGoalId: string | null;
   selectedGoalRevision: number | null;
   selectedDisplay: NavDisplay | null;
@@ -191,6 +210,7 @@ export type NavReads = {
   lines: unknown;
   display?: unknown;
   queue?: unknown;
+  adviserQueue?: unknown;
   archived?: unknown;
   detail?: unknown;
   phase?: unknown;
@@ -379,7 +399,7 @@ function stopStateFactOf(value: unknown): NavStopStateFact | null {
 /** §2.1 display facts at the JSON edge: the same shape the `goals/display`
  * answer carries, narrowed to what the Goal bar and the line view read. */
 function goalFactsOf(
-  selectedDisplay: Record<string, unknown> | null, goals: readonly NavGoal[],
+  selectedDisplay: Record<string, unknown> | null, goals: readonly NavGoal[], selected: NavGoal | undefined,
 ): NavGoalFacts {
   const display = asRecord(selectedDisplay?.display);
   const goal = asRecord(selectedDisplay?.goal);
@@ -411,7 +431,11 @@ function goalFactsOf(
   const continuation = asRecord(goal.continuedFrom);
   const sourceId = asText(asRecord(continuation.goal).goalId);
   const source = sourceId === '' ? null : goals.find((row) => row.goalId === sourceId) ?? null;
+  const previous = goals.find((row) => row.goalId === selected?.followsCompletedGoal?.goalId);
   return {
+    followsCompletedGoal: previous ? { goalId: previous.goalId, ordinal: previous.ordinal, name: previous.objective } : null,
+    succeededBy: selected?.succeededBy ?? [],
+    queuePosition: selected?.queuePosition ?? null,
     cause: Object.keys(cause).length === 0 ? null : cause,
     causes,
     runStops,
@@ -435,6 +459,30 @@ export function decideTextOf(n: number, partial: boolean): string {
   return !partial ? String(n) : n > 0 ? '至少 ' + String(n) : UNREADABLE_TEXT;
 }
 
+/** Reverse links use only this workspace's goal list, in its published order. */
+export function goalSuccessorsOf(rows: readonly unknown[]): Map<string, NavContinuationFact[]> {
+  const successors = new Map<string, NavContinuationFact[]>();
+  const ordered = rows.map(asRecord).sort((a, b) => Number(a.order) - Number(b.order));
+  for (const row of ordered) {
+    const previous = asText(asRecord(row.followsCompletedGoal).goalId);
+    if (!previous) continue;
+    const next = successors.get(previous) ?? [];
+    next.push({ goalId: asText(asRecord(row.ref).goalId),
+      ordinal: typeof row.ordinal === 'number' ? row.ordinal : null, name: asText(row.objective) });
+    successors.set(previous, next);
+  }
+  return successors;
+}
+
+export function queuePositionOf(queue: GoalAdviserQueueV1 | null, goalId: string): number | null {
+  const index = queue?.entries.findIndex((entry) => entry.goalRef.goalId === goalId) ?? -1;
+  return index < 0 ? null : index + 1;
+}
+
+export function queuePositionText(position: number | null): string {
+  return position === null ? '' : '排队等参谋 · 第 ' + position + ' 位';
+}
+
 /** The one chrome conversion of this package. `selectedGoalId` is the Goal the
  * URL/state chose; the list's rows still show that choice, and a `null` phase
  * is not a state word (§2.7). */
@@ -444,6 +492,8 @@ export function adaptNav(
 ): NavData {
   const goalList = asRecord(reads.goals);
   const goalRows = Array.isArray(goalList.goals) ? goalList.goals : [];
+  const adviserQueue = (reads.adviserQueue ?? null) as GoalAdviserQueueV1 | null;
+  const successors = goalSuccessorsOf(goalRows);
   const selectedDisplay = reads.display === undefined || reads.display === null ? null : asRecord(reads.display);
   const displayGoal = asRecord(selectedDisplay?.goal);
   const displayPhase = asText(asRecord(selectedDisplay?.display).phase);
@@ -459,6 +509,17 @@ export function adaptNav(
   const decidePartial = decisionCardCountPartial(reads.queue as TaskMapQueueRead);
   const decideText = decideTextOf(decideN, decidePartial || !queueRead);
   const noticeText = queueRead ? String(noticeN) : UNREADABLE_TEXT;
+  /* 121-146/U3：目标行右边的数就是这个目标“要决定”的卡数。一次全工作区的队列读已经
+     带着每张卡的 subject，按目标的 goalId 数一遍，不再为每个目标各读一次。读不全时
+     这个数只是下限，`nAtLeast` 记下这一点，`nText` 是拼好的“至少 n”或“暂时读不到”。 */
+  const answersByGoal = new Map<string, number>();
+  for (const entry of Array.isArray(queue.waitingAnswer) ? queue.waitingAnswer : []) {
+    const card = asRecord(entry);
+    const goalId = asText(asRecord(asRecord(card.subject).goalRef).goalId);
+    if (goalId === '') continue;
+    answersByGoal.set(goalId, (answersByGoal.get(goalId) ?? 0) + 1);
+  }
+  const nAtLeast = decidePartial || !queueRead;
   const goals: NavGoal[] = goalRows.map((entry) => {
     const row = asRecord(entry);
     const ref = asRecord(row.ref);
@@ -475,14 +536,23 @@ export function adaptNav(
        for. Nothing else invents a state. */
     const effectivePhase = isSelected && displayPhase !== '' ? displayPhase : listPhase;
     const waitFor = row.waitForGoalRef !== null && row.waitForGoalRef !== undefined;
+    const queuePosition = queuePositionOf(adviserQueue, goalId);
+    const n = answersByGoal.get(goalId) ?? 0;
     const sub = effectivePhase === 'PAUSED' ? '已暂停，可继续'
       : effectivePhase === 'CANCELLED' ? '已取消'
+      : queuePosition !== null ? queuePositionText(queuePosition)
       : waitFor ? '等前面的目标完成' : '';
     return {
       goalId,
       revision: typeof row.revision === 'number' ? row.revision : 0,
       ordinal,
       objective,
+      autonomy: row.autonomy as GoalAutonomyV1,
+      waitForGoalRef: (row.waitForGoalRef ?? null) as GoalRef | null,
+      hasAdoptedPlan: row.activePlanRevision != null,
+      followsCompletedGoal: (row.followsCompletedGoal ?? null) as GoalRef | null,
+      succeededBy: successors.get(goalId) ?? [],
+      queuePosition,
       order: typeof row.order === 'number' ? row.order : 0,
       phase: listPhase,
       displayPhase: isSelected && displayPhase !== '' ? displayPhase : null,
@@ -491,8 +561,10 @@ export function adaptNav(
       name: ordinal === null ? objective : '目标 ' + String(ordinal) + ' · ' + objective,
       sub: sub,
       hasSub: sub !== '',
-      n: 0,
-      hasN: false,
+      n,
+      hasN: n > 0 || nAtLeast,
+      nAtLeast: nAtLeast,
+      nText: decideTextOf(n, nAtLeast),
       tip: state === null ? objective : state.word + (objective === '' ? '' : ' · ' + objective),
       future: waitFor,
     };
@@ -531,12 +603,14 @@ export function adaptNav(
   const detail = reads.detail === undefined || reads.detail === null ? null : asRecord(reads.detail) as unknown as NavLineDetail;
   return {
     goals,
+    adviserQueue,
     selectedGoalId,
     selectedGoalRevision: typeof displayGoal.revision === 'number' ? displayGoal.revision
       : goals.filter((goal) => goal.goalId === selectedGoalId)[0]?.revision ?? null,
     selectedDisplay: displayState === null ? null : {
       phase: displayPhase, st: displayState.st, word: displayState.word, why: '',
-      facts: goalFactsOf(selectedDisplay, goals),
+      finished: isFinishedGoalDisplayPhase(displayPhase as GoalDisplayPhaseCode),
+      facts: goalFactsOf(selectedDisplay, goals, goals.find((row) => row.goalId === selectedGoalId)),
     },
     lines,
     archived,
@@ -564,7 +638,7 @@ export function goalControlsOf(display: NavDisplay | null): {
   canPause: boolean; canResume: boolean; canCancel: boolean; canRequeue: boolean;
 } {
   const phase = display === null ? null : display.phase;
-  const finished = phase !== null && isFinishedGoalDisplayPhase(phase as GoalDisplayPhaseCode);
+  const finished = display?.finished;
   return {
     canPause: display !== null && !finished && phase !== 'PAUSED',
     canResume: phase === 'PAUSED',

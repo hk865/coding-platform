@@ -49,7 +49,8 @@ describe('E35-A the page reads the Goal’s waiting cards', () => {
       await until(() => page.root.textContent.includes('1 张卡'), 20_000);
       expect(page.root.textContent).toContain('需要你决定');
       expect(page.root.textContent).not.toContain('现在没有需要你决定');
-      expect(read.inputs[0]).toEqual({ workspace: SCOPE, goalRef: GOAL, sections: ['waiting_answer'], page: { limit: 1 } });
+      /* lead 11-28 (NR-U): the first 100 waiting cards, so a node review card behind other cards is not missed. */
+      expect(read.inputs[0]).toEqual({ workspace: SCOPE, goalRef: GOAL, sections: ['waiting_answer'], page: { limit: 100 } });
       findButton(page.root, '1 张卡')!.dispatch('click');
       expect(page.assigned()).toEqual(['Decide.dc.html']);
       /* Another place answers the card: the next notification rereads 0 and the item goes. */
