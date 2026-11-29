@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { QueryJobRef } from '../../src/contracts/query-job.js';
-import { planNoticeTextOf } from '../../src/ui/adapters/plan.js';
+import { planNoticeTextOf } from '../../src/web/view-model/plan.js';
 import { findAllClass, findButton, findClass, findElement } from './helpers/boot-page.js';
 import { bootE3N, callsTo, countRoute, descendants, hasClass, quietPage, textOf, waitFor } from './helpers/E3N-page.js';
 import { click } from './helpers/E3N-interact.js';

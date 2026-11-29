@@ -25,6 +25,7 @@ import {
 import { canonicalJson, canonicalKey } from './fingerprint.js';
 import { DecisionSubjectShape, RULE_ACTIONS, type DecisionObjectV1, type DecisionSubjectV1 } from './goal-decisions.js';
 import type { PlatformDutyV1 } from './platform-duty.js';
+import { ROLE_LINE_DUTIES, type RoleLineDutyV1 } from './role-line-duties.js';
 import { GoalScreeningShape } from './query-job.js';
 import { hasOnlyKeys, isRecord, nonEmpty } from './validation/common.js';
 
@@ -32,8 +33,8 @@ import { hasOnlyKeys, isRecord, nonEmpty } from './validation/common.js';
 // Duties and scopes                                                         //
 // ------------------------------------------------------------------------ //
 
-export const ROLE_LINE_DUTIES = ['secretary', 'adviser', 'scribe', 'executor'] as const;
-export type RoleLineDutyV1 = (typeof ROLE_LINE_DUTIES)[number];
+export { ROLE_LINE_DEFAULT_LIMITS, ROLE_LINE_DUTIES } from './role-line-duties.js';
+export type { RoleLineDutyV1 } from './role-line-duties.js';
 export type RoleScopeV1 = { kind: 'project' } | { kind: 'goal'; goalRef: GoalRef } | { kind: 'region'; moduleRef: ModuleRef };
 export function isRoleLineDuty(value: unknown): value is RoleLineDutyV1 {
   return typeof value === 'string' && (ROLE_LINE_DUTIES as readonly string[]).includes(value);
@@ -262,8 +263,6 @@ export const RoleLineAllocationFormat = defineRecord({ name: 'RoleLineAllocation
   });
 export type RoleLineAllocationV1 = InferRecord<(typeof RoleLineAllocationFormat)['fields']>;
 export type RoleLineAllocationPendingV1 = InferPending<(typeof RoleLineAllocationFormat)['fields']>;   // book's Omit, one list
-export const ROLE_LINE_DEFAULT_LIMITS = { open: { secretary: 8, adviser: 8, scribe: 4, executor: 16 },
-  running: { secretary: 4, adviser: 4, scribe: 2, executor: 8 } };
 export type RoleLimitsNumbersV1 = Record<RoleLineDutyV1, number>;
 export type RoleLimitsViewV1 = { projectRef: ProjectScope; revision: number;   // 0 = defaults
   running: RoleLimitsNumbersV1; open: RoleLimitsNumbersV1 };

@@ -10,7 +10,7 @@ import {
 } from './helpers/E3M-world.js';
 import { archivedName, archivedRows, archivedToggle } from './helpers/E3M-member-rail.js';
 import { composerNote } from './helpers/GAPB-quote.js';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import { plain } from '../helpers/AG2b-collaboration-fixture.js';
 import { S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
 

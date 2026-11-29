@@ -13,6 +13,6 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "vitest.config.ts", "vitest.scale.config.ts"],
-  "exclude": ["dist", "node_modules", "src/ui", "tests/ui"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "vitest.config.ts", "vitest.scale.config.ts", "vitest.e2e.config.ts", "vite.config.ts"],
+  "exclude": ["dist", "node_modules", "src/ui", "tests/ui", "src/web", "tests/web", "tests/e2e"]
 }

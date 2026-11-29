@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { DecisionCardV1 } from '../../src/ui/adapters/decide.js';
+import type { DecisionCardV1 } from '../../src/web/view-model/decide.js';
 import { graphWrite, plain } from '../helpers/AG2b-collaboration-fixture.js';
 import { S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
 import { click } from './helpers/E3N-interact.js';

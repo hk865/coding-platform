@@ -12,7 +12,7 @@ import { AG2B_SCOPE, graphWrite, plain } from '../helpers/AG2b-collaboration-fix
 import { S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
 import { post, readExecution } from '../helpers/A2-restart-fixture.js';
 import { openS7C1World } from '../helpers/S7C-member-fixture.js';
-import { asRecord, asText } from '../../src/ui/values.js';
+import { asRecord, asText } from '../../src/web/view-model/values.js';
 import type { SubmittedControl } from '../../src/contracts/control-intent.js';
 import type { WriteResult } from '../../src/contracts/core/results.js';
 import type { HostScenario } from '../scenarios/harness.js';

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import { bootChain } from './helpers/E3C-world.js';
 import { callsOf, memberSearch, press, settle, worldSlot } from './helpers/E3M-world.js';
 import { archivedRows, archivedToggle as archiveToggle } from './helpers/E3M-member-rail.js';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WorkLineDetailV1 } from '../../src/contracts/work-line.js';
 import { readChain } from '../../src/ui/boot.js';
 import { createHostClient } from '../../src/ui/host-client.js';
-import { asRecord, asText } from '../../src/ui/values.js';
+import { asRecord, asText } from '../../src/web/view-model/values.js';
 import { plain } from '../helpers/AG2b-collaboration-fixture.js';
 import { S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
 import { ready } from '../helpers/S7A-fixture.js';

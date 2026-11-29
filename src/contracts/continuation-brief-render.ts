@@ -16,7 +16,7 @@ import type { ReworkActorClass, ReworkFailureClass, StopRequester } from './task
 import { truncateUtf8 } from './utf8.js';
 import { verbatimLines } from './verbatim.js';
 import { utf8Bytes } from './validation/common.js';
-import { canonicalJson } from './fingerprint.js';
+import { canonicalJson } from './canonical-json.js';
 import type { HandoffBriefMaterialV1, HandoffBriefNoteIndexV1, HandoffBriefTaskV1 } from './handoff-brief.js';
 import { PLATFORM_PROMPT_PACK_V1 } from './prompts/platform-pack.generated.js';
 import type { PromptTextsV1 } from './prompts/prompt-set.js';

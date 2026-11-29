@@ -6,7 +6,7 @@ import { readTaskMap } from '../../src/ui/boot.js';
 import {
   adaptTaskMap, adaptTaskMapDetail, type TaskMapDisplayRead, type TaskMapGoalRead, type TaskMapGraphRead,
   type TaskMapNodeDetailData, type TaskMapSummaryRead,
-} from '../../src/ui/adapters/task-map.js';
+} from '../../src/web/view-model/task-map.js';
 import {
   adoptPLPlanDraft, adoptPLTwoStageSkeleton, openPLWorkflowWorld, plSupersedeDraft,
   type PLWorkflowWorld,

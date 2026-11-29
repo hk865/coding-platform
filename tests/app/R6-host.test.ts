@@ -60,7 +60,7 @@ import {
   type WorkflowAdvanceResult,
   type WorkflowStepReceipt,
 } from '../../src/app/core-http-types.js';
-import { PLATFORM_TOKEN_META_NAME, writeHostPage } from '../helpers/host-page.js';
+import { HOST_PAGE_ASSETS, PLATFORM_TOKEN_META_NAME, writeHostPage } from '../helpers/host-page.js';
 import { cleanupAG2b, readPageToken, settleStartLines, startCliHost } from '../helpers/AG2b-collaboration-fixture.js';
 import type { WriteResult } from '../../src/contracts/core/results.js';
 import type { TargetPlatformOptions } from '../../src/composition/create-platform.js';
@@ -210,12 +210,47 @@ describe('R6.1a Host HTTP/static shell', () => {
       expect(page.headers.get('cache-control')).toContain('no-store');
       expect(html).not.toContain(PLATFORM_TOKEN_PLACEHOLDER);
       expect(html).toContain(`<meta name="${PLATFORM_TOKEN_META_NAME}" content="${started.token}">`);
-      const script = await fetch(`${started.base}main.js`);
+      const script = await fetch(`${started.base}${HOST_PAGE_ASSETS.script}`);
       expect(script.status).toBe(200);
       expect(script.headers.get('content-type')).toContain('javascript');
-      const css = await fetch(`${started.base}styles.css`);
+      expect(script.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      const css = await fetch(`${started.base}${HOST_PAGE_ASSETS.style}`);
       expect(css.status).toBe(200);
       expect(css.headers.get('content-type')).toContain('text/css');
+      expect(css.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    } finally {
+      await started.host.close();
+    }
+  });
+
+  it('answers the new page routes with the token page and keeps the asset and board names closed', async () => {
+    // Files that exist on disk but are outside the closed sets: never served.
+    await writeFile(join(publicDir, 'assets', 'not-listed.js'), 'export {};\n');
+    await writeFile(join(publicDir, 'main.js'), 'export {};\n');
+    await writeFile(join(publicDir, 'styles.css'), 'body { margin: 0; }\n');
+    // Ruling 21: the settings board is on the board list (it was a 404).
+    await writeFile(join(publicDir, 'Settings.dc.html'), '<!doctype html><html><head><title>设置</title></head><body></body></html>');
+    const started = await startHost();
+    try {
+      // Routes of the address table in docs/refactor/design/frontend-2026-11/README.md.
+      for (const route of ['main', 'tasks', 'architecture', 'settings']) {
+        const page = await fetch(`${started.base}${route}?goal=g-1`);
+        expect(page.status, route).toBe(200);
+        expect(page.headers.get('content-type')).toContain('text/html');
+        expect(page.headers.get('cache-control')).toContain('no-store');
+        const html = await page.text();
+        expect(html).not.toContain(PLATFORM_TOKEN_PLACEHOLDER);
+        expect(html).toContain(`<meta name="${PLATFORM_TOKEN_META_NAME}" content="${started.token}">`);
+      }
+      const settings = await fetch(`${started.base}Settings.dc.html`);
+      expect(settings.status).toBe(200);
+      expect(settings.headers.get('cache-control')).toContain('no-store');
+      expect(await settings.text()).toContain(`<meta name="${PLATFORM_TOKEN_META_NAME}" content="${started.token}">`);
+      for (const name of ['assets/not-listed.js', '.vite/manifest.json', 'main.js', 'styles.css', 'views.js', 'TaskMap', 'assets/']) {
+        const response = await fetch(`${started.base}${name}`);
+        expect(response.status, name).toBe(404);
+        expect(await response.json(), name).toMatchObject({ status: 'rejected', code: 'not_found' });
+      }
     } finally {
       await started.host.close();
     }

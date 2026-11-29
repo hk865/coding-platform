@@ -6,6 +6,9 @@
  *
  * - the workbench CLI `src/app/main.ts` (`node dist/app/main.js <config>`,
  *   README and `WORKBENCH_CLI_USAGE`): only its top-level statements run;
+ * - the old page runtime `src/ui/boot.ts` (bundled by `scripts/build-ui.mjs`)
+ *   and the new workbench entry `src/web/main.tsx` (bundled by `vite build`
+ *   from `src/web/index.html`; only its top-level statements run);
  * - `package.json` `bin` (top-level statements) and `main`/`exports` (every
  *   export), mapped from `dist/<path>.js` to `src/<path>.ts` (none today);
  * - every `src` module a `scripts/*.mjs` file loads from `dist/` (a static
@@ -27,8 +30,10 @@
  * surfaces: every interface or type alias whose name ends in `Port`, and the
  * declared return type of every `create*Service` factory (for an alias, the
  * members of the type literals it is made of). Every file is analysed with
- * `tsconfig.json`; a node is identified by file and name (`Type.member` for a
- * member).
+ * `tsconfig.json` (with `tsconfig.ui.json`), except `src/web/`, which has its own
+ * Program from `tsconfig.web.json` (Bundler resolution, DOM, JSX; merging it
+ * into the main options would replace `NodeNext`); a node is identified by
+ * file and name (`Type.member` for a member), so both Programs agree.
  *
  * Edges are identifier references resolved by the checker, through import
  * aliases and re-exports; a type-only reference is a reference, while an
@@ -106,6 +111,10 @@ export type ReachReport = {
 const CLI_ENTRY = 'src/app/main.ts';
 /** 页面运行时是产品入口，由 scripts/build-ui.mjs 打包。 */
 const PAGE_ENTRY = 'src/ui/boot.ts';
+/** 新工作台的浏览器入口，由 vite build 从 src/web/index.html 打包；只是挂载，不导出。 */
+const WEB_ENTRY = 'src/web/main.tsx';
+const WEB_CONFIG = 'tsconfig.web.json';
+const WEB_DIR = 'src/web/';
 const PORT_NAME = /Port$/;
 const SERVICE_FACTORY = /^create\w*Service$/;
 const IMPLICIT_MEMBERS = new Set(['constructor', 'toString', 'toJSON', 'valueOf', 'then']);
@@ -140,6 +149,8 @@ export function productionEntries(root: string): ProductionEntry[] {
   ];
   if (existsSync(join(root, PAGE_ENTRY)))
     entries.push({ file: PAGE_ENTRY, exports: 'all', via: 'page runtime: bundled by scripts/build-ui.mjs into support.js' });
+  if (existsSync(join(root, WEB_ENTRY)))
+    entries.push({ file: WEB_ENTRY, exports: 'none', via: 'workbench front end: bundled by vite build (vite.config.ts) from src/web/index.html' });
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
   for (const field of ['bin', 'main', 'exports'] as const) {
     for (const target of stringsOf(manifest[field])) {
@@ -295,12 +306,19 @@ export function analyzeProductionReach(root: string): ReachReport {
   const projectRoot = resolve(root);
   const relativePath = (fileName: string) => relative(projectRoot, fileName).split(sep).join('/');
   const entries = productionEntries(projectRoot);
-  const mainProgram = createSourceProgram(projectRoot, 'tsconfig.json', file => file.startsWith('src/'), ['tsconfig.ui.json']);
+  const mainOwns = (file: string) => file.startsWith('src/') && !file.startsWith(WEB_DIR);
+  const mainProgram = createSourceProgram(projectRoot, 'tsconfig.json', mainOwns, ['tsconfig.ui.json']);
   const ownSourceFiles = (program: ts.Program, own: (file: string) => boolean) => program.getSourceFiles()
     .filter(sourceFile => !sourceFile.isDeclarationFile && own(relativePath(sourceFile.fileName)));
   const programs = [
-    { program: mainProgram, files: ownSourceFiles(mainProgram, file => file.startsWith('src/')) },
+    { program: mainProgram, files: ownSourceFiles(mainProgram, mainOwns) },
   ];
+  // `src/web/` is analysed in its own Program only (each file belongs to exactly one Program).
+  if (existsSync(join(projectRoot, WEB_CONFIG))) {
+    const webOwns = (file: string) => file.startsWith(WEB_DIR);
+    const webProgram = createSourceProgram(projectRoot, WEB_CONFIG, webOwns);
+    programs.push({ program: webProgram, files: ownSourceFiles(webProgram, webOwns) });
+  }
 
   // The operation surfaces: `*Port` types and the declared return types of `create*Service`.
   const surfaces = new Set<string>();

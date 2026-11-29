@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptTaskMapDecisionCards, type TaskMapQueueRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMapDecisionCards, type TaskMapQueueRead } from '../../src/web/view-model/task-map.js';
 import { findButton } from './helpers/boot-page.js';
 import { GOAL, SCOPE, withE35Page } from './helpers/e35-host.js';
 import { until } from '../helpers/change-stream-reader.js';

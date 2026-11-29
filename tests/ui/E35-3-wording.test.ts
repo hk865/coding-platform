@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { adaptTaskMap, adaptTaskMapCalendar, adaptTaskMapDetail, adaptTaskMapTime, type TaskMapDisplayRead, type TaskMapGoalRead, type TaskMapGraphRead, type TaskMapLineRead, type TaskMapTrackLineRead, type TaskMapTrackPageRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMap, adaptTaskMapCalendar, adaptTaskMapDetail, adaptTaskMapTime, type TaskMapDisplayRead, type TaskMapGoalRead, type TaskMapGraphRead, type TaskMapLineRead, type TaskMapTrackLineRead, type TaskMapTrackPageRead } from '../../src/web/view-model/task-map.js';
 import { BoardView } from '../../src/ui/runtime.js';
 import { loadBoard } from './helpers/board-files.js';
 import { scene } from './helpers/task-map-scene.js';

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHostClient } from '../../src/ui/host-client.js';
 import { readTaskMap } from '../../src/ui/boot.js';
-import type { TaskMapTimeData } from '../../src/ui/adapters/task-map.js';
+import type { TaskMapTimeData } from '../../src/web/view-model/task-map.js';
 import { openS6ARequestWorld, S6A_SCOPE, type S6ARequestWorld } from '../helpers/S6A-request-fixture.js';
 import { ag2bPlanDraft } from '../helpers/AG2b-collaboration-fixture.js';
 import { governS6B } from '../helpers/S6B1-fixture.js';

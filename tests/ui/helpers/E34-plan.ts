@@ -1,6 +1,6 @@
 import { createHostClient } from '../../../src/ui/host-client.js';
 import { readTaskMap } from '../../../src/ui/boot.js';
-import type { TaskMapData } from '../../../src/ui/adapters/task-map.js';
+import type { TaskMapData } from '../../../src/web/view-model/task-map.js';
 import { graphWrite } from '../../helpers/AG2b-collaboration-fixture.js';
 import type { S6ARequestWorld } from '../../helpers/S6A-request-fixture.js';
 

@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { WorkflowAdvanceInput, WorkflowAdvanceResult } from '../../../src/business/workflow/contracts.js';
 import type { GoalRef } from '../../../src/contracts/ledger.js';
-import { asRecord } from '../../../src/ui/values.js';
+import { asRecord } from '../../../src/web/view-model/values.js';
 import { ag2bPlanDraft, graphWrite, plain } from '../../helpers/AG2b-collaboration-fixture.js';
 import { S6A_POLICY_CONTENT } from '../../helpers/S6A-memory-fixture.js';
 import { S6A_WORK_ROLE, type S6ARequestWorld } from '../../helpers/S6A-request-fixture.js';

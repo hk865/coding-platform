@@ -179,7 +179,7 @@ describe('E3G CLKB Goals rows', () => {
         { value?: { goals?: Array<{ ref?: { goalId?: string }; display?: { phase?: string } }> } };
       const row = listed.value?.goals?.find((goal) => goal.ref?.goalId === planning.goalRef.goalId);
       expect(row?.display?.phase).toBe('COMPLETED');
-      /* 具名改坏: `src/ui/adapters/goals.ts:468` 把 `goal.displayPhase` 换成 `null`；本行的“已完成”和 `s-satisfied` 红。 */
+      /* 具名改坏: `src/web/view-model/goals.ts:468` 把 `goal.displayPhase` 换成 `null`；本行的“已完成”和 `s-satisfied` 红。 */
       expect(textOf(findClass(rows[0]!, 'gx-line'))).toContain('已完成');
       expect(findClass(rows[0]!, 'sq')!.getAttribute('class') ?? '').toContain('s-satisfied');
       expect(textOf(findClass(rows[1]!, 'gx-line'))).not.toContain('已完成');

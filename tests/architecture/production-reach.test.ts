@@ -37,7 +37,7 @@ const CLOSED_SUBSTEPS: readonly string[] = ['5.1', '5.2', '5.3', '5.4', '5.4b', 
 /** A wiredBy names the STEP5-FLIPS.md section or the spec §15.2/§15.3 item. */
 const WIRING_SOURCE = /STEP5-FLIPS\.md §\d+|§15\.[23]/;
 /** A kept-for note names the later user: a design slice, an MVP item or a specific decision. */
-const LATER_USER = /\bslice \d+ of the orchestration design\b|MVP-BEHAVIOR\.md|\bdecision 1\d\d(-\d+)?\b/;
+const LATER_USER = /\bslice \d+ of the orchestration design\b|MVP-BEHAVIOR\.md|\bdecision 1\d\d(-\d+)?\b|\bfrontend-2026-11 package [SP]\d\b/;
 
 type AllowlistEntry = {
   file: string;
@@ -95,7 +95,7 @@ describe('production reach of src/', () => {
     expect(report.files).toBeGreaterThan(300);
     expect(report.surfaces.length).toBeGreaterThan(40);
     expect(report.entries.filter(entry => entry.exports === 'none').map(entry => entry.file))
-      .toEqual(['src/app/main.ts']);
+      .toEqual(['src/app/main.ts', 'src/web/main.tsx']);
     const { entries, problems } = readAllowlist();
     const allowed = new Set(entries.map(keyOf));
     const unreached = new Set(report.unreached.map(keyOf));

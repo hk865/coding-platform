@@ -39,7 +39,8 @@
 - `task-node-review-draft.ts` — `TaskNodeReviewDraft@1`（121-173）：平台对一个待审节点问秘书的那一次（Query 或问不出的原因），按 (Goal, Task, 归约修订号) 一条，回答正文不抄进来；地址形状 `TaskNodeReviewDraftRefShape`、格式 `TaskNodeReviewDraftFormat`、lookup `TASK_NODE_REVIEW_DRAFT_BY_GOAL_LOOKUP`、事件 `TaskNodeReviewDraftRecordedFormat`。`goal-decisions.ts`（121-173 补）：`GoalSettingsV1` 可选 `nodeReviewSince`（切到 `every_step` 的时间，出生不写）。
 - `task-node-commit.ts` — 节点级审核（决定 121-45）的 `TaskNodeCommit@1`：一个完成节点（按它覆盖的 TaskReduction 修订号）一条审核事实，`committed` 带 commit 和人的说明，`acknowledged`（文件已和 HEAD 没差异）不带；ref 形状 `TaskNodeCommitRefShape`、格式 `TaskNodeCommitFormat`（按 Goal 的 lookup `TASK_NODE_COMMIT_BY_GOAL_LOOKUP`）、结果事件 `TaskNodeCommittedFormat`（事件带整条记录）。
 - `task-requeue.ts`（121-173 补）：失败类别加 `review_rework`（节点审核退回），`TaskRequeueNodeReviewTriggerV1`（`node_review_rework` 和人审的那一版归约修订号），`basisComparison` 加 `skipped_node_review`；续接说明的类别标签在 `continuation-brief-render.ts`。`continuation-brief-render.ts`（NR-B 返工第 5 条）：`review_rework` 的退回原因那一行不截断（`requeueReasonLineZh` 以 `Infinity` 为上限），预算不够时先省别的可选正文，原因行和它前面的小节标题始终保留（`keptBody`）；续行缩进照旧。
-- `task-requeue.ts` — `TaskRequeue`/返工拒绝、自动化 actor（含结构改动自动批准的固定身份 `STRUCTURAL_AUTO_APPROVAL_ACTOR`）、策略默认、启动三档 `RESUME_ON_STARTUP_MODES`、`isAutomationActor`、`reworkActorClassOf`。返工这一族的请求者 `ReworkActorV1` = `ActorRef` 或参谋规划轮的 `QueryRoundActorV1`（`{kind:'agent', id, queryRunRef}`，没有 `runRef`，Q10a；全局 `ActorRef` 不动），`isQueryRoundActor` 分两者；TaskRequeue、返工拒绝、重验轮、决定落实的 `actor` 用它。
+- `task-automation-policy.ts`（前端地基 C3）— 自动化策略 `TaskAutomationPolicyV1`、启动三档 `RESUME_ON_STARTUP_MODES`/`ResumeOnStartupMode`、`DEFAULT_AUTO_REWORK_LIMIT`、`MAX_AUTO_REWORK_LIMIT`、`DEFAULT_TASK_AUTOMATION_POLICY` 的正本；不 import `fingerprint.ts`，浏览器包可以取值 import。`task-requeue.ts` 原名转出。
+- `task-requeue.ts` — `TaskRequeue`/返工拒绝、自动化 actor（含结构改动自动批准的固定身份 `STRUCTURAL_AUTO_APPROVAL_ACTOR`）、策略默认（转出 `task-automation-policy.ts`）、启动三档 `RESUME_ON_STARTUP_MODES`、`isAutomationActor`、`reworkActorClassOf`。返工这一族的请求者 `ReworkActorV1` = `ActorRef` 或参谋规划轮的 `QueryRoundActorV1`（`{kind:'agent', id, queryRunRef}`，没有 `runRef`，Q10a；全局 `ActorRef` 不动），`isQueryRoundActor` 分两者；TaskRequeue、返工拒绝、重验轮、决定落实的 `actor` 用它。
 
 ### 执行与 Run
 做派发、Query、Run 活动/预算、续接简报与控制意图的去这组。
@@ -102,6 +103,10 @@
 - `material-access.ts` — 材料来源集/pin、grant 引用与 `sameArtifactRef`/`sameArtifactOwnerRunRef`。
 - `path-ownership.ts` — 唯一的最长前缀归属 `pathOwnershipOf` 与目录前缀打分工具；`declaredPathOf` 是声明路径去掉结尾 `/` 的唯一写法（归属匹配、模块目录段、知识文件的路径检查和捕获映射共用）。
 - `role-spec-materials.ts` — `RoleSpecResolutionV1`：角色规格只读解析结果。
+
+### Host 传输（浏览器也用）
+- `host-http.ts`（前端地基 C1，`docs/refactor/design/frontend-2026-11` 裁定 2）— Host 和浏览器共用的 HTTP 传输契约：前缀 `WORKBENCH_PATH`/`CORE_API_PREFIX`/`SETTINGS_API_PREFIX`、`BOOTSTRAP_SUFFIX`/`CHANGES_SUFFIX`、令牌头 `PLATFORM_TOKEN_HEADER`、占位符 `PLATFORM_TOKEN_PLACEHOLDER`、meta 名 `PLATFORM_TOKEN_META_NAME`、`LAST_EVENT_ID_HEADER`；`CoreScope`（即 `MaterialSourceScope`）；bootstrap 回答 `BootstrapResponse` 一组；变化流 `ChangeKind`/`ChangeEventName`/`ChangeNotice`/`ChangeReady`/`ChangeReset`/`ChangeResetReason`/`WorkbenchCommandState`；路由名 `CoreRouteSuffix`、`CoreRouteKind`（只在这里声明）；页面封闭表 `WORKBENCH_PAGES`（页名、小写路由段、并存期的旧画板文件名），Host 的页面路由和前端路由表都从它生成。只有常量和类型、只 `import type`，浏览器包取值 import 不会带进 `node:crypto`。`src/app/core-http-types.ts`、`host-settings-types.ts`、`workbench-tools.ts` 原名转出，每条路由的体和回答别名仍在 app。
+- `role-line-duties.ts`（前端地基 C3）— `ROLE_LINE_DUTIES`、`RoleLineDutyV1`、`ROLE_LINE_DEFAULT_LIMITS` 的正本；不 import `fingerprint.ts`，浏览器包可以取值 import。`role-lines.ts` 原名转出。
 
 ### 记录与通用编码
 做命令/指纹/游标、注记、角色规格、资源上限和品牌/编码原语的去这组。
@@ -292,7 +297,7 @@
 | `ROLE_SPEC_REVISION`、`ROLE_RESPONSIBILITIES`、`ROLE_MATERIAL_KINDS`、`ROLE_OUTPUT_KINDS` | `src/contracts/role-spec.ts:70` | 角色规格版本、职责、材料与输出闭集。 | 校验/生成角色规格。 |
 | `RUN_ACTIVITY_RULE_VERSION`、`ACTIVITY_QUARTER_CAP`、`RUN_CHANGED_FILES_CAP`、`RUN_USAGE_REQUESTS_CAP`、`ACTIVITY_RECENT_WINDOW_DAYS`、`ACTIVITY_READ_RECORD_CAP`、`RUN_ACTIVITY_MAX_PAGES`、`FILE_EDIT_TOOL_NAMES`、`ACTIVITY_AUTO_RETRY_REASONS` | `src/contracts/run-activity.ts:32` | 活动读数的规则版本、各项上限与自动重试原因。 | 计算/读取 Run 活动。 |
 | `DEFAULT_RUNTIME_BUDGET`、`MAX_RESPONSE_TOKENS` | `src/contracts/runtime-budget.ts:19`、`src/contracts/runtime-budget.ts:21` | 默认预算与单次响应 token 上限。 | 归一预算时。 |
-| `WORKFLOW_AUTOMATION_ACTOR`、`GOAL_FAN_OUT_ACTOR`、`SESSION_ARCHIVE_AUTOMATION_ACTOR`、`STRUCTURAL_AUTO_APPROVAL_ACTOR`、`PLATFORM_AUTOMATION_ACTORS`、`REWORK_FAILURE_CLASSES`、`DEFAULT_AUTO_REWORK_LIMIT`、`MAX_AUTO_REWORK_LIMIT`、`DEFAULT_TASK_AUTOMATION_POLICY`、`TASK_REWORK_REASON_MAX_CHARS`、`TASK_REWORK_REFUSAL_CODES` | `src/contracts/task-requeue.ts:267` | 自动化 actor 闭集、返工失败分类、自动返工上限与默认策略。 | 归类 actor、校验返工与拒绝原因。 |
+| `WORKFLOW_AUTOMATION_ACTOR`、`GOAL_FAN_OUT_ACTOR`、`SESSION_ARCHIVE_AUTOMATION_ACTOR`、`STRUCTURAL_AUTO_APPROVAL_ACTOR`、`PLATFORM_AUTOMATION_ACTORS`、`REWORK_FAILURE_CLASSES`、`DEFAULT_AUTO_REWORK_LIMIT`、`MAX_AUTO_REWORK_LIMIT`、`DEFAULT_TASK_AUTOMATION_POLICY`、`TASK_REWORK_REASON_MAX_CHARS`、`TASK_REWORK_REFUSAL_CODES` | `src/contracts/task-requeue.ts:69` | 自动化 actor 闭集、返工失败分类、自动返工上限与默认策略。 | 归类 actor、校验返工与拒绝原因。 |
 | `UNKNOWN_CALL_APPROVED_METHODS_MAX_BYTES`、`UNKNOWN_CALL_REVIEW_T02_REASON` | `src/contracts/unknown-call-review.ts:210`、`src/contracts/unknown-call-review.ts:210` | 已批准方法文本上限与 T02 原因文本。 | 生成/展示审查记录时。 |
 | `CHANGE_SCOPE_MAX_FILES`、`ROUND_CHECK_INCOMPLETE_CAUSES`、`INTERRUPTED_CHECK_GAP_CODE`、`ROUND_CHAIN_MAX` | `src/contracts/verification.ts:171` | 变更范围上限、未完成原因闭集、中断缺口码与轮链上限。 | 验证轮校验。 |
 | `PLATFORM_WITNESS_CHECK_ID`、`isPlatformReservedCheckId` | `src/contracts/verification.ts:319`、`src/contracts/verification.ts:322` | 保留的平台见证检查 id（`platform:witness`）的唯一正本，以及它唯一的比较入口；Host 两道闸各调一次，别处不得再写这个字面量。 | 校验 Host 注册/提议的检查 id 时；不要另写字面量或第二份谓词。 |

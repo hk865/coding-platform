@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { adaptTaskMapTime, taskMapStatesAt, type TaskMapTimelineRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMapTime, taskMapStatesAt, type TaskMapTimelineRead } from '../../src/web/view-model/task-map.js';
 import { bootPage, findAllClass, findButton, findClass, findElement } from './helpers/boot-page.js';
 import { scene } from './helpers/task-map-scene.js';
 

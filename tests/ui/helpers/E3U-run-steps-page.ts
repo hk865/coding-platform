@@ -7,7 +7,7 @@ import type { FakeElement } from './dom.js';
 /**
  * The Run block's steps on the page (`Main`'s conversation or line view,
  * `Plan`'s conversation, `Member`'s records): the row is `button.run`; its
- * expanded `.steps` holds one `.step` per projection (`src/ui/adapters/run-steps.ts`).
+ * expanded `.steps` holds one `.step` per projection (`src/web/view-model/run-steps.ts`).
  * The caller names the thread element it drives. No route is read here.
  */
 

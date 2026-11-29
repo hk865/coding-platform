@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { operationRefKey } from '../../src/core/work-graph/sessions/session-record-codecs.js';
 import { coldStartOperationRef } from '../../src/core/work-graph/state/cold-start.js';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import { findButton } from './helpers/boot-page.js';
 import { bootE3N, callsTo, countRoute, sentWrite, waitFor } from './helpers/E3N-page.js';
 import { click } from './helpers/E3N-interact.js';

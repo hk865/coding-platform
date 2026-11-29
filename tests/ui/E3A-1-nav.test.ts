@@ -101,7 +101,7 @@ describe('E3A-1 links, breadcrumb, search and work scope', () => {
       expect(input).toBeDefined();
       input!.value = 'module';
       input!.dispatch('input', { target: input, currentTarget: input });
-      /* 具名改坏: `src/ui/adapters/arch-overview.ts:326` 的 `String(total)` 改成
+      /* 具名改坏: `src/web/view-model/arch-overview.ts:326` 的 `String(total)` 改成
          `String(rows.length)`；E3A-03 的 `8 个` 红。或搜索时不发
          `architecture/find`；`find` 次数 0 红。 */
       await waitFor(() => countRoute(log, 'architecture/find') >= 1, 5_000);
@@ -183,7 +183,7 @@ describe('E3A-1 links, breadcrumb, search and work scope', () => {
          toggle, so the click's demand cannot race it into a second read. */
       await waitFor(() => countRoute(log, 'lines/list') >= 2, 5_000);
       const before = countRoute(log, 'architecture/work-scope');
-      /* 具名改坏: `src/ui/adapters/arch-overview.ts:560` 的
+      /* 具名改坏: `src/web/view-model/arch-overview.ts:560` 的
          `source.work.counts.files` 改 `+1`；E3A-05 的 post-read-back
          `1 个文件` 红。 */
       click(button!);

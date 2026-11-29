@@ -26,7 +26,7 @@ import type { FakeElement } from './helpers/dom.js';
  * `quotes`, and passes the quotes to `askSecretary(text, refs)` (only the sends
  * that take references); then these rows go green.
  *
- * Spec vs tree: `auxFileListOf` (`src/ui/adapters/aux-panel.ts:210`) sorts
+ * Spec vs tree: `auxFileListOf` (`src/web/view-model/aux-panel.ts:210`) sorts
  * folders before files, so WG's first drawn row is `src/`, not README.md; the
  * literal "tree's first item = README.md" cannot hold without changing that
  * shared adapter (outside B7b's white list). The rows use the closest reading:
@@ -54,7 +54,7 @@ describe('GAPB-7b the Plan page 文件 tab and references', () => {
          一次 `files/list` 与下面的树都红。 */
       expect(callsOf(log, 'files/list', from)).toHaveLength(1);
       await waitFor(() => auxFileRows(page.root).length > 0);
-      /* `auxFileListOf` sorts folders before files (`src/ui/adapters/aux-panel.ts:210`),
+      /* `auxFileListOf` sorts folders before files (`src/web/view-model/aux-panel.ts:210`),
          so `src/` is the first drawn row; README.md is the listing's first path
          and therefore the first file row. */
       const files = auxFileRows(page.root).filter((row) => findClass(row, 'fsp') !== undefined);

@@ -119,7 +119,7 @@ describe('E3U Main right panel: 任务图 and 架构图', () => {
     await onMain(await w4(), async (page) => {
       await waitFor(() => treeNode(page.root, NEXT) !== undefined);
       const names = ['Independent work e3n-w4-work', 'Goal gate', NEXT];
-      /* 具名改坏: `src/ui/adapters/goals.ts` 的 `goalTaskTree` 又给没有阶段的任务造一个空名的 `'stage'` 节点；这一句红。 */
+      /* 具名改坏: `src/web/view-model/goals.ts` 的 `goalTaskTree` 又给没有阶段的任务造一个空名的 `'stage'` 节点；这一句红。 */
       expect(treeNames(page.root)).not.toContain('');
       for (const name of names) expect(hasClass(treeNode(page.root, name)!, 'nb')).toBe(true);
       expect(treeNames(page.root)).toHaveLength(names.length + 1);

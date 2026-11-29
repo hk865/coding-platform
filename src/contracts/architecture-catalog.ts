@@ -14,7 +14,7 @@
  */
 import type { ArchitectureSourceMapping } from './architecture-source.js';
 import type { ModuleRef } from './core/identity.js';
-import { canonicalJson } from './fingerprint.js';
+import { canonicalJson } from './canonical-json.js';
 import type { ArchitectureBaselinePin, ArchitectureBaselineRevisionRef } from './governance.js';
 import { declaredPathOf, pathOwnershipOf } from './path-ownership.js';
 

@@ -5,16 +5,24 @@
  * (item 5); the token never enters a URL, a log or the build (item 4). It does
  * not read `document`: `boot` hands the token in from `readPlatformToken`.
  *
- * The Ui module has no dependency on `src/app` (module target `Ui`), so the URL
- * prefix, header name, meta name and reply shapes are literal here.
+ * The Ui module has no dependency on `src/app` (module target `Ui`); the URL
+ * prefixes, header names and meta name come from `contracts/host-http.ts`, the
+ * one definition the Host uses too. The reply shapes stay narrow here.
  */
+import {
+  CHANGES_SUFFIX, CORE_API_PREFIX, LAST_EVENT_ID_HEADER, PLATFORM_TOKEN_HEADER, PLATFORM_TOKEN_META_NAME,
+  SETTINGS_API_PREFIX,
+} from '../contracts/host-http.js';
+import type { CoreScope } from '../contracts/host-http.js';
+import { RouteError as RouteReadError, type GraphWriteRequest, type RouteReply } from '../web/api/client.js';
 
-export const PLATFORM_TOKEN_META_NAME = 'platform-token';
-
-export type CoreScope = { projectId: string; workspaceId: string };
-
-/** Structural reply the route adapter reads; a rejection carries `code`/`reason`. */
-export type RouteReply = { status: string; value?: unknown; code?: string; reason?: string };
+export { PLATFORM_TOKEN_META_NAME };
+export type { CoreScope };
+/* The reply checks moved to the new front end (foundation §8.3): one failure class for both. */
+export {
+  committedValue as committedRouteValue, readyValue as readyRouteValue, RouteError as RouteReadError,
+} from '../web/api/client.js';
+export type { GraphWriteRequest, RouteReply } from '../web/api/client.js';
 
 export type BootstrapReply = {
   workspaces: Array<{
@@ -29,41 +37,8 @@ export type BootstrapReply = {
   changesHead?: string | null;
 };
 
-const CORE_API_PREFIX = '/api/real/core/';
-const SETTINGS_API_PREFIX = '/api/real/settings/';
-const PLATFORM_TOKEN_HEADER = 'x-platform-token';
-const CHANGES_SUFFIX = 'changes';
-const LAST_EVENT_ID_HEADER = 'last-event-id';
-
-/** Ruling item 4: the token comes from `<meta name="platform-token" content>`.
- * A missing or empty content is `null`, never an empty token header. */
-export function readPlatformToken(source: { querySelector(selector: string): Element | null }): string | null {
-  const content = source.querySelector(`meta[name="${PLATFORM_TOKEN_META_NAME}"]`)?.getAttribute('content') ?? null;
-  return content === '' ? null : content;
-}
-
-/** A restarted Host serves a new token, so a reconnecting page reads it from
- * the page text it fetches again. The same meta name as the document
- * read above; a missing or empty content is `null`, never an empty header. */
-export function readPlatformTokenText(pageText: string): string | null {
-  for (const match of pageText.matchAll(/<meta\b[^>]*>/gi)) {
-    const tag = match[0];
-    const name = /\bname\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1];
-    if (name !== PLATFORM_TOKEN_META_NAME) continue;
-    const content = /\bcontent\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? null;
-    return content === '' ? null : content;
-  }
-  return null;
-}
-
-/** A failed read call, carrying the route and the reply's code (or its status)
- * and reason so `boot` can log the raw facts and map the code to page text. */
-export class RouteReadError extends Error {
-  constructor(readonly route: string, readonly code: string, readonly reason: string) {
-    super(`${route} failed: ${code}${reason === '' ? '' : `: ${reason}`}`);
-    this.name = 'RouteReadError';
-  }
-}
+/* The token readers moved to the new api layer (one copy for both pages). */
+export { readDocumentToken as readPlatformToken, readTokenText as readPlatformTokenText } from '../web/api/token.js';
 
 /** Ruling item 5: HTTP status and the body `status` are both checked; a failure
  * is a `RouteReadError` so a rejected `unavailable` reply reaches the page-code
@@ -81,35 +56,6 @@ async function request<T>(url: string, init: RequestInit, route: string): Promis
 /** Ruling item 7: the one place the UI fetches a page's own source text. */
 export async function fetchPageText(url: string): Promise<string> {
   return await (await fetch(url)).text();
-}
-
-/** Ruling item 1: a read reply is usable only at `status: 'ready'`. The message
- * names the route and carries the reply's code/status and `reason`, never the
- * string `undefined`. Writes keep their own result path. */
-export function readyRouteValue<T>(reply: RouteReply, route: string): T {
-  if (reply.status !== 'ready') {
-    const code = reply.code || reply.status || 'no status';
-    throw new RouteReadError(route, code, reply.reason ?? '');
-  }
-  return reply.value as T;
-}
-
-/** Ruling item 7: a graph write carries `{scope, request:{input, meta}}`; the
- * plain `{scope, input}` envelope is rejected by the route parser. The pin is
- * the real registration read, never a guessed revision 1. */
-export type GraphWriteRequest = {
-  input: unknown;
-  meta: { requestId: string; expected: readonly { ref: unknown; revision: number }[] };
-};
-
-/** Ruling item 7: a write is successful only at `status: 'committed'`; the
- * read-side `readyRouteValue` would call a rejection a success. */
-export function committedRouteValue<T>(reply: RouteReply, route: string): T {
-  if (reply.status !== 'committed') {
-    const code = reply.code || reply.status || 'no status';
-    throw new RouteReadError(route, code, reply.reason ?? '');
-  }
-  return reply.value as T;
 }
 
 /** Ruling items 5 and 6: `bootstrap` is where the UI learns the workspace scope;

@@ -7,7 +7,7 @@ import { bootArchMissingObservation, archObservationState, seedArchWorld } from 
 import {
   currentCrumb, detailText, nodeNamed, pageText,
 } from './helpers/E3A-page.js';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import type { S6ARequestWorld } from '../helpers/S6A-request-fixture.js';
 
 /**

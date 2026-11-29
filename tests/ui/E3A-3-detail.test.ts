@@ -8,7 +8,7 @@ import {
   currentCrumb, crumbButtons, detail, detailText, foldRow, intro, nodeNamed, pageText, relationGroup,
   statusClasses,
 } from './helpers/E3A-page.js';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import type { S6ARequestWorld } from '../helpers/S6A-request-fixture.js';
 
 /**

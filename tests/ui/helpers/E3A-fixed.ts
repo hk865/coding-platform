@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import type { ArchitectureObservationStateV1 } from '../../../src/contracts/architecture-observation.js';
 import type { ArchitectureChangeScopeV1 } from '../../../src/contracts/architecture-search.js';
-import type { ArchCatalogRead, ArchFilesRead, ArchObservedRead } from '../../../src/ui/adapters/arch-overview.js';
+import type { ArchCatalogRead, ArchFilesRead, ArchObservedRead } from '../../../src/web/view-model/arch-overview.js';
 import type { S6ARequestWorld } from '../../helpers/S6A-request-fixture.js';
 import { bootPage, findButton, findClass, findElement, type BootedPage, type PageFetch } from './boot-page.js';
 import type { FakeElement } from './dom.js';

@@ -5,7 +5,7 @@ import type { SessionRef } from '../../../src/contracts/core/identity.js';
 import type { SubmittedControl } from '../../../src/contracts/control-intent.js';
 import type { RunRef } from '../../../src/contracts/dispatch.js';
 import type { QueryJobRef } from '../../../src/contracts/query-job.js';
-import { asRecord, asText } from '../../../src/ui/values.js';
+import { asRecord, asText } from '../../../src/web/view-model/values.js';
 import { AG2B_SCOPE, AG2B_WORK_TASK_ID, graphWrite, plain } from '../../helpers/AG2b-collaboration-fixture.js';
 import { submitControl } from '../../helpers/A2-restart-fixture.js';
 import { openS6ANoticesWorld, type S6ANoticesWorld } from '../../helpers/S6A-cards-fixture.js';

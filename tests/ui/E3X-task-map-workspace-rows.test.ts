@@ -7,12 +7,12 @@
  * actual files' own `workspaceId`s. The second workspace's row keys by the
  * canonical `/@ws:` project path and displays it through `displayProjectPath`.
  *
- * Named mutation (`src/ui/adapters/task-map.ts:794–:795`): `projectPathOf` uses
+ * Named mutation (`src/web/view-model/task-map.ts:794–:795`): `projectPathOf` uses
  * `path` only and drops the workspace, so both files collapse onto one key and
  * the "two rows" assertion goes red.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { adaptTaskMapDetail, type TaskMapSummaryRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMapDetail, type TaskMapSummaryRead } from '../../src/web/view-model/task-map.js';
 import { bootPage, findButton, findClass } from './helpers/boot-page.js';
 import { scene } from './helpers/task-map-scene.js';
 

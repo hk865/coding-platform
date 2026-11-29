@@ -85,7 +85,7 @@ describe('E3U Main thread', () => {
       await waitFor(() => findClass(thread(page.root) ?? page.root, 'bq') !== undefined);
       const quote = findClass(thread(page.root)!, 'bq')!;
       expect(textOf(findClass(quote, 'bq-path'))).toBe('src/module.ts');
-      /* 具名改坏: `src/ui/adapters/main.ts` 的引用行号总写 `第 a–b 行`；第一项红（第 5–5 行）。 */
+      /* 具名改坏: `src/web/view-model/main.ts` 的引用行号总写 `第 a–b 行`；第一项红（第 5–5 行）。 */
       expect(textOf(quote)).toContain(lines);
       expect(textOf(quote)).not.toContain('null');
       if (reference.snapshot !== null) {

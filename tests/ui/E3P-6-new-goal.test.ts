@@ -7,7 +7,7 @@ import { activateArchPolicy, seedArchWorld } from './helpers/E3A-world.js';
 import { ag2bPlanDraft, graphWrite, plain } from '../helpers/AG2b-collaboration-fixture.js';
 import { S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
 
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import type { GoalRef } from '../../src/contracts/ledger.js';
 
 /**

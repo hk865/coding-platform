@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 /**
  * E32-6 (ruling items 1 and 9, row E32-6): the boards without a working copy
  * are still byte-identical to the frozen reference; the boards with one are
- * built from `src/ui/boards/`, and `kit.css` comes from its working copy.
+ * built from `src/ui/boards/`, and `kit.css` comes from `src/web/styles/`.
  */
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const frozen = `${root}docs/ui-reference/workbench-2026-10`;
@@ -36,6 +36,6 @@ describe('E32-6 build sources', () => {
   });
 
   it('kit.css is the working copy', () => {
-    expect(readFileSync(`${built}/kit.css`).equals(readFileSync(`${working}/kit.css`))).toBe(true);
+    expect(readFileSync(`${built}/kit.css`).equals(readFileSync(`${root}src/web/styles/kit.css`))).toBe(true);
   });
 });

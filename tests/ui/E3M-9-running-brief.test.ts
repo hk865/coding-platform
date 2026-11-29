@@ -23,7 +23,7 @@ import { sessionOf } from '../helpers/S7A-fixture.js';
  * hold a real Run at its model request at the same time and reads the selected
  * line only; P08-3 shows the 接续说明 block after a 重新入队 and the next Run's
  * bound brief. Both expectations come from the behaviour table and
- * `src/ui/adapters/member.ts:245-255`, never from the page code.
+ * `src/web/view-model/member.ts:245-255`, never from the page code.
  */
 
 const slot = worldSlot();

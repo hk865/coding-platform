@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHostClient } from '../../src/ui/host-client.js';
 import { readTaskMap } from '../../src/ui/boot.js';
-import type { TaskMapTimeData } from '../../src/ui/adapters/task-map.js';
+import type { TaskMapTimeData } from '../../src/web/view-model/task-map.js';
 import { createS6BLine } from '../helpers/S6B1-fixture.js';
 import { checkConfiguration, sessionOf } from '../helpers/S7A-fixture.js';
 import { OPERATOR, S6A_WORK_ROLE } from '../helpers/S6A-request-fixture.js';

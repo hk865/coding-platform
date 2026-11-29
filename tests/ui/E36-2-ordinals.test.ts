@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptTaskMap, adaptTaskMapDetail, type TaskMapGoalRead, type TaskMapSummaryRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMap, adaptTaskMapDetail, type TaskMapGoalRead, type TaskMapSummaryRead } from '../../src/web/view-model/task-map.js';
 import { sceneData, sceneView, value, type Row } from './helpers/e35-scene.js';
 
 /** E36-2: the Goal's number and the attempt ordinal, as the Host gives them (decision 120-13); the page never counts. */

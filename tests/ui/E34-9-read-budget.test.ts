@@ -7,7 +7,7 @@ import { loadBoard } from './helpers/board-files.js';
 import { until } from '../helpers/change-stream-reader.js';
 import {
   adaptTaskMap, adaptTaskMapTime, type TaskMapCalendarRead, type TaskMapDisplayRead, type TaskMapGoalRead, type TaskMapGraphRead,
-} from '../../src/ui/adapters/task-map.js';
+} from '../../src/web/view-model/task-map.js';
 import { BoardView } from '../../src/ui/runtime.js';
 
 /**

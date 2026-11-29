@@ -119,7 +119,7 @@ describe('E3U Main decision card', () => {
       /* M1: a successful answer closes the card and hands the composer back. */
       await waitFor(() => card(page.root) === undefined);
       const sent = sentWrite(callsTo(log, 'decisions/answer')[0]);
-      /* 具名改坏: `src/ui/adapters/goals.ts` 的 `conflictSelectionOf` 把 earlier/later 反过来；`goalOrder` 红。 */
+      /* 具名改坏: `src/web/view-model/goals.ts` 的 `conflictSelectionOf` 把 earlier/later 反过来；`goalOrder` 红。 */
       expect(sent.input['selection']).toEqual({
         kind: 'conflict_order', goalOrder: [opened.world.goals.second, opened.world.goals.first],
       });

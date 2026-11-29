@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { asRecord, asText } from '../../src/ui/values.js';
+import { asRecord, asText } from '../../src/web/view-model/values.js';
 import { openS7C1World } from '../helpers/S7C-member-fixture.js';
 import { findClass } from './helpers/boot-page.js';
 import { bootChain, goalRowLabel, goalSectionRows, inboxCounts } from './helpers/E3C-world.js';

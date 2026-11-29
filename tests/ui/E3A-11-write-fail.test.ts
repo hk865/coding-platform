@@ -14,7 +14,7 @@ import { callsTo, countRoute, descendants, hasClass, textOf, waitFor } from './h
 import { click } from './helpers/E3N-interact.js';
 import { openW1 } from './helpers/E3N-world.js';
 import { seedArchWorld } from './helpers/E3A-world.js';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import type { FakeElement } from './helpers/dom.js';
 import type { S6ARequestWorld } from '../helpers/S6A-request-fixture.js';
 

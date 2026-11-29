@@ -4,7 +4,7 @@ import { openW3 } from './helpers/E3N-world.js';
 import { archObservationState, seedArchWorld } from './helpers/E3A-world.js';
 import { detailText } from './helpers/E3A-page.js';
 import { enterWorkGraph } from './helpers/E3A-fixed.js';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import type { S6ARequestWorld } from '../helpers/S6A-request-fixture.js';
 
 /**

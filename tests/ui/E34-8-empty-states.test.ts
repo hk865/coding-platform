@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { createHostClient } from '../../src/ui/host-client.js';
 import { readTaskMap } from '../../src/ui/boot.js';
-import { adaptTaskMapTime, type TaskMapCalendarRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMapTime, type TaskMapCalendarRead } from '../../src/web/view-model/task-map.js';
 import { BoardView } from '../../src/ui/runtime.js';
 import { fileURLToPath } from 'node:url';
 import { loadBoard } from './helpers/board-files.js';

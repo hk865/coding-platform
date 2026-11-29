@@ -10,7 +10,7 @@ import { openS7C1World, jsonOf, startS7C1ToolLine } from '../helpers/S7C-member-
 import { openUnknownWorld } from './helpers/E3D-world.js';
 import { graphWrite, plain } from '../helpers/AG2b-collaboration-fixture.js';
 import { S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
-import { asRecord, asText } from '../../src/ui/values.js';
+import { asRecord, asText } from '../../src/web/view-model/values.js';
 import type { SessionRef } from '../../src/contracts/core/identity.js';
 import type { HostScenario } from '../scenarios/harness.js';
 import type { FakeElement } from './helpers/dom.js';

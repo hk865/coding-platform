@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptTaskMapDetail, type TaskMapSummaryRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMapDetail, type TaskMapSummaryRead } from '../../src/web/view-model/task-map.js';
 import { sceneData, sceneView, type Row } from './helpers/e35-scene.js';
 
 /** E38-R10 (spec §3.4, §3.6): a Task's planned files in the detail's 架构. The adapter's rows, tags and
@@ -24,7 +24,7 @@ const detailOf = (task: Record<string, unknown>, state: string, taskId = 't') =>
    实际改过); with a list, the planned module's row is still written (只计划 gets one more row). Each cell names its own below. */
 describe('E38-R10 the adapter: planned files in 架构 (spec §3.4, §3.6)', () => {
   it.each([
-    /* 只计划. Named mutation: in src/ui/adapters/task-map.ts the planned-module loop (base :805) still runs when the
+    /* 只计划. Named mutation: in src/web/view-model/task-map.ts the planned-module loop (base :805) still runs when the
        Task has a list: a first row { path: '', name: '核心', certainty: 'planned', tag: '计划要改' }; red at the files toEqual. */
     ['只计划', { plannedFiles: [X, Y], plannedModules: CORE }, [{ crumb: '核心', files: [
       { path: X, name: 'x.ts', certainty: 'planned', tag: '计划要改' }, { path: Y, name: 'y.ts', certainty: 'planned', tag: '计划要改' }] }], 2],

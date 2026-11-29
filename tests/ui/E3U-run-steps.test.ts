@@ -19,7 +19,7 @@ import { S6A_GOAL_1, S6A_SCOPE, type S6ASession } from '../helpers/S6A-request-f
  * in order, 读取、读取、编辑（+2 −0）、运行命令（通过，n 秒）; on Main's line
  * view the read step's path button opens the same file in the right panel.
  *
- * The head and time are the projection's (`src/ui/adapters/run-steps.ts`); the
+ * The head and time are the projection's (`src/web/view-model/run-steps.ts`); the
  * fixture clock may move, so the minute and the two clock ends are shapes.
  */
 

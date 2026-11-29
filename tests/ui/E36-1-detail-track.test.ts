@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptTaskMap, adaptTaskMapDetail, adaptTaskMapTime, type TaskMapLineRead, type TaskMapSummaryRead, type TaskMapTrackLineRead, type TaskMapTrackPageRead } from '../../src/ui/adapters/task-map.js';
+import { adaptTaskMap, adaptTaskMapDetail, adaptTaskMapTime, type TaskMapLineRead, type TaskMapSummaryRead, type TaskMapTrackLineRead, type TaskMapTrackPageRead } from '../../src/web/view-model/task-map.js';
 import { scene } from './helpers/task-map-scene.js';
 import { sceneData, sceneView, value, type Row } from './helpers/e35-scene.js';
 

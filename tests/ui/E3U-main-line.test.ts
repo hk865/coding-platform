@@ -134,7 +134,7 @@ describe('E3U Main line view', () => {
     await onModule(await lineWorld(), async (page) => {
       await waitFor(() => trackCells(page.root, 'E3M track message') !== undefined);
       /* This world has no round after the send: the message stays `queued` (stage 0), one cell.
-         具名改坏: `src/ui/adapters/main.ts` 的 `lvRecordOf` 把 `stage` 恒写 1（或 2）；这一句红（多出 已送达）。 */
+         具名改坏: `src/web/view-model/main.ts` 的 `lvRecordOf` 把 `stage` 恒写 1（或 2）；这一句红（多出 已送达）。 */
       expect(trackCells(page.root, 'E3M track message')).toEqual(['已排队']);
     });
   }, 180_000);

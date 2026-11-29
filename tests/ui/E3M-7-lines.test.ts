@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { asRecord, asText } from '../../src/ui/values.js';
+import { asRecord, asText } from '../../src/web/view-model/values.js';
 import { findClass, findElement } from './helpers/boot-page.js';
 import type { FakeElement } from './helpers/dom.js';
 import { countRoute, descendants, hasClass, lineHeadTitle, mainHeadTitle, textOf, userTexts, type PageLog } from './helpers/E3N-page.js';

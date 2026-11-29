@@ -10,7 +10,7 @@ import { findButton, findClass } from './helpers/boot-page.js';
 import { bootE3N, callsTo, countRoute, sentWrite, waitFor } from './helpers/E3N-page.js';
 import { click } from './helpers/E3N-interact.js';
 import { graphNode, nodeHead } from './helpers/E3A-fixed.js';
-import { detail, pageText } from './helpers/E3A-page.js';import { asRecord } from '../../src/ui/values.js';
+import { detail, pageText } from './helpers/E3A-page.js';import { asRecord } from '../../src/web/view-model/values.js';
 import { commitBarrier } from '../helpers/S6A-commit-barrier.js';
 import {
   dexcProposal, openS7D2ColdStartWorld, type S7D2ColdStartWorld,

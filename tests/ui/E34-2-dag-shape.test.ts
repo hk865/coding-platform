@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHostClient } from '../../src/ui/host-client.js';
 import { readTaskMap } from '../../src/ui/boot.js';
-import type { TaskMapData } from '../../src/ui/adapters/task-map.js';
+import type { TaskMapData } from '../../src/web/view-model/task-map.js';
 import { adoptPLTwoStageSkeleton, openPLWorkflowWorld, type PLWorkflowWorld } from '../helpers/PL-workflow-fixture.js';
 import { bootPage, findButton, findClass } from './helpers/boot-page.js';
 

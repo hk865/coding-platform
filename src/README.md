@@ -56,7 +56,10 @@
 | `core/work-graph/views/` | 只读投影：工作线、图、轨道、活动、决定队列与请知悉 | [core/work-graph/views/README.md](core/work-graph/views/README.md) |
 | `core/workspace/` | 文件/Git/源码捕获、路径边界、TS/Python/C++ 索引 | [core/workspace/README.md](core/workspace/README.md) |
 | `ui/` | 画板的解析、模板求值、`setState`/更新、浏览器入口和第一块接后端的 `TaskMap` 读取链 | [ui/README.md](ui/README.md) |
-| `ui/adapters/` | 路由返回值到画板 props 的纯适配 | [ui/adapters/README.md](ui/adapters/README.md) |
+| `web/` | 新工作台前端（Vite + React，`docs/refactor/design/frontend-2026-11`）：入口、路由、api 层、样式；并存期旧 `ui/` 暂时依赖它 | [web/README.md](web/README.md) |
+| `web/api/` | 和 Host 打交道的一层：带类型的客户端、令牌、变化流和 ChangeHub、查询缓存和失效表、读写 hook、失败文字表（只有这一层碰 `fetch`） | [web/api/README.md](web/api/README.md) |
+| `web/components/` | 几页共用的组件；现在是页面状态小件（没连上、加载中、整页读失败、断流横条）和所有页面外面的 `HostGate` | [web/components/README.md](web/components/README.md) |
+| `web/view-model/` | 路由返回值到页面数据的纯适配（原 `ui/adapters/`，新旧页面共用） | [web/view-model/README.md](web/view-model/README.md) |
 
 ## 要做什么 → 去哪里
 

@@ -14,7 +14,7 @@ import { secretaryChange } from '../helpers/G8B-world.js';
 import { openOldAnswerWorld } from './helpers/E3D-world.js';
 import { openE3GW1 } from './helpers/E3G-world.js';
 import { S6A_SCOPE } from '../helpers/S6A-request-fixture.js';
-import { mainRequestFeedbackOf } from '../../src/ui/adapters/main.js';
+import { mainRequestFeedbackOf } from '../../src/web/view-model/main.js';
 import type { BootedPage } from './helpers/boot-page.js';
 import type { FakeElement } from './helpers/dom.js';
 

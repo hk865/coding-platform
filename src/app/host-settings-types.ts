@@ -21,7 +21,7 @@ import type { PlanProposalRef } from '../core/work-graph/model/plan-contracts.js
 import type { CoreCallContext } from '../contracts/core/call-context.js';
 import type { WriteResult } from '../contracts/core/results.js';
 
-export const SETTINGS_API_PREFIX = '/api/real/settings/';
+export { SETTINGS_API_PREFIX } from '../contracts/host-http.js';
 /** The Work Run token budget a Host uses until `run-budget/save` stores one. */
 export const DEFAULT_WORK_RUN_TOKEN_BUDGET = 400_000_000;
 /** The largest Work Run token budget a save may store. */

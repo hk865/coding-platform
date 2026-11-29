@@ -61,7 +61,7 @@ describe('E3A-12 semantic layer', () => {
   it('B9-17 the semantic line layer is positioned inside the stage', () => {
     /* A fake DOM has no layout: the one thing that can be asserted here is the rule
        that makes the svg's inline left/top take effect. */
-    const kit = readFileSync(new URL('../../src/ui/boards/kit.css', import.meta.url), 'utf8');
+    const kit = readFileSync(new URL('../../src/web/styles/kit.css', import.meta.url), 'utf8');
     expect(kit).toContain('.ov-stage > svg.ov-sem { position: absolute; overflow: visible; pointer-events: none; }');
   });
 

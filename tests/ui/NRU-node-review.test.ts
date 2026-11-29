@@ -35,7 +35,7 @@ async function openMain(w: DNRWorld): Promise<Awaited<ReturnType<typeof bootE3N>
 describe('NR-U U1–U7 主对话的节点审核卡', () => {
   it('U1 the Goal bar 需要你决定 1 opens the node card with its title, one file row and +1, and no composer', async () => {
     /* 今天红：卡片标题是通用卡的（`dc-title` 不是「…」做完了，等你审），也没有 `.frow` 文件行；
-       具名变异：去掉 `src/ui/adapters/decide.ts` 的 `view.nodeReview` 正文，本格标题红。 */
+       具名变异：去掉 `src/web/view-model/decide.ts` 的 `view.nodeReview` 正文，本格标题红。 */
     const w = await openDNRPendingNode('nru1');
     worlds.push(w);
     const { page, log } = await openMain(w);

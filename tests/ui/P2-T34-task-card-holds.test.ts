@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionQueueReadV1 } from '../../src/core/work-graph/model/decision-contracts.js';
 import type { TaskGraph } from '../../src/contracts/task-graph.js';
-import { asRecord, asText } from '../../src/ui/values.js';
+import { asRecord, asText } from '../../src/web/view-model/values.js';
 import { findButton } from './helpers/boot-page.js';
 import { settle } from './helpers/E3D-page.js';
 import { bootE3N, textOf } from './helpers/E3N-page.js';

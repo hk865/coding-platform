@@ -105,7 +105,7 @@ describe('E3P-8 Plan right panel', () => {
       expect(countRoute(log, 'files/compare')).toBe(0);
 
       /* B7b: the 文件 tab and the + menu's 文件 entry open the one real listing and
-         read README.md. `auxFileListOf` (`src/ui/adapters/aux-panel.ts:210`) sorts
+         read README.md. `auxFileListOf` (`src/web/view-model/aux-panel.ts:210`) sorts
          folders before files, so the literal first row is `src/`; README.md is the
          listing's first path and the closest reading is its first file row.
          具名改坏: `auxRenderVals` 仍把 files 页签和“+ 文件”画成 `is-off`/`还没接通`；下面每句各自红。 */

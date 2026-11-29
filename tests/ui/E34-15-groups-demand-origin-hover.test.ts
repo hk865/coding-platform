@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   adaptTaskMap, adaptTaskMapTime, type TaskMapDisplayRead, type TaskMapGoalRead, type TaskMapGraphRead,
   type TaskMapTimeData, type TaskMapTrackLineRead, type TaskMapTrackPageRead,
-} from '../../src/ui/adapters/task-map.js';
+} from '../../src/web/view-model/task-map.js';
 import { readTaskMap } from '../../src/ui/boot.js';
 import { BoardView } from '../../src/ui/runtime.js';
 import { loadBoard } from './helpers/board-files.js';

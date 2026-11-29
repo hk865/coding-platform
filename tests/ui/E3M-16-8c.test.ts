@@ -18,15 +18,15 @@ import {
 import { S6A_GOAL_1 } from '../helpers/S6A-request-fixture.js';
 import {
   controlIntentWordOf, queryUnknownTextOf, startupViewOf, type MemberStartupReport,
-} from '../../src/ui/adapters/member.js';
-import { controlWriteTextOf } from '../../src/ui/boot.js';
+} from '../../src/web/view-model/member.js';
+import { controlWriteTextOf } from '../../src/web/api/error-text.js';
 import { RouteReadError } from '../../src/ui/host-client.js';
-import { lineStatusView } from '../../src/ui/adapters/task-map.js';
-import { asRecord } from '../../src/ui/values.js';
+import { lineStatusView } from '../../src/web/view-model/task-map.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import type { ControlIntentSnapshotV1 } from '../../src/contracts/control-intent.js';
 import type { ReadResult } from '../../src/contracts/core/results.js';
 import type { WorkLineListV1 } from '../../src/contracts/work-line.js';
-import type { NavData } from '../../src/ui/adapters/nav.js';
+import type { NavData } from '../../src/web/view-model/nav.js';
 import type { HostScenario } from '../scenarios/harness.js';
 import type { FakeElement } from './helpers/dom.js';
 import type { PageFetch } from './helpers/boot-page.js';

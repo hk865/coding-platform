@@ -48,7 +48,7 @@ describe('E3U Main goal bar and rail', () => {
     expect(lines.value.counts.working.value).toBe(1);
     const { page } = await bootE3N(opened.world, 'Main', { search: `?goal=${opened.goal.goalId}` });
     try {
-      /* 具名改坏: `src/ui/adapters/main.ts` 把 `done` 算成 `tasks.length`；“1/2”红（变成“2/2”）。 */
+      /* 具名改坏: `src/web/view-model/main.ts` 把 `done` 算成 `tasks.length`；“1/2”红（变成“2/2”）。 */
       await waitFor(() => textOf(findClass(page.root, 'gb-item')) === '1/2 已满足');
       expect(whyText(page.root, 'Main')).toBe('1 条工作线工作中');
     } finally {

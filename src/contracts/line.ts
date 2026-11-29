@@ -7,7 +7,7 @@
  */
 import { defineRecord, defineShape, f, type InferRecord } from './data-format.js';
 import { id } from './data-format-refs.js';
-import { canonicalJson } from './fingerprint.js';
+import { canonicalJson } from './canonical-json.js';
 import { checkShape } from './validation/data-format.js';
 
 /** git: realpath(git rev-parse --git-common-dir); not git: realpath(the folder). */

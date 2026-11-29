@@ -29,6 +29,7 @@ import type { ResourceCapsReportV1 } from '../contracts/resource-caps.js';
 import { canonicalJson, type JsonValue } from '../contracts/fingerprint.js';
 import type { CoreCallContext } from '../contracts/core/call-context.js';
 import type { MaterialSourceScope } from '../contracts/material-access.js';
+import type { WorkbenchCommandState } from '../contracts/host-http.js';
 import { WORKSPACE_DENIED_PREFIXES } from '../core/workspace/denied-prefixes.js';
 import { withCommandSandbox, type CommandToolchain } from '../core/agent-runtime/readonly-command-tool.js';
 import type { CommandNetworkProxy, CommandNetworkRoute } from './command-sandbox.js';
@@ -117,9 +118,7 @@ export type StartWorkbenchCommandRequest = {
 
 export type WorkbenchCommandRef = { commandId: string };
 
-/** `stopping` is a requested stop that has not been observed as settled yet.
- * A `settled` handle keeps its output and its real exit/timed-out facts. */
-export type WorkbenchCommandState = 'running' | 'stopping' | 'settled';
+export type { WorkbenchCommandState } from '../contracts/host-http.js';
 
 /** Task E change notice: a command handle reached `state`. The output stays in
  * the handle; the page re-reads it with `commands/read`. */

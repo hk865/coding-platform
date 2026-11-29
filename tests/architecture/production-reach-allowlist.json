@@ -1308,6 +1308,54 @@
       "name": "withdrawActionRequest",
       "reason": "kept-for",
       "note": "communication split P1 internal owner, no production caller yet; its callers (the dispatch_task, request_stop, hold_claim and release_hold tools, the action_release card adapter, the goal loop settle step, startup reconcile delivering the stop) come with decision 121-153 P2"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "useCoreQuery",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "useSettingsQuery",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "recordingClient",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "usePageQuery",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "GraphWriteVars",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "useGraphWrite",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "usePlainWrite",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+    },
+    {
+      "file": "src/web/api/hooks.ts",
+      "name": "useSettingsWrite",
+      "reason": "kept-for",
+      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
     }
   ]
 }

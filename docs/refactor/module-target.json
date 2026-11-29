@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "status": "enforced-by-check-architecture",
-  "updated": "2026-10-08",
+  "updated": "2026-11-30",
   "projectRoot": "../..",
   "implementationOwnership": "../../scripts/check-boundaries.mjs",
   "modules": [
@@ -219,9 +219,14 @@
       "dependencies": []
     },
     {
+      "id": "Web",
+      "path": "src/web/",
+      "dependencies": []
+    },
+    {
       "id": "Ui",
       "path": "src/ui/",
-      "dependencies": []
+      "dependencies": ["Web"]
     }
   ]
 }

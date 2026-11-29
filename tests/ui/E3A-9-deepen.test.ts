@@ -2,7 +2,7 @@
  * offers "再深一层"; one click sends one deepen follow-up for that block, and while it
  * runs the detail says so and offers no button. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asRecord } from '../../src/ui/values.js';
+import { asRecord } from '../../src/web/view-model/values.js';
 import { findButton } from './helpers/boot-page.js';
 import { bootE3N, callsTo, countRoute, sentWrite, waitFor } from './helpers/E3N-page.js';
 import { click } from './helpers/E3N-interact.js';

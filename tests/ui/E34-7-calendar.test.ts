@@ -7,7 +7,7 @@ import { readTaskMap } from '../../src/ui/boot.js';
 import {
   adaptTaskMap, adaptTaskMapTime, type TaskMapCalendarRead, type TaskMapDisplayRead,
   type TaskMapGoalRead, type TaskMapGraphRead, type TaskMapTimeData,
-} from '../../src/ui/adapters/task-map.js';
+} from '../../src/web/view-model/task-map.js';
 import { BoardView } from '../../src/ui/runtime.js';
 import { loadBoard } from './helpers/board-files.js';
 import { createS6BLine } from '../helpers/S6B1-fixture.js';

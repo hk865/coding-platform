@@ -11,6 +11,11 @@
  * change-notification stream. It keeps the same token and same-origin boundary,
  * writes only the `ChangeFeed` notices as `text/event-stream`, and ends every
  * open stream before the listener closes.
+ *
+ * The new workbench (frontend-2026-11, foundation §4.2): `/workbench/` and every page route of
+ * `WORKBENCH_PAGES` answer the Vite `index.html` with the token substituted; `/workbench/assets/*` serves only
+ * the files the Vite manifest lists, cached as immutable. The frozen boards stay on their closed name list
+ * until the switch.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -40,6 +45,7 @@ import {
   type CoreRouteBindings,
 } from './core-routes.js';
 import type { ChangeFeed, ChangeFeedEvent } from './change-feed.js';
+import { PLATFORM_TOKEN_META_NAME, WORKBENCH_PAGES } from '../contracts/host-http.js';
 
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 /** Heartbeat comment period of an idle change stream. */
@@ -55,19 +61,10 @@ const DEFAULT_MAX_CHANGE_STREAM_BACKLOG_BYTES = 64 * 1024;
 /** After `end()` a stream that cannot flush is destroyed so close never hangs. */
 const CHANGE_STREAM_END_GRACE_MS = 1_000;
 
-/** E3-2 ruling item 4: the meta name a served board carries its per-response
- * token under. The Ui module cannot import `src/app` and this file may not
- * import `src/ui`, so the literal is kept once here and once in
- * `src/ui/host-client.ts`. */
-const PLATFORM_TOKEN_META_NAME = 'platform-token';
-
 /** The only static asset names the workbench publishes. A path outside this
  * closed set is a 404, so no directory traversal is expressible. */
 const STATIC_CONTENT_TYPES: Record<string, string> = {
   'index.html': 'text/html; charset=utf-8',
-  'main.js': 'text/javascript; charset=utf-8',
-  'views.js': 'text/javascript; charset=utf-8',
-  'styles.css': 'text/css; charset=utf-8',
   'ArchOverview.dc.html': 'text/html; charset=utf-8',
   'Chain.dc.html': 'text/html; charset=utf-8',
   'Decide.dc.html': 'text/html; charset=utf-8',
@@ -77,10 +74,40 @@ const STATIC_CONTENT_TYPES: Record<string, string> = {
   'Member.dc.html': 'text/html; charset=utf-8',
   'Phone.dc.html': 'text/html; charset=utf-8',
   'Plan.dc.html': 'text/html; charset=utf-8',
+  'Settings.dc.html': 'text/html; charset=utf-8',
   'TaskMap.dc.html': 'text/html; charset=utf-8',
   'kit.css': 'text/css; charset=utf-8',
   'support.js': 'text/javascript; charset=utf-8',
 };
+
+/** The page routes of the new workbench; each answers the token page `index.html`. */
+const WEB_ROUTES: ReadonlySet<string> = new Set(WORKBENCH_PAGES.map((page) => page.route));
+/** The Vite build's asset folder; only the names its manifest lists are served from it. */
+const WEB_ASSET_DIR = 'assets/';
+/** The new workbench's asset types by extension; another extension is never served. */
+const WEB_ASSET_CONTENT_TYPES: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+};
+
+type ViteManifestChunk = { file: string; css?: string[]; assets?: string[] };
+
+/** Every file a Vite manifest names (each chunk's `file`, `css[]`, `assets[]`) plus the source map beside each
+ * script and style sheet. The manifest file itself is not in the set. */
+function webAssetNamesOf(manifestText: string): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const chunk of Object.values(JSON.parse(manifestText) as Record<string, ViteManifestChunk>)) {
+    for (const name of [chunk.file, ...(chunk.css ?? []), ...(chunk.assets ?? [])]) {
+      names.add(name);
+      if (name.endsWith('.js') || name.endsWith('.css')) names.add(`${name}.map`);
+    }
+  }
+  return names;
+}
 
 export type WorkbenchAddress = { host: string; port: number; url: string };
 
@@ -223,6 +250,25 @@ export function createWorkbenchServer(options: WorkbenchServerOptions): Workbenc
     catch { sendJson(response, 503, { status: 'rejected', code: 'unavailable', reason: 'workbench static build is missing' }); return; }
     const withToken = html.split(PLATFORM_TOKEN_PLACEHOLDER).join(options.token);
     sendText(response, 200, STATIC_CONTENT_TYPES['index.html']!, withToken, 'no-store');
+  }
+
+  /** The manifest is read once per server (the Host serves a fixed `dist/`; a rebuild restarts it). A missing
+   * or unreadable manifest is an empty set: every asset is a 404 and `index.html` is still served. */
+  let webAssets: Promise<ReadonlySet<string>> | undefined;
+  function loadWebAssets(): Promise<ReadonlySet<string>> {
+    webAssets ??= readFile(`${publicDir}/.vite/manifest.json`, 'utf8').then(webAssetNamesOf).catch(() => new Set<string>());
+    return webAssets;
+  }
+
+  async function serveWebAsset(name: string, response: ServerResponse): Promise<void> {
+    const contentType = WEB_ASSET_CONTENT_TYPES[name.slice(name.lastIndexOf('.'))];
+    if (contentType === undefined || !(await loadWebAssets()).has(name)) { sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'unknown workbench asset' }); return; }
+    let body: Buffer;
+    try { body = await readFile(`${publicDir}/${name}`); }
+    catch { sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'workbench asset is missing' }); return; }
+    // The names carry a content hash, so a cached copy never goes stale.
+    response.writeHead(200, { 'content-type': contentType, 'content-length': body.byteLength, 'cache-control': 'public, max-age=31536000, immutable' });
+    response.end(body);
   }
 
   async function serveStatic(name: string, response: ServerResponse): Promise<void> {
@@ -418,9 +464,12 @@ export function createWorkbenchServer(options: WorkbenchServerOptions): Workbenc
     }
     if (pathname.startsWith(WORKBENCH_PATH)) {
       const asset = pathname.slice(WORKBENCH_PATH.length);
-      if (asset.length === 0 || asset.includes('/')) { sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'unknown workbench asset' }); return; }
+      const webAsset = asset.startsWith(WEB_ASSET_DIR);
+      if (asset.length === 0 || (!webAsset && asset.includes('/'))) { sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'unknown workbench asset' }); return; }
       if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { status: 'rejected', code: 'invalid', reason: 'use GET for static assets' }); return; }
-      await serveStatic(asset, response);
+      if (webAsset) await serveWebAsset(asset, response);
+      else if (WEB_ROUTES.has(asset)) await serveIndex(response);
+      else await serveStatic(asset, response);
       return;
     }
     if (pathname === `${CORE_API_PREFIX}${BOOTSTRAP_SUFFIX}`) {

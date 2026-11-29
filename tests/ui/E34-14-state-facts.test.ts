@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import {
   adaptTaskMap, adaptTaskMapTime, type TaskMapDisplayRead, type TaskMapGoalRead, type TaskMapGraphRead,
-} from '../../src/ui/adapters/task-map.js';
+} from '../../src/web/view-model/task-map.js';
 import { BoardView } from '../../src/ui/runtime.js';
 import { loadBoard } from './helpers/board-files.js';
 import { bootPage, findButton, findClass, type BootedPage } from './helpers/boot-page.js';

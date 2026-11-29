@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { EventBinding, VNode } from '../../src/ui/render.js';
 import { BoardView } from '../../src/ui/runtime.js';
 import { readTaskMap } from '../../src/ui/boot.js';
-import { isFinishedGoalDisplayPhase } from '../../src/ui/adapters/task-map.js';
+import { isFinishedGoalDisplayPhase } from '../../src/web/view-model/task-map.js';
 import { createHostClient } from '../../src/ui/host-client.js';
 import { loadBoard } from './helpers/board-files.js';
 import { serializeTree } from './helpers/render.js';

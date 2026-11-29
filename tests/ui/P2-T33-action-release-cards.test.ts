@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DispatchBasisV1 } from '../../src/contracts/ledger.js';
 import type { TaskGraph } from '../../src/contracts/task-graph.js';
 import type { DecisionQueueReadV1 } from '../../src/core/work-graph/model/decision-contracts.js';
-import { asRecord, asText } from '../../src/ui/values.js';
+import { asRecord, asText } from '../../src/web/view-model/values.js';
 import { findButton } from './helpers/boot-page.js';
 import {
   bootDecide, card, cardButton, cardFacts, callsOf, factOf, opened, rowName, sectionRows, settle, typeInto, worldTarget,
