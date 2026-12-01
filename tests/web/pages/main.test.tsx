@@ -1,13 +1,13 @@
 /**
  * 主对话, first half (M1): the head, the conversation, the ideas card and the line view, on the Main board scene
- * (`tests/ui/scenes/Main.scene.mjs`: four requests, the second with two ideas and a quoted file; Run blocks not started,
+ * (`tests/web/scenes/Main.scene.mjs`: four requests, the second with two ideas and a quoted file; Run blocks not started,
  * ended with steps, unreadable and live; a plan-adoption notice, an automatic-rework fold, a check notice; an answered
  * card; lines 秘书 1 and 执行者 · 场景线, one archived line). Expected words are the old tests' (E3U-main-thread,
  * E3U-main-notconnected, CU4A-main-body, GAPA2, E3N-1/2/3) and the rulings' (4, 9, 10, 15, 16).
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { scene } from '../../ui/scenes/Main.scene.mjs';
+import { scene } from '../scenes/Main.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 

@@ -14,4 +14,4 @@
 | `PlanMap.tsx` | 右栏的两张图：任务图是“目标 → 阶段 → 梳子上的任务”，放不下时可拖；架构图分当前工作/全部，冲突卡点亮两个目标都要改的文件。悬停卡、节点详情（树上先画，任务的 `graph/detail` 用共用的 `readNodeDetail` 读，读到后换成读到的）、节点页签、Plan 自己的工具行和图例。示例残留（目标 1 的重叠文件表、“这一版的改动”开关）不搬。 |
 | `plan.css` | 旧画板 `<style>` 里这页独有的规则，选择器前缀包成 `:where([data-page="plan"])`；页面底色和 `body` 边距在 `styles/shared.css`。 |
 
-测试：`tests/web/pages/Plan.test.tsx`（规格第 9 节的业务流程，场景 `tests/ui/scenes/Plan.scene.mjs`），`tests/e2e/plan.e2e.test.ts`（真 Host + Chromium）。
+测试：`tests/web/pages/Plan.test.tsx`（规格第 9 节的业务流程，场景 `tests/web/scenes/Plan.scene.mjs`），`tests/e2e/plan.e2e.test.ts`（真 Host + Chromium）。

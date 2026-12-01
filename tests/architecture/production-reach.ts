@@ -6,9 +6,8 @@
  *
  * - the workbench CLI `src/app/main.ts` (`node dist/app/main.js <config>`,
  *   README and `WORKBENCH_CLI_USAGE`): only its top-level statements run;
- * - the old page runtime `src/ui/boot.ts` (bundled by `scripts/build-ui.mjs`)
- *   and the new workbench entry `src/web/main.tsx` (bundled by `vite build`
- *   from `src/web/index.html`; only its top-level statements run);
+ * - the workbench entry `src/web/main.tsx` (bundled by `vite build` from
+ *   `src/web/index.html`; only its top-level statements run);
  * - `package.json` `bin` (top-level statements) and `main`/`exports` (every
  *   export), mapped from `dist/<path>.js` to `src/<path>.ts` (none today);
  * - every `src` module a `scripts/*.mjs` file loads from `dist/` (a static
@@ -30,7 +29,7 @@
  * surfaces: every interface or type alias whose name ends in `Port`, and the
  * declared return type of every `create*Service` factory (for an alias, the
  * members of the type literals it is made of). Every file is analysed with
- * `tsconfig.json` (with `tsconfig.ui.json`), except `src/web/`, which has its own
+ * `tsconfig.json`, except `src/web/`, which has its own
  * Program from `tsconfig.web.json` (Bundler resolution, DOM, JSX; merging it
  * into the main options would replace `NodeNext`); a node is identified by
  * file and name (`Type.member` for a member), so both Programs agree.
@@ -109,9 +108,7 @@ export type ReachReport = {
 };
 
 const CLI_ENTRY = 'src/app/main.ts';
-/** 页面运行时是产品入口，由 scripts/build-ui.mjs 打包。 */
-const PAGE_ENTRY = 'src/ui/boot.ts';
-/** 新工作台的浏览器入口，由 vite build 从 src/web/index.html 打包；只是挂载，不导出。 */
+/** 工作台的浏览器入口，由 vite build 从 src/web/index.html 打包；只是挂载，不导出。 */
 const WEB_ENTRY = 'src/web/main.tsx';
 const WEB_CONFIG = 'tsconfig.web.json';
 const WEB_DIR = 'src/web/';
@@ -147,8 +144,6 @@ export function productionEntries(root: string): ProductionEntry[] {
   const entries: ProductionEntry[] = [
     { file: CLI_ENTRY, exports: 'none', via: 'workbench CLI: node dist/app/main.js <config> (README, WORKBENCH_CLI_USAGE)' },
   ];
-  if (existsSync(join(root, PAGE_ENTRY)))
-    entries.push({ file: PAGE_ENTRY, exports: 'all', via: 'page runtime: bundled by scripts/build-ui.mjs into support.js' });
   if (existsSync(join(root, WEB_ENTRY)))
     entries.push({ file: WEB_ENTRY, exports: 'none', via: 'workbench front end: bundled by vite build (vite.config.ts) from src/web/index.html' });
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -176,19 +171,13 @@ export function productionEntries(root: string): ProductionEntry[] {
   return entries;
 }
 
-function createSourceProgram(root: string, config: string, include: (file: string) => boolean,
-  extraConfigs: readonly string[] = []): ts.Program {
-  const rootNames = new Set<string>();
-  let options: ts.CompilerOptions = {};
-  for (const name of [config, ...extraConfigs.filter(candidate => existsSync(join(root, candidate)))]) {
-    const configPath = join(root, name);
-    const read = ts.readConfigFile(configPath, ts.sys.readFile);
-    if (read.error !== undefined) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'));
-    const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, root, undefined, configPath);
-    options = { ...options, ...parsed.options };
-    for (const file of parsed.fileNames) if (include(relative(root, file).split(sep).join('/'))) rootNames.add(file);
-  }
-  return ts.createProgram({ rootNames: [...rootNames], options: { ...options, noEmit: true } });
+function createSourceProgram(root: string, config: string, include: (file: string) => boolean): ts.Program {
+  const configPath = join(root, config);
+  const read = ts.readConfigFile(configPath, ts.sys.readFile);
+  if (read.error !== undefined) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'));
+  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, root, undefined, configPath);
+  const rootNames = parsed.fileNames.filter(file => include(relative(root, file).split(sep).join('/')));
+  return ts.createProgram({ rootNames, options: { ...parsed.options, noEmit: true } });
 }
 
 type OwnerDeclaration = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration;
@@ -307,7 +296,7 @@ export function analyzeProductionReach(root: string): ReachReport {
   const relativePath = (fileName: string) => relative(projectRoot, fileName).split(sep).join('/');
   const entries = productionEntries(projectRoot);
   const mainOwns = (file: string) => file.startsWith('src/') && !file.startsWith(WEB_DIR);
-  const mainProgram = createSourceProgram(projectRoot, 'tsconfig.json', mainOwns, ['tsconfig.ui.json']);
+  const mainProgram = createSourceProgram(projectRoot, 'tsconfig.json', mainOwns);
   const ownSourceFiles = (program: ts.Program, own: (file: string) => boolean) => program.getSourceFiles()
     .filter(sourceFile => !sourceFile.isDeclarationFile && own(relativePath(sourceFile.fileName)));
   const programs = [

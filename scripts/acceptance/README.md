@@ -29,7 +29,7 @@ the window.
   (`host.launcher`), copied per folder with its `cd` line pointed there (as `impl/smoke/srr/host-ctl.sh` does); that
   script reads the provider keys in place inside the Host's own process. Normal close is SIGINT; E06, E12 and waiting
   restart over the same ledger.
-- **Token.** Read from `<meta name="platform-token">` of `/workbench/Main.dc.html` into the driver's memory only;
+- **Token.** Read from `<meta name="platform-token">` of `/workbench/` into the driver's memory only;
   never written, logged, put in argv or a URL. The report says "已取得令牌" or `uncovered (entry-missing)`.
 - **Provider.** Chosen once at each scenario's start with the existing probe (`host.providerProbe`, which prints only
   the answering model id), or fixed for A1/B1; then `settings/models/save` (re-saving the seeded entry) and
@@ -107,7 +107,7 @@ the window.
   write the tests it runs); B06, whose Tasks only read, sends `moduleCheck` (`node --test checks/module.test.mjs`, the
   fixture's assertions on `src/module.js`, `package.json` and `README.md`).
 - **Goal waits end early.** `waitGoal` ends before its deadline, judged like a wait that ran out, when (a) the Goal's
-  display headline is NEEDS_DECISION on a Task stop of the UI's 要决定 set (`src/ui/adapters/goals.ts:195`) and no card
+  display headline is NEEDS_DECISION on a Task stop of the UI's 要决定 set (`src/web/view-model/goals.ts:202`) and no card
   is left for the person (`the platform stopped: <code> on <taskId>`), or (b) nothing public changed for 32 minutes
   (above the waiting scenario's 30-minute wait plus a heartbeat) and the meter's last complete reading has nothing in
   flight in the project (`stalled: …`, with the last phase, cause and driver wait reason). "Public" is the Goal's

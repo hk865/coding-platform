@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import raw from '../../ui/scenes/ArchOverview.scene.json' with { type: 'json' };
-import type { BootstrapReply } from '../../../src/ui/host-client.js';
+import raw from '../scenes/ArchOverview.scene.json' with { type: 'json' };
+import type { BootstrapResponse } from '../../../src/contracts/host-http.js';
 import { canonicalJson } from '../../../src/contracts/fingerprint.js';
 import type {
   ArchCatalogRead, ArchFilesRead, ArchObservedRead,
@@ -20,7 +20,7 @@ const oneOf = <T extends string>(value: string, allowed: readonly T[]): T => {
 };
 
 const routes = raw.routes;
-const bootstrap: BootstrapReply = routes.bootstrap;
+const bootstrap: Pick<BootstrapResponse, 'workspaces'> = routes.bootstrap;
 const catalogRead: ArchCatalogRead = routes['architecture/read'].value;
 const files: ArchFilesRead = routes['files/list'].value;
 const goal: TaskMapGoalRead = routes['goals/read'].value;
@@ -152,8 +152,8 @@ describe('ArchOverview fixed scene (prototype sample)', () => {
 describe('the semantic scene modules', () => {
   it('import without throwing', async () => {
     /* 表一第 2 条: a null step used to throw at import; both boards import this file. */
-    await import(new URL('../../ui/scenes/semantic-scene.mjs', import.meta.url).href);
-    await import(new URL('../../ui/scenes/ArchOverview.scene.mjs', import.meta.url).href);
-    await import(new URL('../../ui/scenes/Main.scene.mjs', import.meta.url).href);
+    await import(new URL('../scenes/semantic-scene.mjs', import.meta.url).href);
+    await import(new URL('../scenes/ArchOverview.scene.mjs', import.meta.url).href);
+    await import(new URL('../scenes/Main.scene.mjs', import.meta.url).href);
   });
 });

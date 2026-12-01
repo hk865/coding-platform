@@ -26,7 +26,7 @@ implementation: 本仓库根就是施工工程（原 coding-platform/next）；�
 | 压缩和接续 | 同一 Session 接续、换手、关 Host 后在同一 Session 重驱都已实现。压缩整片进 MVP（K2）：按真实 token 计量和 Kernel 的压缩记录已合入，先清旧工具结果和写摘要还没做 | DESIGN §4.3、§4.4、§4.11；[slice-K2-SPEC](design/orchestration-2026-10/slices/slice-K2-SPEC.md)；决定 113-7 |
 | 多个工作区 | 第二个文件夹可以加入同一个项目，由它自己的探索和主工作区的线初始化（`3dd74d35`）；文件路径用 `/@ws:` 前缀区分工作区；系统通知能送到别的工作区的线（XWS）。规则 W：Run 根、文件、授权、基线、来源事实和任务审阅按 Run 的工作区快照，Host 设置、角色绑定、profile 和发消息的身份按线所在的工作区（A2 在做） | 决定 121-36、121-59、121-77；取舍 004 |
 | 存储 | 已冻结、还没施工（KLS 七包）：代码知识只写进 `.workbench/` 文件、文件为准，库只做索引；项目库默认放主工作区的 git 目录，Kernel 库和实例锁按项目；继续用 SQLite，不加图数据库和搜索引擎 | 决定 121-68–121-75；取舍 001、002、003、006 |
-| 界面 | 旧工作台已删（决定 86，标签 `old-ui-last`）。新界面在 `src/ui/`：改冻结原型画板的副本，只换数据层；只有 `host-client.ts` 发请求，适配器是纯函数；页面读 Host 的变更流、断了自己重连 | [UI-WORKBENCH §0](../UI-WORKBENCH.md#ui-decisions-2026-10)；决定 112-1、112-3 |
+| 界面 | 旧工作台已删（决定 86，标签 `old-ui-last`）。新界面在 `src/web/`（2026-12-01 起，决定 121-174、121-175）：React + TypeScript 组件，样子照冻结原型；只有 `src/web/api/` 发请求，`view-model/` 是纯函数；一个页签一条变更流，按项目和 kinds 让查询失效 | [UI-WORKBENCH §0](../UI-WORKBENCH.md#ui-decisions-2026-10)；决定 112-1、112-3、121-174；[frontend-2026-11](design/frontend-2026-11/README.md) |
 | WorkGraph 子模块 | 从 13 个变成 15 个（加了 `views`、`notes`），以 [module-target.json](module-target.json) 为准 | [module-dag §6](module-dag.md)；DESIGN §7.2 |
 
 ## 1. 设计顺序与文档责任

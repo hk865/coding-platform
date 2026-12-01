@@ -67,7 +67,9 @@ function precheck(cfg, only) {
     if (want(id) && !AUTONOMY.includes(cfg.autonomy?.[id])) problems.push(`autonomy.${id} is not one of ${AUTONOMY.join('/')}`);
   }
   if (!existsSync(join(TREE, 'dist/app/main.js'))) problems.push('dist/app/main.js is missing (npm run build)');
-  if (!existsSync(join(TREE, 'dist/app/public/workbench/Main.dc.html'))) problems.push('the built boards are missing (npm run build)');
+  for (const file of ['index.html', '.vite/manifest.json']) {
+    if (!existsSync(join(TREE, 'dist/app/public/workbench', file))) problems.push(`the built workbench is missing ${file} (npm run build)`);
+  }
   return problems;
 }
 

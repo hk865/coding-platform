@@ -17,19 +17,6 @@ export type { GoalsArchNode, GoalsTaskNode };
 
 export type AuxTab = 'task' | 'arch' | 'files' | 'file' | 'commands' | 'diff';
 
-/** §2.4: an explicit demand; `null` withdraws the read, `workOnly` is the S12
- * switch, never a tri-state. */
-export type AuxDemand = {
-  auxTab: AuxTab | null;
-  auxPath: string | null;
-  detailTaskId: string | null;
-  workOnly: boolean;
-  /** The semantic switch, forwarded only for the architecture tab (4-2 甲). */
-  semantic?: boolean;
-  /** `#flow=<id>`: the flow the page opens on. */
-  flowPick?: string | null;
-};
-
 /** The route value the file page reads; only the fields this page uses are
  * named (the UI keeps its own boundary shapes at the JSON edge). */
 export type AuxWorkspaceFile = {
@@ -65,36 +52,6 @@ export type AuxArchData = {
 
 /** One tree node's leaves and their states, as the right panel counts them. */
 export type AuxLeafCount = { leaves: number; cnt: Record<string, number> };
-
-/**
- * Lead 11-12 item 3 / ruling 2: the right panel's counts. A node counts the
- * leaves of `leafKind` below it (a task of the task tree, a file of the
- * architecture tree) by state; a stage, goal or module without them counts
- * none, so an empty stage, a goal without a plan or a module without a file is
- * never a pending leaf. The board only maps these numbers onto its tree.
- */
-export function auxLeafCountsOf(
-  tree: GoalsTaskNode | GoalsArchNode, leafKind: 'task' | 'file',
-): Record<string, AuxLeafCount> {
-  const out: Record<string, AuxLeafCount> = {};
-  const countBelow = (node: GoalsTaskNode | GoalsArchNode): AuxLeafCount => {
-    const count: AuxLeafCount = { leaves: 0, cnt: {} };
-    if (node.kind === leafKind) {
-      const state = node.st ?? 'none';
-      count.leaves = 1;
-      count.cnt[state] = 1;
-    }
-    for (const kid of node.kids) {
-      const below = countBelow(kid);
-      count.leaves += below.leaves;
-      for (const [state, n] of Object.entries(below.cnt)) count.cnt[state] = (count.cnt[state] ?? 0) + n;
-    }
-    out[node.id] = count;
-    return count;
-  };
-  countBelow(tree);
-  return out;
-}
 
 /** One row of the 文件 tree: a folder has `kids`, a file has `null`. */
 export type AuxFileNode = { name: string; path: string; kids: AuxFileNode[] | null };

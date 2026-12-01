@@ -1,7 +1,6 @@
 /**
- * The typed Host client of the new workbench (foundation §2.4) and the reply checks every reader shares.
- * `src/ui/host-client.ts` re-exports the checks and the failure class under their old names, so the old
- * pages and the new ones judge a failure by one class. Only this file and `change-stream.ts` call `fetch`.
+ * The typed Host client of the workbench (foundation §2.4) and the reply checks every reader shares. Only this
+ * file and `change-stream.ts` call `fetch`.
  *
  * A call has three outcomes: the reply (HTTP 2xx and a body that is not `rejected`), a `RouteError` (the
  * Host answered with a refusal; the raw body is kept), or a `HostUnreachableError` (no answer at all, so a

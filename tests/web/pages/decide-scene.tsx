@@ -1,5 +1,5 @@
 /**
- * The Decide page on the Decide board scene (`tests/ui/scenes/Decide.scene.mjs`): Goals 1 S6A goal one / 2 S6A goal
+ * The Decide page on the Decide board scene (`tests/web/scenes/Decide.scene.mjs`): Goals 1 S6A goal one / 2 S6A goal
  * two; 10 waiting cards (four stop cards on ag2b-work, a structural proposal, a node review, two candidates, a Goal
  * interruption, a conflict), five notices (three automatic reworks, two knowledge notices); the executor line on
  * ag2b-work. The scene keeps what writes moved in module state, so every test imports a fresh copy. `extra` answers
@@ -16,7 +16,7 @@ export type Extra = Readonly<Record<string, (input: any, reply: unknown) => unkn
 export async function openDecide(path = '/decide', extra: Extra = {}, mode?: string) {
   fresh += 1;
   if (mode === undefined) delete process.env.SCENE_MODE; else process.env.SCENE_MODE = mode;
-  const { scene } = await import(/* @vite-ignore */ '../../ui/scenes/Decide.scene.mjs?fresh=' + String(fresh)) as { scene: Scene };
+  const { scene } = await import(/* @vite-ignore */ '../scenes/Decide.scene.mjs?fresh=' + String(fresh)) as { scene: Scene };
   const host = sceneHost({ reply: (route, input, body) => {
     const reply = scene.reply(route, input, body);
     const own = extra[route];

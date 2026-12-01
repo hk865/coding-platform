@@ -205,12 +205,12 @@ function TaskTab(props: DecidePanelProps & { scope: CoreScope }) {
       <MapBody shown={shown?.shown ?? null} sel={sel} open={map.open} note={null} legend={map.legend ? <MapLegend /> : null}
         crumbs={tree !== null && root !== null ? <LevelCrumbs tree={tree} root={root} onGo={moves.enter} /> : null}
         overlay={(layout, at, vh) => (tree === null ? { card: null, rel: null } : {
-          card: mapCardOf({ layout, at, vh, tree, hover: map.hover, sel, body: (n) => taskCardOf(tree, n, look, moduleOf, false), opensCard: (id) => cardOf(id) !== null }),
+          card: mapCardOf({ layout, at, vh, tree, hover: map.hover, sel, body: (n) => taskCardOf(tree, n, look, moduleOf), opensCard: (id) => cardOf(id) !== null }),
           rel: relLineOf(layout, tree, sel, map.relHover, map.view === 'outline') })}
         on={{ pick: pickNode(sel, map.open, pickAndOpen, (key) => setMap((was) => ({ fold: { ...was.fold, [key]: true } }))),
           back: () => setMap({ open: {} }), pin: moves.pin, tab: moves.tab, hover: moves.hover }} />
       {detId !== null && tree !== null && root !== null && goal !== null ? (
-        <MapNodeDetail page="Decide" scope={props.scope} kind="task" id={detId} tasks={tree} goal={{ id: goal.goalId, look, graph: graph.graph }} owner={false}
+        <MapNodeDetail page="Decide" scope={props.scope} kind="task" id={detId} tasks={tree} goal={{ id: goal.goalId, look, graph: graph.graph }}
           map={{ root: root.id, pins: map.pins, selected: detId === sel }} lead={leadOf(props, 'task', detId)}
           on={moves.detail(() => setMap((was) => ({ sel: null, relHover: null, pins: withoutPin(was.pins, 'task', detId) })))} />
       ) : null}
@@ -280,11 +280,11 @@ function ArchTab(props: DecidePanelProps & { scope: CoreScope }) {
         legend={map.legend ? <MapLegend workScope={built?.focus === true} /> : null} note={empty ? '现在没有执行中、需要你决定或失败的任务在改文件。切到“全部”看整棵树。' : null}
         crumbs={tree !== null && root !== null ? <LevelCrumbs tree={tree} root={root} onGo={moves.enter} /> : null}
         overlay={(layout, at, vh) => (tree === null ? { card: null, rel: null }
-          : { card: mapCardOf({ layout, at, vh, tree, hover: map.hover, sel, body: (n) => archCardOf(tree, tasks, n, false) }), rel: null })}
+          : { card: mapCardOf({ layout, at, vh, tree, hover: map.hover, sel, body: (n) => archCardOf(tree, tasks, n) }), rel: null })}
         on={{ pick: pickNode(sel, map.aopen, moves.write, (key) => setMap((was) => ({ fold: { ...was.fold, [key]: true } }))),
           back: () => setMap({ aopen: {} }), pin: moves.pin, tab: moves.tab, hover: moves.hover }} />
       {detId !== null && tree !== null && root !== null ? (
-        <MapNodeDetail page="Decide" scope={props.scope} kind="arch" id={detId} tasks={tasks} arch={tree} goal={null} owner={false}
+        <MapNodeDetail page="Decide" scope={props.scope} kind="arch" id={detId} tasks={tasks} arch={tree} goal={null}
           map={{ root: root.id, pins: map.pins, selected: detId === sel }} lead={leadOf(props, 'arch', detId)}
           on={moves.detail(() => setMap((was) => ({ asel: null, relHover: null, pins: withoutPin(was.pins, 'arch', detId) })))} />
       ) : null}
@@ -298,7 +298,7 @@ function NodePage(props: DecidePanelProps & { scope: CoreScope; kind: Kind; id: 
   const { tree: arch } = useArchTree(props, graph.graph, false, props.kind === 'arch');
   const moves = mapMoves(props, props.kind);
   return (
-    <MapNodeDetail page="Decide" scope={props.scope} kind={props.kind} id={props.id} tasks={tasks} arch={arch} map={null} owner={false}
+    <MapNodeDetail page="Decide" scope={props.scope} kind={props.kind} id={props.id} tasks={tasks} arch={arch} map={null}
       goal={goal === null ? null : { id: goal.goalId, look, graph: graph.graph }} lead={leadOf(props, props.kind, props.id)} on={moves.detail(() => undefined)} />
   );
 }

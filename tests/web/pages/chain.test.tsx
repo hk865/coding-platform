@@ -1,13 +1,13 @@
 /**
- * The Chain page (Chain spec §9) on the board-check scenes (`tests/ui/scenes/Chain.scene.mjs`, `Chain-archived`): the
+ * The Chain page (Chain spec §9) on the board-check scenes (`tests/web/scenes/Chain.scene.mjs`, `Chain-archived`): the
  * real route table, Host gate and api layer on a scene Host. Expected words are the board's (Chain.dc.html and its
  * data-mode values on the same scene) and the old E3C tests'; what a click sends is read from the Host's recorded calls.
  * Lines: m1 (one Run, two check rounds), m2 (two attempts, continuation brief, failed so 重新入队), n1 (paused, 继续).
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { scene as archivedScene } from '../../ui/scenes/Chain-archived.scene.mjs';
-import { scene } from '../../ui/scenes/Chain.scene.mjs';
+import { scene as archivedScene } from '../scenes/Chain-archived.scene.mjs';
+import { scene } from '../scenes/Chain.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost, type Scene } from '../helpers/scene-host.js';
 

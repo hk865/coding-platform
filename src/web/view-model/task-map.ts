@@ -2179,6 +2179,11 @@ function trackSessionKeyOf(value: unknown): string {
   const row = asRecord(value);
   return asText(row.projectId) + '/' + asText(row.sessionId);
 }
+const pinnedByOf = (line: Record<string, unknown>): string[] =>
+  (Array.isArray(line.pinnedBy) ? line.pinnedBy : []).map((x) => asText(asRecord(x).sessionId)).filter((x) => x !== '');
+/* Pinned rows first, then by their latest bar. */
+const byPinThenLatest = (a: TaskMapTimeLine, b: TaskMapTimeLine): number => (Number(b.pinned) - Number(a.pinned))
+  || (a.bars.at(-1)?.startAt ?? '').localeCompare(b.bars.at(-1)?.startAt ?? '');
 /* The complete aggregate ref: type + project + the aggregate's own ids. */
 function barIdOf(bar: Record<string, unknown>): string {
   const ref = asRecord(bar.runRef ?? bar.roundRef ?? bar.queryRunRef);
@@ -2273,8 +2278,7 @@ export function adaptTaskMapTime(
         module: moduleGroup === '' ? null : { moduleId: moduleGroup },
       },
       sessionCount: countValue, chainSessions: chain,
-      countPartial: count.status !== 'exact', pinned: line.pinned === true,
-      pinnedBy: (Array.isArray(line.pinnedBy) ? line.pinnedBy : []).map((x) => asText(asRecord(x).sessionId)).filter((x) => x !== ''),
+      countPartial: count.status !== 'exact', pinned: line.pinned === true, pinnedBy: pinnedByOf(line),
       startAt: '', bars: [], chain: [], omitted: null, lineRead: false,
       archived: line.archived === true || asRecord(line.status).bucket === 'archived',
       lastActivityAt: asText(line.lastActivityAt) || null,
@@ -2403,8 +2407,7 @@ export function adaptTaskMapTime(
     const first = row.bars[0]?.startAt ?? from;
     row.startAt = first;
   }
-  rows.sort((a, b) => (Number(b.pinned) - Number(a.pinned))
-    || (a.bars.at(-1)?.startAt ?? '').localeCompare(b.bars.at(-1)?.startAt ?? ''));
+  rows.sort(byPinThenLatest);
   const history: TaskMapHistoryLine[] = (timeline?.tasks ?? []).map((task) => ({
     taskId: task.taskId,
     segments: task.segments.map((segment) => ({ from: segment.from, to: segment.to, state: segment.state,
@@ -2430,4 +2433,25 @@ export function adaptTaskMapTime(
     archivedCount: archivedCountOf(asRecord(lineCounts).archived),
     workingCount: workingCountOf(asRecord(lineCounts).working),
   };
+}
+
+/**
+ * W6 (TaskMap spec §4: "重读后行排到最前，钉亮"): a track read keeps the `lines/list` rows it was built from, and a
+ * pin's write rereads the track and `lines/list` side by side, so the track can be built from the lines before the pin.
+ * The pins a row shows are taken from the latest `lines/list` rows instead, and the rows sorted again the same way.
+ * The same track comes back when no row's pins changed.
+ */
+export function withLinePins(time: TaskMapTimeData, lines: readonly unknown[]): TaskMapTimeData {
+  const current = new Map(lines.map((entry) => { const line = asRecord(entry); return [trackSessionKeyOf(line.key), line] as const; }));
+  let changed = false;
+  const rows = time.rows.map((row) => {
+    const line = current.get(row.id);
+    if (line === undefined) return row;
+    const pinned = line.pinned === true;
+    const pinnedBy = pinnedByOf(line);
+    if (pinned === row.pinned && pinnedBy.join('\n') === row.pinnedBy.join('\n')) return row;
+    changed = true;
+    return { ...row, pinned, pinnedBy };
+  });
+  return changed ? { ...time, rows: rows.sort(byPinThenLatest) } : time;
 }

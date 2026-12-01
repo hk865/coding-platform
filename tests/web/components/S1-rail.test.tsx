@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { RailContainer, type RailContainerProps } from '../../../src/web/components/Rail/index.js';
 import { keptLineOrder } from '../../../src/web/components/Rail/rail-view.js';
-import { scene } from '../../ui/scenes/Main.scene.mjs';
+import { scene } from '../scenes/Main.scene.mjs';
 import { renderInApp } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 

@@ -247,7 +247,7 @@ export function DoneTaskMap({ m, patch, nav, scope, open }: DoneMapProps) {
         state={isTask ? { word: W[hoverN.st] ?? '', tx: 'tx-' + hoverN.st, tail: hoverN.why ? '：' + hoverN.why : '' }
           : { word: hoverN.kind === 'goal' ? nav.selectedDisplay?.word ?? '' : countLine(hoverN, 'task'), tx: hoverN.kind === 'goal' ? 'tx-' + goalSt : 'tx-plain',
             tail: hoverN.kind === 'goal' ? ' · ' + countLine(hoverN, 'task') : '' }}
-        rows={[...(hoverN.parent !== null ? [{ k: '归属', v: shortPath(tree, hoverN) }] : []), { k: '负责', v: '—' }]}
+        rows={hoverN.parent !== null ? [{ k: '归属', v: shortPath(tree, hoverN) }] : []}
         hint={place.hint ?? cardHint(layout.flat.rows, hoverN.id, sel)} />
     );
   }
@@ -313,7 +313,7 @@ function TaskDetail({ n, tree, raw, root, page, m, patch, nav, scope, open }: Ta
     word: leaf(n) ? W[n.st] ?? '' : n.kind === 'goal' ? nav.selectedDisplay?.word ?? '' : countLine(n, 'task'),
     why: leaf(n) ? (n.why ? '：' + n.why : '') : n.kind === 'goal' ? ' · ' + countLine(n, 'task') : '',
     crumbs: crumbsOf(tree, n.id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => go(c.id) })),
-    agent: '—', sem: '—', rel: taskRelations(tree, n, deps, nextOf, go, relOver),
+    sem: '—', rel: taskRelations(tree, n, deps, nextOf, go, relOver),
   };
   if (detailQ.data != null) {
     const view = auxTaskDetailOf(detailQ.data, raw, (id) => crumbsOf(tree, id).map((c) => ({ id: c.id, name: c.name })));
@@ -421,7 +421,7 @@ export function DoneArchMap({ m, patch, nav, scope, archChanged, open }: DoneMap
       <HoverCard name={hoverN.name} placement={{ kind: 'map', x: place.x, top: place.top, bottom: place.bottom }}
         lead={'sq z10 ' + (leaf(hoverN) ? sqClassOf(hoverN.st) : 's-' + hoverN.worstAll)}
         state={leaf(hoverN) ? { word: W[hoverN.st] ?? '', tx: 'tx-' + hoverN.st, tail: '' } : { word: countLine(hoverN, 'arch'), tx: 'tx-plain', tail: '' }}
-        rows={[...(hoverN.parent !== null ? [{ k: '归属', v: shortPath(tree, hoverN) }] : []), { k: '负责', v: '—' },
+        rows={[...(hoverN.parent !== null ? [{ k: '归属', v: shortPath(tree, hoverN) }] : []),
           ...(hoverN.source.sem ? [{ k: '语义', v: hoverN.source.sem, clamp2: true }] : [])]}
         hint={cardHint(flat.rows, hoverN.id, sel)} />
     );
@@ -488,7 +488,7 @@ function ArchDetail({ n, tree, taskTree, m, patch, root, go, open, page }: { n: 
     <NodeDetail {...frame} sq={'sq ' + (group ? 's-' + n.worstAll : sqClassOf(n.st))} name={n.name} tx={group ? 'tx-plain' : 'tx-' + n.st}
       word={group ? countLine(n, 'arch') : W[n.st] ?? ''} why={!group && changers > 0 ? '：' + String(changers) + ' 个任务改动它' : ''}
       crumbs={crumbsOf(tree, n.id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => go(c.id) }))}
-      agent="—" sem={n.source.sem || '—'} rel={rel} page={page}
+      sem={n.source.sem || '—'} rel={rel} page={page}
       acts={[...(n.kind === 'file' ? [{ label: '打开文件', onGo: () => open.file(n.id) }] : []), ...(frame.acts ?? [])]} />
   );
 }

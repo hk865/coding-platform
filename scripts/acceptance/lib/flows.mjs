@@ -38,7 +38,7 @@ const same =(left, right) => JSON.stringify(left) === JSON.stringify(right);
 export const TERMINAL = ['COMPLETED', 'FAILED', 'CANCELLED', 'ACCEPTED_PARTIAL'];
 const MINUTE = 60_000;
 /**
- * The Task stops only a person continues: the UI's 要决定 set (`src/ui/adapters/goals.ts:185` TASK_DECIDE_STOPS),
+ * The Task stops only a person continues: the UI's 要决定 set (`src/web/view-model/goals.ts:202` TASK_DECIDE_STOPS),
  * copied here because the driver never imports UI code.
  */
 const TASK_DECIDE_STOPS = new Set(['gate_needs_fix', 'auto_rework_cap_reached', 'no_new_basis', 'verification_uncovered',
@@ -322,7 +322,7 @@ const taskCauseOf = card => card.source.kind === 'goal_cause' && (card.taskRef ?
 
 /**
  * “每步确认”下自动返工要人确认的卡（`goal_cause`，code `automation_confirmation_required`）没有选项，`approve` 答不了。
- * 界面上它的主按钮是“重新入队”（`src/ui/boot.ts` 的 `requeueCard`）。驱动在场景里扮演人，人在界面上能做的它照做
+ * 界面上它的主按钮是“重新入队”（`src/web/pages/Decide/actions.ts`，旧 `boot.ts` 的 `requeueCard`）。驱动在场景里扮演人，人在界面上能做的它照做
  * （lead 11-17，E08）。同一件事的 `auto_rework_pending` 卡只是告知，不另调。
  */
 export const confirmsRework = card => taskCauseOf(card) === 'automation_confirmation_required';
@@ -368,7 +368,7 @@ const selectionSettled = (driver, baseline) => driver.state !== 'running' && dri
 
 /**
  * E05-D2（lead 11-26）：这次等待里人采用过候选（`adopted`：候选 id）以后，在 `no_new_basis` 停止卡上点“附上说明作为
- * 新依据”：界面的 `verification/reverify` 带 note（`src/ui/boot.ts` 的 `reverifyWrite`），前一轮是这个 Run 的链头轮，pin
+ * 新依据”：界面的 `verification/reverify` 带 note（`src/web/pages/Decide/actions.ts`，旧 `boot.ts` 的 `reverifyWrite`），前一轮是这个 Run 的链头轮，pin
  * 是读到的版本，note 只写采用了的候选 id 和链头轮里实际失败的检查 id。
  * 只发一次（`repin: false`：版本动了就记那次拒绝，不换 pin 按旧的失败清单再发）。不点“重新入队”：候选只改了检查、任务定义
  * 没变，返工的键没变，会再被 no_new_basis 拒（E05 诊断证据 5）。按这一次的真实回执记成功或被拒，被拒答 false，不抛错。

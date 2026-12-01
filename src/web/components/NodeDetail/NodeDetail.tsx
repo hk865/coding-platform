@@ -12,7 +12,7 @@ export type NodeDetailProps = {
   /** "：reason" after the state word, or empty. */
   why: string;
   crumbs: ReadonlyArray<{ name: string; current: boolean; onGo(): void }>;
-  /** Null leaves the row out (the task map page draws only what it has); the agent left out too (no real owner: Goals, Decide). */
+  /** Null leaves the row out (the task map page draws only what it has); the agent left out too (no page with the maps reads a real owner). */
   agent?: string | null | undefined; sem: string | null;
   rel: readonly NodeDetailRelation[];
   /** The page's actions (`.d-acts`); a page that draws its own row (TaskMap: confirm cards, 停止) leaves it out. */

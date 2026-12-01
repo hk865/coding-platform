@@ -43,10 +43,12 @@ describe('built settings page on a real Host', () => {
     await page.close();
   });
 
-  it('the old board still answers', async () => {
+  /* catches: the old settings address dropping its from= on the way (ruling 22: old names answer 302) */
+  it('the old board address goes to the settings page with its query', async () => {
     const page = await browser.newPage();
     const response = await page.goto(`${host.base}/workbench/Settings.dc.html?from=Main`);
-    expect(response?.status()).toBe(200);
+    expect(await response?.request().redirectedFrom()?.response().then((r) => r?.status())).toBe(302);
+    expect(page.url()).toBe(`${host.base}/workbench/settings?from=Main`);
     await page.close();
   });
 });

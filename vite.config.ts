@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * The workbench front end's build (frontend-2026-11 foundation §5.4). The root is `src/web`; the output is the
- * Host's static directory, beside the frozen boards that `scripts/build-ui.mjs` writes afterwards. The manifest
- * is the Host's closed set of servable assets (`src/app/server.ts`).
+ * Host's static directory: `index.html`, `assets/` and `.vite/manifest.json`, nothing else. The manifest is the
+ * Host's closed set of servable assets (`src/app/server.ts`).
  */
 
 /** No `node:` built-in may enter the browser bundle (a contracts file reaching `fingerprint.ts` would bring
@@ -27,7 +27,6 @@ export default defineConfig({
   plugins: [noNodeBuiltins(), react()],
   build: {
     outDir: fileURLToPath(new URL('./dist/app/public/workbench', import.meta.url)),
-    // Emptied on every build; `scripts/build-ui.mjs` writes the old boards in afterwards.
     emptyOutDir: true,
     manifest: true,
     sourcemap: true,

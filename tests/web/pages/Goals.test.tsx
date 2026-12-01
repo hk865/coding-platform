@@ -1,5 +1,5 @@
 /**
- * The Goals page (Goals spec §9) on the board-check scene (`tests/ui/scenes/Goals.scene.mjs`): the real route table,
+ * The Goals page (Goals spec §9) on the board-check scene (`tests/web/scenes/Goals.scene.mjs`): the real route table,
  * the Host gate and the api layer on a scene Host. Expected words are the board's (Goals.dc.html template and its
  * data-mode values) and the old E3G / CU16 / clkb / GAPB-7a / GAPA2 tests'; what a click sends is read from the
  * Host's recorded calls. 改主意 is not drawn (ruling 9), so G19 now pins that it is gone; G42 follows the prototype's
@@ -7,7 +7,7 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { scene } from '../../ui/scenes/Goals.scene.mjs';
+import { scene } from '../scenes/Goals.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 

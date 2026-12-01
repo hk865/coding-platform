@@ -1,6 +1,6 @@
 # src/web/：新工作台前端
 
-Vite + React 的单页应用，取代 `src/ui/` 的画板运行时（`docs/refactor/design/frontend-2026-11/README.md`，裁定 1–23）。模块 `Web` 只依赖 Contracts；并存期旧模块 `Ui` 暂时依赖 `Web`（裁定 2），切换后 `src/ui/` 整个删除。
+Vite + React 的单页应用，取代 `src/ui/` 的画板运行时（`docs/refactor/design/frontend-2026-11/README.md`，裁定 1–23）。模块 `Web` 只依赖 Contracts。切换（裁定 22）删了 `src/ui/` 和模块 `Ui`；旧画板地址由 Host 302 到新路由。
 
 入口、路由表、接口层、页面状态小件、搬来的 view-model 和地图的布局函数都在。十页（主对话、任务图、计划、需要你决定、设置、交付、成员、执行链、目标、架构图）都已换成新页，登记在 `pages/rebuilt.ts` 的 `REBUILT_PAGES` 一张表里（路由懒加载）。原来给还没换的页用的 `LegacyPage`（一行字加一个链接到旧画板）已删；旧画板照旧由 Host 发（裁定 21），切换时再删（裁定 22）。
 
@@ -51,12 +51,12 @@ Vite + React 的单页应用，取代 `src/ui/` 的画板运行时（`docs/refac
 ## 怎么写测试
 
 - 位置：`tests/web/`。`*.test.tsx` 在 jsdom 里跑（像浏览器），`*.test.ts` 在 node 里跑（纯函数、接口层）。`npm run test:web` 跑这个目录。
-- 页面测试用 `tests/web/helpers/render.tsx` 的 `renderRoute(地址, runtime)`：真的路由表、真的 `HostGate`、真的接口层。`runtime` 来自 `tests/web/helpers/scene-host.ts` 的 `sceneHost(场景)`：场景就是 `tests/ui/scenes/*.scene.mjs`（旧画板截图用的同一批），按路由答；它还记下每次写发了什么（`calls`），变化流由测试手动推（`host.stream.emit(...)`、`end()`、`refuseNext(429)`）。
+- 页面测试用 `tests/web/helpers/render.tsx` 的 `renderRoute(地址, runtime)`：真的路由表、真的 `HostGate`、真的接口层。`runtime` 来自 `tests/web/helpers/scene-host.ts` 的 `sceneHost(场景)`：场景就是 `tests/web/scenes/*.scene.mjs`（旧画板截图用的同一批，切换时从 `tests/ui/scenes/` 挪来），按路由答；它还记下每次写发了什么（`calls`），变化流由测试手动推（`host.stream.emit(...)`、`end()`、`refuseNext(429)`）。
 - 按用户能看到的东西断言：按文字、按钮名、链接去找（Testing Library 的 `getByRole`、`findByText`），点用 `user.click`。不读数据库，期望值照旧测试和裁定原文抄。
 - 要真 Host 时用 `tests/web/helpers/real-host.ts` 的 `openRealHost()`（复用现有的 E3N 世界夹具）；设置路由要 `openSettingsHost()`（S6A Host 世界）。
 - 真浏览器冒烟在 `tests/e2e/`：先 `npm run build`，再 `npm run test:e2e`（真 Host + Chromium）。
 
 ## 构建和类型检查
 
-- 构建：`vite build` 输出到 `dist/app/public/workbench/`（`index.html`、`assets/`、`.vite/manifest.json`），随后 `scripts/build-ui.mjs` 写旧画板、`support.js`、`kit.css`。Host 只发 manifest 列出的 `assets/` 文件。
+- 构建：`vite build` 输出到 `dist/app/public/workbench/`（`index.html`、`assets/`、`.vite/manifest.json`），目录里只有这些。Host 只发 manifest 列出的 `assets/` 文件。
 - 类型检查：`tsconfig.web.json`（只管 `src/web`）和 `tsconfig.web-test.json`（加 `tests/web`、`tests/e2e`）。两份都带 node 类型：view-model 经类型 import 碰到的 contracts 文件用了 `Buffer`、`node:crypto`，不带 node 类型过不了；浏览器包里不许有 `node:` 由上面的构建插件守。

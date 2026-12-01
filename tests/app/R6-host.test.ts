@@ -223,13 +223,15 @@ describe('R6.1a Host HTTP/static shell', () => {
     }
   });
 
-  it('answers the new page routes with the token page and keeps the asset and board names closed', async () => {
-    // Files that exist on disk but are outside the closed sets: never served.
+  it('answers the page routes with the token page, sends the old board names there with their query, and keeps the rest closed', async () => {
+    // Files that exist on disk but are outside the closed sets: never served. The last three are the old
+    // runtime's files (README ruling 22 deleted them).
     await writeFile(join(publicDir, 'assets', 'not-listed.js'), 'export {};\n');
     await writeFile(join(publicDir, 'main.js'), 'export {};\n');
     await writeFile(join(publicDir, 'styles.css'), 'body { margin: 0; }\n');
-    // Ruling 21: the settings board is on the board list (it was a 404).
-    await writeFile(join(publicDir, 'Settings.dc.html'), '<!doctype html><html><head><title>设置</title></head><body></body></html>');
+    await writeFile(join(publicDir, 'support.js'), 'export {};\n');
+    await writeFile(join(publicDir, 'kit.css'), 'body { margin: 0; }\n');
+    await writeFile(join(publicDir, 'Main.dc.html'), '<!doctype html><html><head><title>主对话</title></head><body></body></html>');
     const started = await startHost();
     try {
       // Routes of the address table in docs/refactor/design/frontend-2026-11/README.md.
@@ -242,11 +244,20 @@ describe('R6.1a Host HTTP/static shell', () => {
         expect(html).not.toContain(PLATFORM_TOKEN_PLACEHOLDER);
         expect(html).toContain(`<meta name="${PLATFORM_TOKEN_META_NAME}" content="${started.token}">`);
       }
-      const settings = await fetch(`${started.base}Settings.dc.html`);
-      expect(settings.status).toBe(200);
-      expect(settings.headers.get('cache-control')).toContain('no-store');
-      expect(await settings.text()).toContain(`<meta name="${PLATFORM_TOKEN_META_NAME}" content="${started.token}">`);
-      for (const name of ['assets/not-listed.js', '.vite/manifest.json', 'main.js', 'styles.css', 'views.js', 'TaskMap', 'assets/']) {
+      // Ruling 22: an old board name answers 302 to the README address table's route with the query as it was
+      // (the browser keeps the anchor); the phone board was not rebuilt (ruling 19) and goes to the main page.
+      const moved = [['Main.dc.html', 'main'], ['TaskMap.dc.html', 'tasks'], ['Plan.dc.html', 'plan'], ['Decide.dc.html', 'decide'],
+        ['Done.dc.html', 'done'], ['Member.dc.html', 'member'], ['Chain.dc.html', 'chain'], ['Goals.dc.html', 'goals'],
+        ['ArchOverview.dc.html', 'architecture'], ['Settings.dc.html', 'settings'], ['Phone.dc.html', 'main']];
+      for (const [name, route] of moved) {
+        const response = await fetch(`${started.base}${name}?goal=g-1&lineSession=s%201`, { redirect: 'manual' });
+        expect(response.status, name).toBe(302);
+        expect(response.headers.get('location'), name).toBe(`/workbench/${route}?goal=g-1&lineSession=s%201`);
+      }
+      const bare = await fetch(`${started.base}Goals.dc.html`, { redirect: 'manual' });
+      expect(bare.headers.get('location')).toBe('/workbench/goals');
+      for (const name of ['assets/not-listed.js', '.vite/manifest.json', 'index.html', 'main.js', 'styles.css', 'views.js',
+        'support.js', 'kit.css', 'Main.dc', 'TaskMap', 'assets/']) {
         const response = await fetch(`${started.base}${name}`);
         expect(response.status, name).toBe(404);
         expect(await response.json(), name).toMatchObject({ status: 'rejected', code: 'not_found' });

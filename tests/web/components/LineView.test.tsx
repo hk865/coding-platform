@@ -11,7 +11,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiProvider } from '../../../src/web/api/hooks.js';
 import { LineViewContainer } from '../../../src/web/components/LineView/index.js';
 import { adaptNav, type NavData } from '../../../src/web/view-model/nav.js';
-import { scene as memberScene } from '../../ui/scenes/Member.scene.mjs';
+import { scene as memberScene } from '../scenes/Member.scene.mjs';
 import { sceneHost } from '../helpers/scene-host.js';
 
 const P = 'ag2b-collab-project';

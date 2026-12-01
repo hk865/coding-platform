@@ -1,6 +1,6 @@
 /**
  * 主对话, second half (M2): the dock (Goal bar, card slot, composer), the node review card, the one-time entries
- * (`?review=1`, `#flow=`) and the right panel's maps, on the Main board scene (`tests/ui/scenes/Main.scene.mjs`: five
+ * (`?review=1`, `#flow=`) and the right panel's maps, on the Main board scene (`tests/web/scenes/Main.scene.mjs`: five
  * cards of 场景目标 — 没有覆盖验收的检查, 规划问题, the node review of 场景工作二 then 场景工作三, two candidates — and one
  * plan-adoption notice; `goals/delivery` with two pending nodes; three semantic flows). Expected words are the old
  * tests' (E3U-main-card, NRU-node-review, GAPB-8-recipient, GAPB-9, E3U-main-aux-semantic, E3U-main-aux-task) and the
@@ -8,7 +8,7 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { scene } from '../../ui/scenes/Main.scene.mjs';
+import { scene } from '../scenes/Main.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 

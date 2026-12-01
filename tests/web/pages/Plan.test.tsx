@@ -1,12 +1,12 @@
 /**
- * The Plan page (Plan spec §9) on the board-check scene (`tests/ui/scenes/Plan.scene.mjs`): the real route table, the
+ * The Plan page (Plan spec §9) on the board-check scene (`tests/web/scenes/Plan.scene.mjs`): the real route table, the
  * Host gate and the api layer on a scene Host. Expected words are the board's (Plan.dc.html template and its data-mode
  * values) and the old E3P tests'; what a click sends is read from the Host's recorded calls. Behaviours the shared
  * components own (the Goal bar's pause/cancel/requeue, the line view's controls) are tested with those components.
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { scene } from '../../ui/scenes/Plan.scene.mjs';
+import { scene } from '../scenes/Plan.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 

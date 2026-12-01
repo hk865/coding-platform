@@ -6,7 +6,6 @@
  */
 import type { SessionRef } from '../../contracts/core/identity.js';
 import type { SubmittedControl } from '../../contracts/control-intent.js';
-import type { SessionHistoryEntry } from '../../contracts/session-activity.js';
 import type { TaskRow } from '../../contracts/task-graph.js';
 import type { TaskTriple } from '../../contracts/dispatch.js';
 import type { UnknownCallReviewRef } from '../../contracts/unknown-call-review.js';
@@ -57,17 +56,6 @@ export function continuationControlOf(
 ): LineControlV1 | null {
   return controls.find((control) => control.kind === 'continue'
     && control.availability === 'available' && sameTriple(control.target.task, taskRef)) ?? null;
-}
-
-/** The only `sessions/history` read both pages make: the line's latest records,
- * with no cursor window. */
-export async function readSessionTrace(
-  client: UiClient, scope: CoreScope, sessionRef: LineKey,
-): Promise<SessionHistoryEntry[]> {
-  const page = readyValue<{ items: SessionHistoryEntry[] }>(await client.post('sessions/history', scope, {
-    sessionRef, afterCursor: null, throughCursor: null, limit: 100,
-  }), 'sessions/history');
-  return page.items;
 }
 
 /** K3 L7 (4b): the line task's unknown-call review and the two buttons it allows.

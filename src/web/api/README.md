@@ -4,7 +4,7 @@
 
 | 文件 | 负责什么 |
 | --- | --- |
-| `client.ts` | `HostClient`（`post`/`write`/`settings`/`bootstrap`，都能带 `AbortSignal`）。三种结果：回答；`RouteError`（Host 拒了，带 `code`、`reason`、HTTP 码和原样的拒绝体）；`HostUnreachableError`（没回答，写的结果不知道）。遇到 403 先从很小的 `/workbench/` 重取一次令牌，令牌变了用新令牌重发一次，没变就当真的拒绝。读检查 `readyValue`（只认 `ready`）、写检查 `committedValue`（只认 `committed`）、`acceptedReply`（认给定的几种）；`RouteClient` 是 view-model 读写口要的三个调用。旧 `src/ui/host-client.ts` 用旧名转出这些（`RouteReadError`、`readyRouteValue`、`committedRouteValue`），新旧页面判失败用同一个类。 |
+| `client.ts` | `HostClient`（`post`/`write`/`settings`/`bootstrap`，都能带 `AbortSignal`）。三种结果：回答；`RouteError`（Host 拒了，带 `code`、`reason`、HTTP 码和原样的拒绝体）；`HostUnreachableError`（没回答，写的结果不知道）。遇到 403 先从很小的 `/workbench/` 重取一次令牌，令牌变了用新令牌重发一次，没变就当真的拒绝。读检查 `readyValue`（只认 `ready`）、写检查 `committedValue`（只认 `committed`）、`acceptedReply`（认给定的几种）；`RouteClient` 是 view-model 读写口要的三个调用。旧 `src/ui/host-client.ts` 的转出随切换删掉。 |
 | `token.ts` | 从文档或页面文字读令牌（空串算没有）；`createTokenSource`：当前令牌、重取（同时多次只发一个请求）、令牌变了通知。 |
 | `change-stream.ts` | 一次变化流连接（`fetch` 读 SSE，因为 `EventSource` 带不了令牌头）：解析整帧（`event`、`id`、一行 JSON 的 `data`），重连时带 `last-event-id`；2xx 算连上，429 结束为 `too_many_pages`（不重取令牌），403 重取一次令牌。 |
 | `change-hub.ts` | 一个页签唯一的变化流和它让哪些读失效。React 外的单例，`start` 多次调用只开一条。连上（含重连、回到前台）、`reset`、令牌变了全部重读；`change` 按 `invalidation.ts` 的表；断流 2 秒重连不设上限；被 429 拒时每 15 秒全部重读一次直到连上；页签藏到后台就关流、停计时器。失效用串行环、`cancelRefetch: false`：在途的读不掐断，通知来时正在读的那次读完后再读一次，通知不会丢。 |

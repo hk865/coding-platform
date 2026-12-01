@@ -30,8 +30,7 @@ export type MapNodeDetailProps = {
   map: { root: string; pins: readonly MapPin[]; selected: boolean } | null;
   /** The page's own first actions for this detail (Main: 在对话里问; Decide: 打开决定卡). */
   lead?: ((det: DetailBase) => readonly NodeDetailAct[]) | undefined;
-  /** False: 负责的 Agent is not drawn (no real owner is read; Decide, lead 12-01 item 8). Main keeps its “—”. */
-  owner?: boolean | undefined;
+
   on: {
     select(kind: Kind, id: string): void; relOver(id: string | null): void;
     openFile(path: string): void; openDir(path: string): void; openDiff(path: string): void;
@@ -79,7 +78,7 @@ export function MapNodeDetail(p: MapNodeDetailProps) {
     base = withReadDetail(base, auxTaskDetailOf(read, tasks.root.source as GoalsTaskNode,
       (tid) => crumbsOf(tasks, tid).map((c) => ({ id: c.id, name: c.name }))), on);
   }
-  const { group, agent, ...det } = base;
+  const { group, ...det } = base;
   const map = p.map;
   const pinned = map !== null && map.pins.some((x) => x.kind === p.kind && x.id === p.id);
   const acts: NodeDetailAct[] = [...(p.lead?.(base) ?? [])];
@@ -95,5 +94,5 @@ export function MapNodeDetail(p: MapNodeDetailProps) {
     const sq = m.kids.length > 0 ? (p.kind === 'task' ? taskSquare(m, 'collapsed', look.st) : archSquare(m, 'collapsed')) : sqClassOf(m.st);
     return { name: m.name, sq: 'sq z8 ' + sq, onGo: () => p.on.select(p.kind, x.id) };
   });
-  return <NodeDetail {...det} agent={p.owner === false ? null : agent} acts={acts} pins={pins} pinned={pinned} page={map === null} onClose={map === null ? undefined : p.on.close} />;
+  return <NodeDetail {...det} acts={acts} pins={pins} pinned={pinned} page={map === null} onClose={map === null ? undefined : p.on.close} />;
 }

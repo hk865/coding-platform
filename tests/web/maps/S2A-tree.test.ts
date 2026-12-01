@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import archScene from '../../ui/scenes/ArchOverview.scene.json' with { type: 'json' };
+import archScene from '../scenes/ArchOverview.scene.json' with { type: 'json' };
 import { catalogArchTree } from '../../../src/web/view-model/goals.js';
 import { crumbsOf, findUnder, finishTree, isUnder, type MapSource } from '../../../src/web/maps/tree.js';
 import { sqClassOf, worstState } from '../../../src/web/maps/state.js';

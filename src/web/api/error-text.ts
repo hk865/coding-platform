@@ -1,8 +1,8 @@
 /**
  * The page's failure wording (lead ruling 8): the tables and reason matches moved unchanged from
- * `src/ui/boot.ts`, where they matched the owners' reason sentences. Only `RouteReadError` became
- * `RouteError` (the same class, foundation §2.4). Old pages import them from here, so one table serves
- * both until the switch. A structured `cause` code is a later backend package (ruling 23).
+ * the old page runtime (`boot.ts`, deleted at the switch), where they matched the owners' reason sentences.
+ * Only `RouteReadError` became `RouteError` (the same class, foundation §2.4). A structured `cause` code is a
+ * later backend package (ruling 23).
  */
 import { ACCESS_FIXED_TEXT } from '../view-model/settings.js';
 import { RouteError } from './client.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import taskScene from '../../ui/scenes/TaskMap.scene.json' with { type: 'json' };
+import taskScene from '../scenes/TaskMap.scene.json' with { type: 'json' };
 import { goalTaskTree } from '../../../src/web/view-model/goals.js';
 import { finishTree, type MapNode, type MapSource } from '../../../src/web/maps/tree.js';
 import { flatTree } from '../../../src/web/maps/flat-tree.js';

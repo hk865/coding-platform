@@ -23,7 +23,6 @@
 | `composition/` | 唯一装配根：`createTargetPlatform` 把受信任配置和各 owner 接成平台。 |
 | `contracts/` | 最外层纯契约：身份、结果、提示词、校验；不放 I/O 或状态机。 |
 | `core/` | 核心：`agent-runtime/`、`record-store/`、`workspace/`、`work-graph/`。 |
-| `ui/` | 画板运行时：读 `.dc.html`、求值模板、挂载；`TaskMap` 工作副本经 `host-client`/`boot` 接真实 Host，其余九块和没有令牌时用示例数据。 |
 
 ### 有 README 的文件夹
 
@@ -55,8 +54,7 @@
 | `core/work-graph/communication/decision-source/` | 每种决定来源一个 handler，从正式记录重建该分支的完整事实 | [core/work-graph/communication/decision-source/README.md](core/work-graph/communication/decision-source/README.md) |
 | `core/work-graph/views/` | 只读投影：工作线、图、轨道、活动、决定队列与请知悉 | [core/work-graph/views/README.md](core/work-graph/views/README.md) |
 | `core/workspace/` | 文件/Git/源码捕获、路径边界、TS/Python/C++ 索引 | [core/workspace/README.md](core/workspace/README.md) |
-| `ui/` | 画板的解析、模板求值、`setState`/更新、浏览器入口和第一块接后端的 `TaskMap` 读取链 | [ui/README.md](ui/README.md) |
-| `web/` | 新工作台前端（Vite + React，`docs/refactor/design/frontend-2026-11`）：入口、路由、api 层、样式；并存期旧 `ui/` 暂时依赖它 | [web/README.md](web/README.md) |
+| `web/` | 新工作台前端（Vite + React，`docs/refactor/design/frontend-2026-11`）：入口、路由、api 层、样式；2026-12 切换后旧画板运行时 `ui/` 已删（裁定 22） | [web/README.md](web/README.md) |
 | `web/api/` | 和 Host 打交道的一层：带类型的客户端、令牌、变化流和 ChangeHub、查询缓存和失效表、读写 hook、失败文字表（只有这一层碰 `fetch`） | [web/api/README.md](web/api/README.md) |
 | `web/components/` | 几页共用的组件；现在是页面状态小件（没连上、加载中、整页读失败、断流横条）和所有页面外面的 `HostGate` | [web/components/README.md](web/components/README.md) |
 | `web/components/AppShell/` | 页面外框：左栏、两条可拖分隔、中栏、右栏；主题、宽度、右栏开合存本机 | [web/components/AppShell/README.md](web/components/AppShell/README.md) |
@@ -105,7 +103,7 @@
 | `web/pages/Goals/` | 目标页（`/workbench/goals`）：顺序、冲突卡、记录和问秘书、右栏两张冲突图；`GoalsPage`、`queries`、`actions`、`pair` | [web/pages/Goals/README.md](web/pages/Goals/README.md) |
 | `web/pages/ArchOverview/` | 完整架构图（`/workbench/architecture`）：分层图和文件层、悬停卡、节点和连线详情、语义联系层、查找、只看当前工作、探索的停止和继续、再深一层、提交架构图和注记；本页的读写和一次画 | [web/pages/ArchOverview/README.md](web/pages/ArchOverview/README.md) |
 | `web/maps/` | 地图的布局纯函数（树、大纲、当前工作、右栏缩略图）；任务图整页的 DAG、轨道、活动日历和时间工具（dag/track/calendar/time）；架构图整页的分层布局和层内引用（arch-repo/arch-layout） | [web/maps/README.md](web/maps/README.md) |
-| `web/view-model/` | 路由返回值到页面数据的纯适配（原 `ui/adapters/`，新旧页面共用） | [web/view-model/README.md](web/view-model/README.md) |
+| `web/view-model/` | 路由返回值到页面数据的纯适配（原 `ui/adapters/`） | [web/view-model/README.md](web/view-model/README.md) |
 
 ## 要做什么 → 去哪里
 

@@ -1,5 +1,5 @@
 /**
- * The task map page (`/workbench/tasks`) on the board scene `tests/ui/scenes/TaskMap.scene.mjs` (goal g1 at 10-04 14:15
+ * The task map page (`/workbench/tasks`) on the board scene `tests/web/scenes/TaskMap.scene.mjs` (goal g1 at 10-04 14:15
  * in Asia/Shanghai): the behaviour TaskMap spec §9 pins, through what a person sees and clicks. Expected words are the
  * old tests' and the board's (E32-1, E34-1, E34-9, E35-2, E35-7, E35-A, E3N-1, E3N-CU6, E3N-CU16, GAPB-4, E34-11,
  * P2-T34, E33-page-stream) and ruling 4 (view and task in the address). Each test names what a break would look like.
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
-import { scene } from '../../ui/scenes/TaskMap.scene.mjs';
+import { scene } from '../scenes/TaskMap.scene.mjs';
 
 type Reply = (route: string, input: unknown) => unknown;
 

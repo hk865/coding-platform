@@ -1,5 +1,5 @@
 /**
- * The settings page (page spec §9) on its board scene (`tests/ui/scenes/Settings.scene.mjs`, imported fresh per
+ * The settings page (page spec §9) on its board scene (`tests/web/scenes/Settings.scene.mjs`, imported fresh per
  * test: its writes move its own state). The scene answers the snapshot, rules, limits, git judgement and the
  * automation / token / caps / knowledge / rule / limit writes; the four writes it does not answer (access,
  * structural, review line, withdraw) are answered here by applying them to the scene's snapshot. Expected words
@@ -66,7 +66,7 @@ const inputOf = (input: any, body: any) => body?.request?.input ?? input; // esl
 async function open(path = '/settings?from=main&goal=scene-goal', options: { mode?: string; answer?: Answer[]; hold?: string; settle?: boolean } = {}) {
   process.env['SCENE_MODE'] = options.mode ?? 'base';
   seq += 1;
-  const fresh = pathToFileURL(resolve('tests/ui/scenes/Settings.scene.mjs')).href + '?t=' + String(seq);
+  const fresh = pathToFileURL(resolve('tests/web/scenes/Settings.scene.mjs')).href + '?t=' + String(seq);
   const { scene } = await import(/* @vite-ignore */ fresh) as { scene: Scene };
   const host = sceneHost({ reply: (route, input, body) => {
     for (const answer of options.answer ?? []) {

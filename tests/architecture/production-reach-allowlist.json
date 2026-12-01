@@ -1274,12 +1274,6 @@
       "note": "no consumer in rulings or the book; the allocation reader exports the shape and nothing in src/ names it; kept in the allowlist so reach stays green (lead answer q-w-allowlist, condition 3), slice 8 of the orchestration design"
     },
     {
-      "file": "src/ui/runtime.ts",
-      "name": "DCLogic.setState",
-      "reason": "kept-for",
-      "note": "called only by the frozen board logic after it is compiled at runtime (slice 9 of the orchestration design, E3-1 page shell); static reach analysis cannot see the generated class"
-    },
-    {
       "file": "src/core/work-graph/state/role-line-action.ts",
       "name": "ROLE_LINE_STEP_KEYS",
       "reason": "kept-for",

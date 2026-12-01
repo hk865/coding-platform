@@ -89,7 +89,8 @@ function MainComposer({ read, local, patch, draft }: Omit<MainDockProps, 'goalPa
   const ideaRow = [...conversation].reverse().find((row) => row.hasIdeas && row.ideas.length > 0) ?? null;
   const editing = local.editingRound !== null && local.ask === null;
   const outdated = editing && !(ideaRow !== null && ideaRow.selectable && ideaRow.round?.queryJobId === local.editingRound);
-  const sendOff = local.sending || outdated || draft.text.trim() === '';
+  /* the click would be lost until the navigation (its scope) is read: off until then */
+  const sendOff = local.sending || outdated || draft.text.trim() === '' || (nav?.scope ?? null) === null;
   const kept = draft.quotes.some((quote) => draft.held.includes(quote.id));
   const quoteNote = kept ? '引用没有随这次发出（这一种发送不带引用），还在草稿里。' : draft.quotes.length > 0 ? '已引用到草稿，还没有发送' : '';
   const note = local.note || quoteNote || (local.ask === null ? data?.recipientNote ?? '' : '');

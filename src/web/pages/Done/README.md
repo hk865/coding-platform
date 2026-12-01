@@ -13,4 +13,4 @@
 | `DoneMap.tsx` | 右栏的两张图：任务图（树 / 大纲、查找、进入一层、固定、悬停卡、依赖线、节点详情；选中任务用共用的 `readNodeDetail` 读 `graph/detail` 详情），架构图（当前工作画本目标改过的子模块，全部画整棵；只是本地切换）；两张图右键开节点页（`DoneNodePage`：只画详情，没有固定和进入这一层，`useAuxState` 的 `openNodePage`，同计划页、主对话）。图例和状态词是本页的。 |
 | `done.css` | 旧画板 `<style>` 里这页独有的规则，选择器前缀包成 `:where([data-page="done"])`；页面底色和 `body` 边距在 `styles/shared.css`。 |
 
-测试：`tests/web/pages/Done.test.tsx`（规格第 9 节的业务流程，场景 `tests/ui/scenes/Done.scene.mjs`），`tests/e2e/done.e2e.test.ts`（真 Host + Chromium）。
+测试：`tests/web/pages/Done.test.tsx`（规格第 9 节的业务流程，场景 `tests/web/scenes/Done.scene.mjs`），`tests/e2e/done.e2e.test.ts`（真 Host + Chromium）。

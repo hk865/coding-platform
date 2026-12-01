@@ -10,7 +10,7 @@ import { isActiveState, sqClassOf } from '../../maps/state.js';
 import { crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import type { NodeDetailFile, NodeDetailItem, NodeDetailProps, NodeDetailRelation } from './NodeDetail.js';
 
-export type DetailBase = Pick<NodeDetailProps, 'sq' | 'name' | 'tx' | 'word' | 'why' | 'crumbs' | 'agent' | 'sem' | 'rel'> & { group: boolean };
+export type DetailBase = Pick<NodeDetailProps, 'sq' | 'name' | 'tx' | 'word' | 'why' | 'crumbs' | 'sem' | 'rel'> & { group: boolean };
 const filesOf = (n: MapNode) => (n.source as { files?: readonly string[] }).files ?? [];
 export type DetailOn = { select(kind: 'task' | 'arch', id: string): void; relOver(id: string | null): void; file(path: string): NodeDetailFile };
 
@@ -38,7 +38,7 @@ export function taskTreeDetail(tree: MapTree, id: string, goal: MapLook, on: Det
     const files = filesOf(n);
     if (files.length > 0) rel.push({ k: '文件', items: [], files: files.map(on.file), lines: [], text: null });
     return { sq: 'sq ' + sqClassOf(n.st), name: n.name, tx: 'tx-' + n.st, word: STATE_WORDS[n.st] ?? '', why: n.why ? '：' + n.why : '',
-      crumbs, agent: '—', sem: '—', rel: hollow(rel), group: false };
+      crumbs, sem: '—', rel: hollow(rel), group: false };
   }
   const isRoot = n.kind === 'goal';
   const count = countLine(n, 'task');
@@ -51,7 +51,7 @@ export function taskTreeDetail(tree: MapTree, id: string, goal: MapLook, on: Det
       act.length > 8 ? '另有 ' + String(act.length - 8) + ' 个' : act.length > 0 ? null : '没有进行中或需要处理的任务')];
   }
   return { sq: 'sq ' + (isRoot ? 's-' + goal.st : taskSquare(n, 'collapsed', goal.st)), name: n.name, tx: isRoot ? 'tx-' + goal.st : 'tx-plain',
-    word: isRoot ? goal.word : count, why: isRoot ? ' · ' + count : '', crumbs, agent: '—', sem: '—', rel: hollow(rel), group: true };
+    word: isRoot ? goal.word : count, why: isRoot ? ' · ' + count : '', crumbs, sem: '—', rel: hollow(rel), group: true };
 }
 
 /** An architecture node: the tasks that change it (named from the task tree), 依赖 (not read: “—”), its path. */
@@ -73,7 +73,7 @@ export function archTreeDetail(tree: MapTree, tasks: MapTree | null, id: string,
   return {
     sq: 'sq ' + (group ? archSquare(n, 'collapsed') : sqClassOf(n.st)), name: n.name, tx: group ? 'tx-plain' : 'tx-' + n.st,
     word: group ? countLine(n, 'arch') : n.st === 'none' ? '本目标未改动' : STATE_WORDS[n.st] ?? '', why: !group && own > 0 ? '：' + String(own) + ' 个任务改动它' : '',
-    crumbs: crumbRow(tree, id, (to) => on.select('arch', to)), agent: '—', sem: archSemOf(tree, n), rel, group,
+    crumbs: crumbRow(tree, id, (to) => on.select('arch', to)), sem: archSemOf(tree, n), rel, group,
   };
 }
 

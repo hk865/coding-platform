@@ -1,5 +1,5 @@
 /**
- * The full architecture page (`/workbench/architecture`) on the board scene `tests/ui/scenes/ArchOverview.scene.mjs`
+ * The full architecture page (`/workbench/architecture`) on the board scene `tests/web/scenes/ArchOverview.scene.mjs`
  * (project coding-platform, Goal arch-goal): the behaviour ArchOverview spec §9 pins, through what a person sees and
  * clicks. Expected words are the old tests' and the board's (E3A-1…12, B2-*, B9-*), rulings 4 (level and node in the
  * address), 6 (kinds), 10 (page states), 11 (the real Goal name) and lead Q2/Q3 (the search reads on its own after a
@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
-import { scene } from '../../ui/scenes/ArchOverview.scene.mjs';
+import { scene } from '../scenes/ArchOverview.scene.mjs';
 
 type Reply = (route: string, input: unknown) => unknown;
 const G = '/architecture?goal=arch-goal';

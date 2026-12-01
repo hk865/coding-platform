@@ -12,7 +12,7 @@ const OUTER_LAYER_PREFIXES = ['src/contracts/', 'src/composition/', 'src/app/'];
 // Outer-layer owners have fixed rules in checkSpecifier; a JSON module may not borrow their names.
 const RESERVED_MODULE_IDS = new Set(['Contracts', 'Composition', 'Host']);
 const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']);
-const APPROVED_NEXT_PACKAGES = new Set(['typescript', 'vitest', '@vitest/coverage-v8', '@types/node', 'marked', 'esbuild',
+const APPROVED_NEXT_PACKAGES = new Set(['typescript', 'vitest', '@vitest/coverage-v8', '@types/node', 'marked',
   // Workbench front end (frontend-2026-11 ruling 1): runtime libraries, then build and test tools.
   'react', 'react-dom', 'react-router', '@tanstack/react-query',
   '@types/react', '@types/react-dom', 'vite', '@vitejs/plugin-react', '@testing-library/react', '@testing-library/dom',

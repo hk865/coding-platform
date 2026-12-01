@@ -37,6 +37,17 @@ const listPhaseOf = (row: Row): string | null => {
 };
 const displayPhaseOf = (value: unknown) => asText(asRecord(asRecord(value).display).phase);
 
+/* One number per answer object: TanStack keeps an unchanged answer's object (structural sharing), so a new number is
+   a new answer, whatever the clock says. */
+const answerIds = new WeakMap<object, number>();
+let lastAnswerId = 0;
+function answerId(data: unknown): string {
+  if (typeof data !== 'object' || data === null) return String(data);
+  let id = answerIds.get(data);
+  if (id === undefined) { id = ++lastAnswerId; answerIds.set(data, id); }
+  return String(id);
+}
+
 /** The Goal the page calls current: `?goal=`, else the first Goal in order whose display is not finished (boot:5536-5554). */
 function selectedOf(rows: readonly Row[], displays: ReadonlyMap<string, unknown>, goalParam: string | null): string | null {
   if (goalParam !== null) return goalParam;
@@ -79,8 +90,8 @@ export function useGoalsRead(goalParam: string | null): GoalsRead {
   const failed = required.find((q) => q.data === undefined && q.error !== null);
   const pending = [...required, ...driverQs].some((q) => q.data === undefined && q.error === null);
   const ready = !pending && failed === undefined;
-  /* the answers are the inputs: one key of when each answered, so the conversion runs once per new answer */
-  const answered = [...required, ...driverQs].map((q) => q.dataUpdatedAt).join(',');
+  /* the answers are the inputs: one key of which answer each read holds, so the conversion runs once per new answer */
+  const answered = [...required, ...driverQs].map((q) => answerId(q.data)).join(',');
   const adapted = useMemo((): { data: GoalsData | null; error: unknown } => {
     if (!ready) return { data: null, error: null };
     /* no workspace (boot:5517): the page is drawn on empty data, 0 个目标 and an empty map */

@@ -2,8 +2,8 @@
  * The right panel maps' words and overlays (Main.dc.html = Decide.dc.html, the data mode): the state and count words,
  * the hover card of a task or architecture node (`taskCard`, `archCard`, `cardHint`, `tpCard`, placed by `tpThumb`'s
  * `place` or `cardPos`), the dependency line of a hovered relation (`relPath` between `posOf`s), and the pins (at most
- * three, newest last). A wired page names no 负责 (lead 11-12 item 12): Main's cards say “—”; Decide's (`owner` false)
- * leave the row out (lead 12-01 item 8, as Goals' do).
+ * three, newest last). No page reads a real owner, so no card draws a 负责 row (lead 12-01 item 8 and the switch:
+ * Main, Decide, Goals and Done alike).
  */
 import type { HoverCardProps } from '../HoverCard/index.js';
 import { cardPos, posOf, relPath } from '../../maps/positions.js';
@@ -53,16 +53,14 @@ function shortPath<S extends MapSource>(tree: MapTree<S>, n: MapNode<S>): string
 export type MapLook = { st: string; word: string };
 export type CardBody = Omit<HoverCardProps, 'placement' | 'hint'>;
 
-const ownerRow = { k: '负责', v: '—' };
 const pathRows = (path: string) => (path !== '' ? [{ k: '归属', v: path }] : []);
 
 /** A task map node's card (`taskCard` through `tpCard`): a task that has not started is hollow; a task's 归属 ends
  * with its `graph/hover` module (T-B10). */
-export function taskCardOf<S extends MapSource>(tree: MapTree<S>, n: MapNode<S>, goal: MapLook, moduleOf: (taskId: string) => string,
-  owner = true): CardBody {
+export function taskCardOf<S extends MapSource>(tree: MapTree<S>, n: MapNode<S>, goal: MapLook, moduleOf: (taskId: string) => string): CardBody {
   const at = shortPath(tree, n);
   const mod = n.kind === 'task' ? moduleOf(n.id) : '';
-  const rows = [...pathRows(mod !== '' ? (at !== '' ? at + ' · ' + mod : mod) : at), ...(owner ? [ownerRow] : [])];
+  const rows = pathRows(mod !== '' ? (at !== '' ? at + ' · ' + mod : mod) : at);
   if (n.kind === 'goal') return { name: n.name, lead: 'sq z10 s-' + goal.st, rows, state: { word: goal.word, tx: 'tx-' + goal.st, tail: ' · ' + cardCount(n, 'task') } };
   if (n.kids.length === 0) {
     return { name: n.name, lead: 'sq z10 ' + sqClassOf(n.st), rows, state: { word: STATE_WORDS[n.st] ?? '', tx: 'tx-' + n.st, tail: n.why ? '：' + n.why : '' } };
@@ -88,9 +86,9 @@ export function archSemOf(tree: MapTree, n: MapNode): string {
 }
 
 /** An architecture node's card (`archCard`): a file names up to three of the tasks that change it. */
-export function archCardOf(tree: MapTree, tasks: MapTree | null, n: MapNode, owner = true): CardBody {
+export function archCardOf(tree: MapTree, tasks: MapTree | null, n: MapNode): CardBody {
   const sem = archSemOf(tree, n);
-  const rows = [...pathRows(shortPath(tree, n)), ...(owner ? [ownerRow] : []), ...(sem !== '' ? [{ k: '语义', v: sem, clamp2: true }] : [])];
+  const rows = [...pathRows(shortPath(tree, n)), ...(sem !== '' ? [{ k: '语义', v: sem, clamp2: true }] : [])];
   if (n.kids.length > 0) return { name: n.name, lead: 'sq z10 ' + archSquare(n, 'collapsed'), rows, state: { word: cardCount(n, 'arch'), tx: 'tx-plain', tail: '' } };
   const known = (archSourceOf(n)?.tasks ?? []).map((id) => tasks?.byId.get(id)).filter((t): t is MapNode => t !== undefined);
   return {

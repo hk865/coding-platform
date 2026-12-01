@@ -9,7 +9,7 @@ import { RouteError } from '../../src/web/api/client.js';
 import { RECONNECT_TEXT, TOO_MANY_PAGES_TEXT } from '../../src/web/api/error-text.js';
 import { ApiProvider } from '../../src/web/api/hooks.js';
 import { ConnectionNote, connectionNoteText } from '../../src/web/components/status/ConnectionNote.js';
-import { scene as mainScene } from '../ui/scenes/Main.scene.mjs';
+import { scene as mainScene } from './scenes/Main.scene.mjs';
 import { renderRoute } from './helpers/render.js';
 import { sceneHost } from './helpers/scene-host.js';
 

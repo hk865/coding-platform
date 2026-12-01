@@ -10,7 +10,7 @@
  * A read that only adds a line (cards, pending, waits, running, the detail's attached facts) hides that line when it
  * fails; the others are the page's read and fail it.
  */
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import { RouteError, readyValue, type HostClient } from '../../api/client.js';
 import { logReadError } from '../../api/error-text.js';
@@ -22,7 +22,7 @@ import type { RunningCommandItemV1 } from '../../view-model/run-steps.js';
 import { adaptSettings, type SettingsSnapshot } from '../../view-model/settings.js';
 import {
   adaptTaskMap, adaptTaskMapCalendar, adaptTaskMapDecisionCards, adaptTaskMapTime, anchorLinesOf,
-  isFinishedGoalDisplayPhase, mergeUncountedWhy, overlapGatesOf, runningCommandsByTask, NO_PLAN_TEXT,
+  isFinishedGoalDisplayPhase, mergeUncountedWhy, overlapGatesOf, runningCommandsByTask, withLinePins, NO_PLAN_TEXT,
   type TaskMapCalendarRead, type TaskMapData, type TaskMapDisplayRead, type TaskMapGoalRead, type TaskMapGraphRead,
   type TaskMapHoverRead, type TaskMapLineRead, type TaskMapNodeDetailData, type TaskMapOverlapGateRead,
   type TaskMapQueueRead, type TaskMapTimeData, type TaskMapTimelineRead,
@@ -419,7 +419,10 @@ export function useTaskMapReads(goalId: string | null, demand: TaskMapDemand): T
   /* a new window or demand keeps the track it had until the new read answers */
   const lastTrack = useRef<TaskMapTimeData | null>(null);
   if (trackQ.data) lastTrack.current = trackQ.data;
-  const track = trackQ.data ?? lastTrack.current;
+  const trackRead = trackQ.data ?? lastTrack.current;
+  /* the pins come from the latest lines/list, which a pin's write rereads beside the track (W6) */
+  const lineRows = linesQ.data?.rows;
+  const track = useMemo(() => (trackRead === null || lineRows === undefined ? trackRead : withLinePins(trackRead, lineRows)), [trackRead, lineRows]);
   const parts = [goalQ, graphQ, linesQ, hoverQ, ...(trackOn && track === null ? [trackQ] : [])];
   const retry = useCallback(() => { for (const q of [goalQ, graphQ, linesQ, hoverQ, trackQ]) if (q.isError) void q.refetch(); },
     [goalQ, graphQ, linesQ, hoverQ, trackQ]);

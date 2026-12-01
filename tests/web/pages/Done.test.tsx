@@ -1,5 +1,5 @@
 /**
- * The Done page (Done spec §9) on the board-check scene (`tests/ui/scenes/Done.scene.mjs`, the E3DN main world): the
+ * The Done page (Done spec §9) on the board-check scene (`tests/web/scenes/Done.scene.mjs`, the E3DN main world): the
  * real route table, Host gate and api layer on a scene Host. Expected words are the board's (Done.dc.html and its data
  * mode) and the old E3DN / GAPB-7c / GAPA2 tests'; what a click sends is read from the Host's recorded calls. Each test
  * keeps its own acceptance, so the scene's module-level one is never written. The Goal bar's controls and confirm card
@@ -8,7 +8,7 @@
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { scene } from '../../ui/scenes/Done.scene.mjs';
+import { scene } from '../scenes/Done.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost, type SceneHost } from '../helpers/scene-host.js';
 
@@ -335,18 +335,22 @@ describe('Done page: asking, the right panel and reading again', () => {
     expect(sent('architecture/read').length + sent('architecture/change-scope').length).toBe(before);
   });
 
-  /* catches: the hover card's 右键新标签打开 doing nothing on Done (lead 12-01 item 5; Plan and Main open a node page) */
-  it('右键新标签打开 opens a task in its own tab: its detail as a page, without 固定', async () => {
+  /* catches: the hover card's 右键新标签打开 doing nothing on Done (lead 12-01 item 5; Plan and Main open a node page);
+     and a “—” 负责 stub on the card or the detail (no owner is read; the switch, as on Main, Decide and Goals) */
+  it('右键新标签打开 opens a task in its own tab: its detail as a page, without 固定; no 负责 on the card or the detail', async () => {
     const { user } = await open();
     await section(user, '验收要求与证据');
     await user.click(delivery().getByRole('button', { name: /pl-obligation-goal static check/ }));
     await user.click(delivery().getByRole('button', { name: '在任务图里看“pl-obligation-goal acceptance”' }));
     const row = await screen.findByText('PL goal acceptance', { selector: '.tr-name' });
+    fireEvent.mouseEnter(row.closest('button')!);
+    expect(within(await screen.findByRole('tooltip')).queryByText('负责')).toBeNull();
     fireEvent.contextMenu(row.closest('button')!);
     expect(await screen.findByRole('tab', { name: /PL goal acceptance/ })).toHaveAttribute('aria-selected', 'true');
     const page = await screen.findByRole('region', { name: '节点详情' });
     expect(page).toHaveClass('is-page');
     expect(within(page).queryByRole('button', { name: '固定' })).toBeNull();
+    expect(within(page).queryByText('负责的 Agent')).toBeNull();
   });
 
   /* catches: a notice reading the delivery twice (or not at all) */

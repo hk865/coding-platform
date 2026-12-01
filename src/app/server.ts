@@ -12,10 +12,11 @@
  * writes only the `ChangeFeed` notices as `text/event-stream`, and ends every
  * open stream before the listener closes.
  *
- * The new workbench (frontend-2026-11, foundation §4.2): `/workbench/` and every page route of
- * `WORKBENCH_PAGES` answer the Vite `index.html` with the token substituted; `/workbench/assets/*` serves only
- * the files the Vite manifest lists, cached as immutable. The frozen boards stay on their closed name list
- * until the switch.
+ * The workbench (frontend-2026-11, foundation §4.2): `/workbench/` and every page route of `WORKBENCH_PAGES`
+ * answer the Vite `index.html` with the token substituted; `/workbench/assets/*` serves only the files the Vite
+ * manifest lists, cached as immutable. An old board name (`Main.dc.html` …, and `Phone.dc.html`) answers 302 to
+ * its page route with the query unchanged (README ruling 22); the browser keeps the `#` anchor. Any other name
+ * is a 404.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -45,7 +46,7 @@ import {
   type CoreRouteBindings,
 } from './core-routes.js';
 import type { ChangeFeed, ChangeFeedEvent } from './change-feed.js';
-import { PLATFORM_TOKEN_META_NAME, WORKBENCH_PAGES } from '../contracts/host-http.js';
+import { WORKBENCH_PAGES } from '../contracts/host-http.js';
 
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 /** Heartbeat comment period of an idle change stream. */
@@ -61,27 +62,17 @@ const DEFAULT_MAX_CHANGE_STREAM_BACKLOG_BYTES = 64 * 1024;
 /** After `end()` a stream that cannot flush is destroyed so close never hangs. */
 const CHANGE_STREAM_END_GRACE_MS = 1_000;
 
-/** The only static asset names the workbench publishes. A path outside this
- * closed set is a 404, so no directory traversal is expressible. */
-const STATIC_CONTENT_TYPES: Record<string, string> = {
-  'index.html': 'text/html; charset=utf-8',
-  'ArchOverview.dc.html': 'text/html; charset=utf-8',
-  'Chain.dc.html': 'text/html; charset=utf-8',
-  'Decide.dc.html': 'text/html; charset=utf-8',
-  'Done.dc.html': 'text/html; charset=utf-8',
-  'Goals.dc.html': 'text/html; charset=utf-8',
-  'Main.dc.html': 'text/html; charset=utf-8',
-  'Member.dc.html': 'text/html; charset=utf-8',
-  'Phone.dc.html': 'text/html; charset=utf-8',
-  'Plan.dc.html': 'text/html; charset=utf-8',
-  'Settings.dc.html': 'text/html; charset=utf-8',
-  'TaskMap.dc.html': 'text/html; charset=utf-8',
-  'kit.css': 'text/css; charset=utf-8',
-  'support.js': 'text/javascript; charset=utf-8',
-};
+const INDEX_CONTENT_TYPE = 'text/html; charset=utf-8';
 
-/** The page routes of the new workbench; each answers the token page `index.html`. */
+/** The page routes of the workbench; each answers the token page `index.html`. The names here, the old board
+ * names below and the manifest's assets are closed sets, so no directory traversal is expressible. */
 const WEB_ROUTES: ReadonlySet<string> = new Set(WORKBENCH_PAGES.map((page) => page.route));
+/** Old board name → page route, for bookmarks and links from before the switch. The phone board was not
+ * rebuilt (README ruling 19); its address goes to the main conversation. */
+const LEGACY_REDIRECTS: ReadonlyMap<string, string> = new Map([
+  ...WORKBENCH_PAGES.map((page): [string, string] => [page.legacyFile, page.route]),
+  ['Phone.dc.html', 'main'],
+]);
 /** The Vite build's asset folder; only the names its manifest lists are served from it. */
 const WEB_ASSET_DIR = 'assets/';
 /** The new workbench's asset types by extension; another extension is never served. */
@@ -249,7 +240,7 @@ export function createWorkbenchServer(options: WorkbenchServerOptions): Workbenc
     try { html = await readFile(`${publicDir}/index.html`, 'utf8'); }
     catch { sendJson(response, 503, { status: 'rejected', code: 'unavailable', reason: 'workbench static build is missing' }); return; }
     const withToken = html.split(PLATFORM_TOKEN_PLACEHOLDER).join(options.token);
-    sendText(response, 200, STATIC_CONTENT_TYPES['index.html']!, withToken, 'no-store');
+    sendText(response, 200, INDEX_CONTENT_TYPE, withToken, 'no-store');
   }
 
   /** The manifest is read once per server (the Host serves a fixed `dist/`; a rebuild restarts it). A missing
@@ -269,25 +260,6 @@ export function createWorkbenchServer(options: WorkbenchServerOptions): Workbenc
     // The names carry a content hash, so a cached copy never goes stale.
     response.writeHead(200, { 'content-type': contentType, 'content-length': body.byteLength, 'cache-control': 'public, max-age=31536000, immutable' });
     response.end(body);
-  }
-
-  async function serveStatic(name: string, response: ServerResponse): Promise<void> {
-    const contentType = STATIC_CONTENT_TYPES[name];
-    if (contentType === undefined || name === 'index.html') { sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'unknown workbench asset' }); return; }
-    try {
-      const body = await readFile(`${publicDir}/${name}`);
-      const text = body.toString('utf8');
-      // E3-2 ruling item 4: only a served board HTML gets the token meta and
-      // `no-store`; every other asset is unchanged. The token is never written
-      // back to the file or into the build.
-      if (name.endsWith('.dc.html')) {
-        const meta = `<meta name="${PLATFORM_TOKEN_META_NAME}" content="${options.token}">`;
-        const headEnd = text.indexOf('</head>');
-        sendText(response, 200, contentType, `${text.slice(0, headEnd)}${meta}${text.slice(headEnd)}`, 'no-store');
-      } else sendText(response, 200, contentType, text, 'no-cache');
-    } catch {
-      sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'workbench asset is missing' });
-    }
   }
 
   function handleToken(request: IncomingMessage): boolean {
@@ -467,9 +439,13 @@ export function createWorkbenchServer(options: WorkbenchServerOptions): Workbenc
       const webAsset = asset.startsWith(WEB_ASSET_DIR);
       if (asset.length === 0 || (!webAsset && asset.includes('/'))) { sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'unknown workbench asset' }); return; }
       if (method !== 'GET' && method !== 'HEAD') { sendJson(response, 405, { status: 'rejected', code: 'invalid', reason: 'use GET for static assets' }); return; }
+      const legacyRoute = LEGACY_REDIRECTS.get(asset);
       if (webAsset) await serveWebAsset(asset, response);
       else if (WEB_ROUTES.has(asset)) await serveIndex(response);
-      else await serveStatic(asset, response);
+      else if (legacyRoute !== undefined) {
+        response.writeHead(302, { location: `${WORKBENCH_PATH}${legacyRoute}${url.search}`, 'content-length': 0, 'cache-control': 'no-store' });
+        response.end();
+      } else sendJson(response, 404, { status: 'rejected', code: 'not_found', reason: 'unknown workbench asset' });
       return;
     }
     if (pathname === `${CORE_API_PREFIX}${BOOTSTRAP_SUFFIX}`) {

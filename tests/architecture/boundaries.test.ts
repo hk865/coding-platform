@@ -52,7 +52,7 @@ async function source(dir: string, path: string, text: string) {
   await writeFile(join(dir, 'src', path), text);
 }
 
-it('accepts target module and shared-contract directions without requiring all nine edges to be used (Ui -> Web is the frontend-2026-11 coexistence edge)', async () => {
+it('accepts target module and shared-contract directions without requiring all eight edges to be used', async () => {
   const dir = await fixture('business/workflow/entry.ts',
     "import type { A } from '../../contracts/a.js';\nimport type { B } from '../../core/agent-runtime/b.js';\n");
   expect(await auditSourceTree(dir)).toEqual([]);
@@ -60,7 +60,7 @@ it('accepts target module and shared-contract directions without requiring all n
   expect(report.modules).toContainEqual({ name: 'Workflow', directory: true, sourceFiles: 1 });
   expect(report.modules).toContainEqual({ name: 'RecordStore', directory: true, sourceFiles: 0 });
   expect(report.observedEdges).toEqual(['Workflow -> AgentRuntime']);
-  expect(report.allowedEdgeCount).toBe(9);
+  expect(report.allowedEdgeCount).toBe(8);
 });
 
 it('reads module paths and edges from module-target.json instead of a second copy in the script', async () => {
@@ -68,7 +68,7 @@ it('reads module paths and edges from module-target.json instead of a second cop
   expect(await auditSourceTree(dir)).toEqual(['core/workspace/entry.ts:3: forbidden module edge WorkspaceTools -> RecordStore']);
   await writeTarget(dir, target => { target.modules.find(m => m.id === 'WorkspaceTools')!.dependencies = ['RecordStore']; });
   expect(await auditSourceTree(dir)).toEqual([]);
-  expect((await inspectSourceTree(dir)).allowedEdgeCount).toBe(10);
+  expect((await inspectSourceTree(dir)).allowedEdgeCount).toBe(9);
 });
 
 it('reports the violating file and line for module, contract and escape violations', async () => {

@@ -63,16 +63,17 @@ export async function startHost({ name, dir, tree, launcher, report, config }) {
     child.on('exit', code => { clearTimeout(timer); reject(new Abort('env-unavailable', `${name}: the Host exited (${code}) before listening; see ${logPath}`)); });
   });
   report.command(`${name}#${start}: bash start-host.sh (pid ${child.pid}) -> ${origin}/workbench/`);
-  // OQ-8 (9-start-rulings.frozen.md:960-961): any `.dc.html` board carries the meta; no file read, no guess.
+  // OQ-8 (9-start-rulings.frozen.md:960-961): the workbench page `/workbench/` carries the meta (the old boards
+  // went at the switch, frontend-2026-11 ruling 22); no file read, no guess.
   let token = null;
   try {
-    const page = await fetch(`${origin}/workbench/Main.dc.html`);
+    const page = await fetch(`${origin}/workbench/`);
     token = TOKEN_META.exec(await page.text())?.[1] ?? null;
   } catch { token = null; }
   if (token === null) {
     report.tokenNotes.push(`${name}#${start}: uncovered (entry-missing)`);
     child.kill('SIGINT');
-    throw new Abort('entry-missing', `${name}: /workbench/Main.dc.html carries no platform-token meta`);
+    throw new Abort('entry-missing', `${name}: /workbench/ carries no platform-token meta`);
   }
   report.tokenNotes.push(`${name}#${start}: 已取得令牌`);
   const client = new Client({ base: origin, token, label: name, log: report });

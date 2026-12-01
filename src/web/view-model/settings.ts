@@ -476,14 +476,6 @@ export function isSettingsNotEffective(error: unknown): boolean {
   return error instanceof RouteError && error.code === 'unavailable' && SAVED_NOT_CONFIRMED.test(error.reason);
 }
 
-/** One `settings/snapshot`; a rejected or unready answer is the page's read error. */
-export async function readSettings(
-  client: UiClient, _goalId: string | null, projectId = '',
-): Promise<SettingsSnapshotData> {
-  const reply = await client.settings('snapshot', {});
-  return adaptSettings(readyValue<SettingsSnapshot>(reply, 'settings/snapshot'), '', projectId);
-}
-
 /** One settings write; the answer's own snapshot is the new page data, with no
  * second read. Some routes answer `{settings, bootstrap}` instead of the
  * snapshot itself, so the snapshot is taken from `.settings` when present. */

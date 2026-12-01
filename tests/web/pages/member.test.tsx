@@ -1,5 +1,5 @@
 /**
- * The Member page (Member spec §9) on the board-check scene (`tests/ui/scenes/Member.scene.mjs`): the real route table,
+ * The Member page (Member spec §9) on the board-check scene (`tests/web/scenes/Member.scene.mjs`): the real route table,
  * the Host gate and the api layer on a scene Host. Expected words are the old board's and the old E3M/GAPB tests';
  * what a click sends is read from the Host's recorded calls. The line view's own behaviour (controls, composer, Run
  * blocks) is tested with that shared component; here is what this page adds or wires. Not carried (rulings 5, 9):
@@ -24,7 +24,7 @@ let copies = 0;
 async function freshScene(env: Record<string, string> = {}): Promise<Scene> {
   Object.assign(process.env, env);
   copies += 1;
-  const url = '../../ui/scenes/Member.scene.mjs?copy=' + String(copies);
+  const url = '../scenes/Member.scene.mjs?copy=' + String(copies);
   const { scene } = await import(/* @vite-ignore */ url) as { scene: Scene };
   for (const key of Object.keys(env)) delete process.env[key];
   return scene;

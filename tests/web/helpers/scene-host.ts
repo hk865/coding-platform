@@ -1,6 +1,6 @@
 /**
  * A fake Host answering from a scene (foundation §7.2): the same `scene.reply(route, input, body)` modules the
- * board screenshots use (`tests/ui/scenes/*.scene.mjs`), turned into a `fetch` for `createApiRuntime`. Core
+ * board screenshots use (`tests/web/scenes/*.scene.mjs`), turned into a `fetch` for `createApiRuntime`. Core
  * routes answer `scene.reply(route, input, body)`, settings routes `scene.reply('settings/' + route, body)`,
  * bootstrap `scene.reply('bootstrap')`; `undefined` is a 404. `/workbench/` serves the current token, the
  * change stream is a `FakeStream`, and every route call is recorded for "what did this click send".

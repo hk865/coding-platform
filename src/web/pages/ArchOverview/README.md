@@ -20,4 +20,4 @@
 
 分层布局、走线、标签避让、层内引用和循环这些只有这页用的纯计算在 `../../maps/arch-repo.ts`、`../../maps/arch-layout.ts`。
 
-测试在 `tests/web/pages/ArchOverview.test.tsx`（场景假 Host，`tests/ui/scenes/ArchOverview.scene.mjs`）和 `tests/web/maps/arch-layout.test.ts`，真 Host + 真浏览器冒烟在 `tests/e2e/archoverview.e2e.test.ts`。
+测试在 `tests/web/pages/ArchOverview.test.tsx`（场景假 Host，`tests/web/scenes/ArchOverview.scene.mjs`）和 `tests/web/maps/arch-layout.test.ts`，真 Host + 真浏览器冒烟在 `tests/e2e/archoverview.e2e.test.ts`。

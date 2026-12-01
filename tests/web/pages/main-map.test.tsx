@@ -7,7 +7,7 @@
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { scene } from '../../ui/scenes/Main.scene.mjs';
+import { scene } from '../scenes/Main.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 
@@ -27,7 +27,8 @@ const WORK2 = '改重叠文件二，执行中';
 const sections = (calls: ReturnType<typeof open>['calls']) => calls('graph/detail').map((call) => (call.input as { section: string }).section);
 
 describe('主对话 right panel maps', () => {
-  it('T-B10/SPEC-3: hovering a task reads nothing; its card names its stage and module and says — for 负责 (catches a card that reads, or loses graph/hover)', async () => {
+  /* lead 12-01 (the switch): no owner is read, so neither the card nor the detail draws 负责 (catches a “—” stub) */
+  it('T-B10/SPEC-3: hovering a task reads nothing; its card names its stage and module, without 负责 (catches a card that reads, or loses graph/hover)', async () => {
     const { host, calls } = open();
     const task = await square(WORK2);
     await waitFor(() => expect(calls('graph/hover')).toHaveLength(1));
@@ -36,7 +37,7 @@ describe('主对话 right panel maps', () => {
     fireEvent.mouseEnter(task);
     const card = await screen.findByRole('tooltip');
     expect(await within(card).findByText('重叠二 · core-routes')).toBeInTheDocument();
-    expect(dd(card, '负责')).toBe('—');
+    expect(dd(card, '负责')).toBeUndefined();
     expect(within(card).getByText('点一下看详情 · 双击固定 · 右键新标签打开')).toBeInTheDocument();
     expect(host.calls.length).toBe(before);
     fireEvent.mouseLeave(task);
@@ -49,7 +50,7 @@ describe('主对话 right panel maps', () => {
     await waitFor(() => expect(sections(calls)).toEqual(['summary', 'participants', 'risks']));
     expect((calls('graph/detail')[0]!.input as { node: { ref: { taskId: string } } }).node.ref.taskId).toBe('scene-work-2');
     await waitFor(() => expect(detail()?.querySelector('.d-title')?.textContent).toBe('改重叠文件二'));
-    expect(dd(detail()!, '负责的 Agent')).toBe('—');
+    expect(dd(detail()!, '负责的 Agent')).toBeUndefined();
     expect(dd(detail()!, '语义')).toBe('—');
     await user.click(within(detail()!).getByRole('button', { name: '关闭详情' }));
     expect(detail()).toBeNull();

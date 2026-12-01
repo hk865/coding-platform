@@ -27,7 +27,7 @@
 
 ## 每个函数取了哪份
 
-逐份比过（去空白后比哈希，再逐行 diff）；画板是 `src/ui/boards/<板>.dc.html`。测试里的期望值是旧函数在同样输入上算出来的，见 `tests/web/maps/`。
+逐份比过（去空白后比哈希，再逐行 diff）；画板是当时的 `src/ui/boards/<板>.dc.html`（切换时已删，冻结原型在 `docs/ui-reference/`）。测试里的期望值是旧函数在同样输入上算出来的，见 `tests/web/maps/`。
 
 - `finishTree`：取 Main（Decide、Goals 与它逐字相同）。补 TaskMap 的空阶段（E3-2 裁定 4：没有叶子的阶段不算叶子、状态 `empty`；子节点全空的组也是 `empty`），叶子种类按 `auxLeafCountsOf`（lead 11-12 第 3 条：任务树数 task、架构树数 file；没有状态的文件读 `none`，取自 ArchOverview）。新加：`byId` 同一个 id 保留先出现的祖先——目录模块把自己的目录列成 path，`catalogArchTree` 给出和模块同 id 的文件，旧板按 id 往上找父节点会死循环。丢：Done 的 `opt`、Plan 的 `isNew` 计数（没有 adapter 给这两个字段）、ArchOverview 的 `code` 计数和 `aggregate`（架构图整页）。
 - `focusSets`：取 Main（= Decide = Done）。补 Goals 的 `o.lit` 和 Plan 的 `o.lit0`（合成 `lit`，不认识的 id 跳过），补 TaskMap 的 `near`（选中、查找、相关的路径）。

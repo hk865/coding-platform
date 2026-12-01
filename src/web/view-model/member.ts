@@ -24,8 +24,8 @@ import type { UncommittedFilesV1 } from '../../contracts/workspace-files.js';
 import type { CreatorContactV1 } from '../../contracts/role-lines.js';
 import { asRecord, asText } from './values.js';
 import { lineNameOf, lineStatusView, localShortAt, planVersionText, taskState, taskWhyOf, PHASE_WORD } from './task-map.js';
-import { dutyWordOf, lineHref, lineNameOfSession, railCardOf,
-  type LineKey, type NavData, type NavGoal, type NavInbox, type NavLine } from './nav.js';
+import { dutyWordOf, lineHref, lineNameOfSession,
+  type LineKey, type NavData, type NavLine } from './nav.js';
 import { archivedBannerOf, runHostsTextOf } from './chain.js';
 import { continuationControlOf, requeueVisible, reviewOfTaskRow, type LineReview } from './line-shared.js';
 import type { MainRunStep, MainRunSteps } from './main.js';
@@ -115,13 +115,6 @@ export type MemberSource = {
   attestWhy: string | null;
 };
 
-export type MemberRailRow = NavLine & {
-  current: boolean;
-  /** The rail card's rows for a live line; `null` for the main-conversation link
-   * and archived rows, whose templates draw no card. */
-  card: { rows: Array<{ k: string; v: string }> } | null;
-};
-
 /** S7: one open wait; `name` is the recipient line's name, `deadline` the browser-local
  * `MM-DD HH:mm` (`localShortAt`), never an ISO string. */
 export type MemberWait = { name: string; deadline: string | null };
@@ -194,27 +187,6 @@ export type MemberChanges = {
   repository: 'git' | 'not_git';
   files: Array<{ path: string; added: number | null; deleted: number | null; state: string }>;
   note: string;
-};
-
-export type MemberData = {
-  scope: CoreScope;
-  goal: { id: string; ordinal: number | null; name: string } | null;
-  inbox: NavInbox;
-  goals: NavGoal[];
-  lines: MemberRailRow[];
-  archived: MemberRailRow[];
-  archivedText: string;
-  head: string;
-  headTip: string;
-  line: MemberLine | null;
-  ownKey: LineKey | null;
-  ownName: string;
-  trace: MemberTraceRow[];
-  changes: MemberChanges;
-  write: MemberWriteBasis | null;
-  startup: MemberStartup;
-  /** B6: the open Run detail's hosts, or `null` when no Run detail is open. */
-  runHosts: MemberSource['runHosts'];
 };
 
 /** The one key both reads use for a message body: workspace + message + part. */
@@ -590,52 +562,6 @@ export function creatorRowsOf(creator: CreatorContactV1 | undefined,
   if (creator.kind === 'platform') return [{ k: '建它的', v: '平台' }];
   /* lapsed: the line that created this one is archived and has no successor. */
   return [{ k: '建它的', v: '建它的线已归档' }];
-}
-
-/** The member data of one read. `selected` is the line in the centre; `null`
- * is the empty state. */
-export function adaptMember(source: MemberSource, selected: LineKey | null): MemberData {
-  const nav = source.nav;
-  const ownKey = source.ownKey;
-  const currentRailRow = (row: NavLine): MemberRailRow => ({
-    ...row,
-    current: ownKey !== null && sameKey(ownKey, row.key),
-    /* B1: a live line gets Chain's card; the main-conversation link has no line
-       facts and the archived template binds no hover, so both stay cardless. */
-    card: row.synth || row.archived ? null
-      : { rows: railCardOf(row, creatorRowsOf(source.creators?.get(row.id), nav.lines, nav.archived)).rows },
-  });
-  const lines = nav.lines.map(currentRailRow);
-  const archived = nav.archived.map(currentRailRow);
-  const selectedGoal = nav.selectedGoalId === null ? null
-    : nav.goals.find((goal) => goal.goalId === nav.selectedGoalId) ?? null;
-  const line = source.line !== null && source.line.kind === 'line'
-    ? adaptMemberLine(source, source.line) : null;
-  const ownLine = ownKey === null ? null
-    : [...nav.lines, ...nav.archived].find((row) => sameKey(ownKey, row.key)) ?? null;
-  const changes = changesOf(source.files, source.filesPartial === true);
-  return {
-    scope: source.scope,
-    goal: selectedGoal === null ? null
-      : { id: selectedGoal.goalId, ordinal: selectedGoal.ordinal, name: selectedGoal.objective },
-    inbox: nav.inbox,
-    goals: nav.goals,
-    lines,
-    archived,
-    archivedText: nav.archivedText,
-    head: line !== null ? nav.head
-      : source.line !== null && source.line.kind === 'branched' ? '这条工作线分成了几条，请从左栏选一条'
-        : selected !== null ? '这条工作线不在了' : nav.head,
-    headTip: nav.headTip,
-    line,
-    ownKey,
-    ownName: ownLine === null ? '' : ownLine.name,
-    trace: traceOf(source.history),
-    changes,
-    write: source.write,
-    startup: startupViewOf(source.startup, source.startupError, nav),
-    runHosts: source.runHosts,
-  };
 }
 
 /** §2.2: the one line projection Member's page and Main's line view share. */

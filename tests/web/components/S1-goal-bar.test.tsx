@@ -9,7 +9,7 @@ import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AutonomyMenuContainer } from '../../../src/web/components/AutonomyMenu/index.js';
 import { GoalBarContainer, type GoalBarContainerProps } from '../../../src/web/components/GoalBar/index.js';
-import { scene } from '../../ui/scenes/Main.scene.mjs';
+import { scene } from '../scenes/Main.scene.mjs';
 import { renderInApp } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 

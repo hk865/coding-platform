@@ -14,4 +14,4 @@
 | `ChainDock.tsx` | 任务条：共用 `GoalBar` 的任务变体（状态、原因、自动返工、跳到最新、暂停/继续/取消/重新入队/我来处理/继续）和就地的“取消这次执行”确认卡。没有任务（目标没有计划）就没有任务条，不算错。 |
 | `chain.css` | 旧画板 `<style>` 里这页独有的规则，选择器前缀包成 `:where([data-page="chain"])`；页面底色和 `body` 边距、左栏工作线的两行行（和成员页同值）在 `styles/shared.css`。 |
 
-测试：`tests/web/pages/chain.test.tsx`（规格第 9 节的业务流程，场景 `tests/ui/scenes/Chain.scene.mjs`、`Chain-archived.scene.mjs`），`tests/e2e/chain.e2e.test.ts`（真 Host + Chromium）。
+测试：`tests/web/pages/chain.test.tsx`（规格第 9 节的业务流程，场景 `tests/web/scenes/Chain.scene.mjs`、`Chain-archived.scene.mjs`），`tests/e2e/chain.e2e.test.ts`（真 Host + Chromium）。

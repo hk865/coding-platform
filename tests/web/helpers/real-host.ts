@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApiRuntime, type ApiRuntime } from '../../../src/web/api/runtime.js';
 import { openS6AHostWorld } from '../../helpers/S6A-host-fixture.js';
-import { openW1, type E3NWorld } from '../../ui/helpers/E3N-world.js';
+import type { S6ABackend } from '../../helpers/S6A-request-fixture.js';
+import { openW1, type E3NWorld } from './E3N-world.js';
 
 export const BUILT_WORKBENCH = fileURLToPath(new URL('../../../dist/app/public/workbench', import.meta.url));
 
@@ -23,9 +24,10 @@ async function serveBuilt(publicDir: string): Promise<void> {
   }
 }
 
-export async function openRealHost(options: { built?: boolean } = {}): Promise<RealHost> {
+/** `backend: 'sqlite'` is W3 (W1 on SQLite), whose `opened.world.reopen()` restarts the Host on the same store. */
+export async function openRealHost(options: { built?: boolean; backend?: S6ABackend } = {}): Promise<RealHost> {
   if (options.built === true) await stat(join(BUILT_WORKBENCH, '.vite', 'manifest.json'));
-  const opened = await openW1();
+  const opened = await openW1(options.backend ?? 'memory');
   try {
     if (options.built === true) await serveBuilt(opened.world.ag2b.publicDir);
   } catch (error) {

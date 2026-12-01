@@ -53,7 +53,7 @@ const IDLE: ReadonlySet<string> = new Set(['future', 'deferred', 'cancelled']);
  * `leafKind` is one leaf (a missing state reads `none`); any other childless
  * node (a stage no task belongs to, a goal without a plan, a module without a
  * file) counts nothing and reads `empty` (E3-2 ruling 4, lead 11-12 item 3, the
- * same rule as `auxLeafCountsOf`). A group's state is its worst leaf's.
+ * the old right panel's leaf-count rule). A group's state is its worst leaf's.
  * The input is not changed. A tree of `S` has kids of `S`, so each kid is read as `S`.
  */
 export function finishTree<S extends MapSource>(source: S, leafKind: LeafKind): MapTree<S> {

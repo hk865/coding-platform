@@ -5,7 +5,7 @@
 | 文件 | 负责什么 |
 | --- | --- |
 | `TaskMapPage.tsx` | 读地址参数（`goal`；`view`、`task` 进地址用 replace），页面状态（一个对象，`set` 合并；原画板的 `setState`），读取中/空/无计划/读失败的外壳，组装页条、画布和右栏，所有点击的处理（选中、固定、查找、需要关注、竖条、轨道开关、四个写的在途和失败字按任务记）。 |
-| `queries.ts` | 这页的读 `useTaskMapReads`：按部分分查询、能并行就并行（目标、任务图、`lines/list`、悬停、决定卡、之后加的工作、等待、正在跑的命令、轨道、详情、已取消的日期）；`TaskMapDemand` 是原 `readMore` 的需求（首屏是 `FIRST_DEMAND`），页面按点击合并它。首屏和旧页同样只读自己的路由（E34-9）。详情的 `graph/detail` 读用共用的 `readNodeDetail`（`components/NodeDetail/read.ts`），这里只加本页的附加读。 |
+| `queries.ts` | 这页的读 `useTaskMapReads`：按部分分查询、能并行就并行（目标、任务图、`lines/list`、悬停、决定卡、之后加的工作、等待、正在跑的命令、轨道、详情、已取消的日期）；`TaskMapDemand` 是原 `readMore` 的需求（首屏是 `FIRST_DEMAND`），页面按点击合并它。轨道各行的固定取最新的 `lines/list`（`withLinePins`）。首屏和旧页同样只读自己的路由（E34-9）。详情的 `graph/detail` 读用共用的 `readNodeDetail`（`components/NodeDetail/read.ts`），这里只加本页的附加读。 |
 | `actions.ts` | `useTaskMapActions`：这页的七个写（停止、撤销暂缓、改处置、放开同模块门、固定工作线、补算），失败字只从 `api/error-text.ts` 取。 |
 | `model.ts` | 页面模型：目标 → 阶段 → 任务的树（`taskModel`、`taskIdOf`、`goalLabel`、`shortPath`）、状态字和方格（`WORDS`、`wordOf`、`sqAt`、`groupSq`）、按时刻的状态（回放，`statesAt`、`lastAt`）、关键路径（`critPath`）、组在 t 的计数和计数行（`groupAt`、`countLine`、`cardCount`）、悬停卡内容（`taskCard`、`dagCard`、`cardHint`、`taskTip`、`taskAgent`、`taskNote`、`runningValue`、`attemptText`、`attemptHow`）、右栏“现在”列表（`nowList`、`nowSum`、`liveWhy`）、“之后加的工作”一行（`pendingWorkText`）。 |
 | `detail.ts` | 节点详情 `detailView`：头、关系各行、架构、参与、更多、确认卡、动作按钮（按 `kind` 描述，页面接线）。 |

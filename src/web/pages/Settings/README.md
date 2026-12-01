@@ -15,4 +15,4 @@
 | `KnowledgeSection.tsx` | 架构图和注记：每个工作区“只留在本机”勾选；不在 git 仓库里的不画勾选，读不到判断的写一句并给块底“重试”；写的那一格在途灰。 |
 | `settings.css` | 旧画板 `<style>`（`Settings.dc.html:15-101`）原样搬来，选择器前缀包成 `:where([data-page="settings"])`（裁定 14；直接加前缀会抬高优先级，输入框的焦点框被压掉）。 |
 
-测试在 `tests/web/pages/settings.test.tsx`（场景假 Host，`tests/ui/scenes/Settings.scene.mjs`），真 Host + 真浏览器冒烟在 `tests/e2e/settings.e2e.test.ts`。
+测试在 `tests/web/pages/settings.test.tsx`（场景假 Host，`tests/web/scenes/Settings.scene.mjs`），真 Host + 真浏览器冒烟在 `tests/e2e/settings.e2e.test.ts`。
