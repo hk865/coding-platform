@@ -87,6 +87,9 @@ export type NavLine = {
   word: string;
   /** The rail's two-segment word (§2.4); the rail's row-sub reads this field. */
   railWord: string;
+  /** The attention code `word` shows (`decide`, `failed`, `blocked`, `unknown`); '' when `word` is the line's own
+   * state (`lineStatusView`). The state word's colour reads this code. */
+  attention: string;
   dot: string;
   why: string;
   recent: string;
@@ -338,6 +341,7 @@ function navLineOf(entry: unknown, archived: boolean, ctx: LineStatusContext): N
     st: view.st,
     word: view.word,
     railWord: view.railWord,
+    attention: view.attention,
     dot: view.dot,
     why: view.why,
     recent: '',
@@ -371,7 +375,7 @@ export function completionRevisionOf(graph: unknown): number {
 function synthLine(): NavLine {
   return {
     id: 'main', key: { projectId: '', sessionId: '' }, name: '秘书（主对话）', duty: 'secretary',
-    status: '', st: 'idle', word: '', railWord: '', dot: 'dot s-idle', why: '', recent: '', short: '', task: null,
+    status: '', st: 'idle', word: '', railWord: '', attention: '', dot: 'dot s-idle', why: '', recent: '', short: '', task: null,
     goalId: '', scope: '', archivedTag: '',
     chainSessions: [], pinned: false, archived: false, synth: true, responsibleNow: [], lastActivityAt: '',
     wokenBy: null,

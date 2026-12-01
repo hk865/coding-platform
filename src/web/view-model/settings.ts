@@ -470,6 +470,12 @@ export class SettingsNotEffectiveError extends Error {
  *  `checks/withdraw`. The distinction is the Host's reason, not the route. */
 const SAVED_NOT_CONFIRMED = /saved but the Host configuration was not confirmed|撤回已保存，Host 还没确认/;
 
+/** Whether a settings write's failure is that answer (frontend ruling 8: the reason pattern stays here until the
+ *  Host sends a code). The new page's write hook and `saveSettings` below share it. */
+export function isSettingsNotEffective(error: unknown): boolean {
+  return error instanceof RouteError && error.code === 'unavailable' && SAVED_NOT_CONFIRMED.test(error.reason);
+}
+
 /** One `settings/snapshot`; a rejected or unready answer is the page's read error. */
 export async function readSettings(
   client: UiClient, _goalId: string | null, projectId = '',
@@ -488,10 +494,7 @@ export async function saveSettings(
   try {
     reply = await client.settings(route, input);
   } catch (error) {
-    if (error instanceof RouteError && error.code === 'unavailable'
-      && SAVED_NOT_CONFIRMED.test(error.reason)) {
-      throw new SettingsNotEffectiveError(route);
-    }
+    if (isSettingsNotEffective(error)) throw new SettingsNotEffectiveError(route);
     throw error;
   }
   const value = readyValue<unknown>(reply, route);

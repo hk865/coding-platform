@@ -1,0 +1,61 @@
+/* The task map page's own rules (TaskMap.dc.html:14-84, moved as they were; ruling 14: every selector under
+   :where([data-page="tasks"])). The reason box .dc-field/.dc-input is styles/shared.css. */
+.tm:where([data-page="tasks"]) { height: 100vh; min-height: 560px; display: flex; flex-direction: column; overflow: hidden; background: var(--ground); }
+:where([data-page="tasks"]) .tm-bar { flex: none; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 12px 0 8px; background: var(--side); border-bottom: 1px solid var(--line); min-width: 0; }
+:where([data-page="tasks"]) .tm-back { gap: 4px; flex: none; }
+:where([data-page="tasks"]) .tm-gname { flex: 0 1 auto; min-width: 0; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where([data-page="tasks"]) .tm-goal { display: inline-flex; flex: none; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+:where([data-page="tasks"]) .tm-goal .why { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
+:where([data-page="tasks"]) .tm-body { flex: 1 1 auto; min-height: 0; display: flex; }
+:where([data-page="tasks"]) .tm-canvas { flex: 999 1 560px; min-width: 0; overflow: auto; padding: 14px 32px 40px; display: flex; flex-direction: column; gap: 12px; }
+:where([data-page="tasks"]) .tm-canvas.is-dag { overflow: hidden; padding: 0; gap: 0; }
+:where([data-page="tasks"]) .tm-canvas .tree.g-outline .tr { max-width: 600px; }
+:where([data-page="tasks"]) .tm-canvas .tr.fold { --sqn: 8px; }
+:where([data-page="tasks"]) .tm-side { flex: 0 0 380px; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--side); border-left: 1px solid var(--line); }
+:where([data-page="tasks"]) .tm-side > .detail.is-page { flex: none; overflow: visible; }
+:where([data-page="tasks"]) .tm-empty { display: flex; flex-direction: column; gap: 10px; padding: 18px 16px; font-size: 12px; line-height: 18px; color: var(--text-3); }
+:where([data-page="tasks"]) .tm-note { font-size: 12px; color: var(--text-3); }
+:where([data-page="tasks"]) .tm-act { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 32px; }
+:where([data-page="tasks"]) .tm-act-side { display: flex; flex-direction: column; gap: 6px; padding-bottom: 1px; }
+:where([data-page="tasks"]) .tm-act-side .tl-sum { margin: 0; line-height: 18px; }
+/* 查找 + 需要关注, on the DAG and the 大纲 */
+:where([data-page="tasks"]) .tm-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; min-height: 28px; }
+:where([data-page="tasks"]) .tm-canvas.is-dag > .tm-tools { padding: 10px 24px 0; }
+:where([data-page="tasks"]) .tm-find { display: flex; align-items: center; gap: 4px; flex: 0 1 300px; min-width: 0; }
+:where([data-page="tasks"]) .tm-find .search .note { flex: none; max-width: none; }
+:where([data-page="tasks"]) .tm-find .search { flex: 1 1 auto; }
+:where([data-page="tasks"]) .tm-attn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 28px; font-size: 12px; color: var(--text-3); }
+:where([data-page="tasks"]) .tm-ai { display: inline-flex; align-items: center; gap: 6px; height: 24px; border-radius: 4px; color: var(--text-2); white-space: nowrap; }
+:where([data-page="tasks"]) .tm-ai:hover, :where([data-page="tasks"]) .tm-ai.is-on { color: var(--text-strong); }
+:where([data-page="tasks"]) .tm-ai .w { color: var(--text-3); font-variant-numeric: tabular-nums; }
+:where([data-page="tasks"]) .tm-canvas .qlist { padding: 0; margin-left: -8px; max-width: 560px; }
+:where([data-page="tasks"]) .tm-canvas.is-dag > .qlist { margin: 4px 0 0 16px; }
+/* decision 27: a task not yet in the plan at the cursor's time fades its name, never its square below --dim-sq */
+:where([data-page="tasks"]) .dg-node.is-faint { opacity: 1; }
+:where([data-page="tasks"]) .dg-node.is-faint .dg-name { opacity: .38; }
+:where([data-page="tasks"]) .dg-node.is-faint > .sq { opacity: var(--dim-sq); }
+:where([data-page="tasks"]) .dg.focus .dg-node.dim.is-faint { opacity: 1; }
+:where([data-page="tasks"]) .dg.focus .dg-node.dim.is-faint .dg-name { opacity: .2; }
+/* 需要关注 while the cursor replays another moment: it lists today's states, so it says 现在 and its names go quiet */
+:where([data-page="tasks"]) .tm-attn.is-now .tm-ai { color: var(--text-3); }
+:where([data-page="tasks"]) .tm-attn.is-now .tm-ai:hover, :where([data-page="tasks"]) .tm-attn.is-now .tm-ai.is-on { color: var(--text-strong); }
+/* 全部 longer than 14 days (decision 25): the year-style calendar, a column per week (Monday on top), a cell per day */
+:where([data-page="tasks"]) .cal.yr { grid-template-columns: 28px; grid-auto-columns: 12px; grid-template-rows: 16px repeat(7, 12px); grid-auto-flow: column; }
+:where([data-page="tasks"]) .cal.yr .yr-m { height: 16px; line-height: 16px; white-space: nowrap; overflow: visible; }
+:where([data-page="tasks"]) .cal.yr .hcard { max-width: none; }
+:where([data-page="tasks"]) .wl-crumbs { flex: none; }
+:where([data-page="tasks"]) .wl-crumbs .c { white-space: nowrap; }
+@media (max-width: 960px) {
+  .tm:where([data-page="tasks"]) { height: auto; min-height: 100vh; overflow: visible; }
+  :where([data-page="tasks"]) .tm-bar { flex-wrap: wrap; padding: 8px 12px; row-gap: 4px; }
+  :where([data-page="tasks"]) .tm-bar > .sp { flex: 1 0 100%; height: 0; }
+  :where([data-page="tasks"]) .tm-body { flex-wrap: wrap; }
+  :where([data-page="tasks"]) .tm-canvas, :where([data-page="tasks"]) .tm-canvas.is-dag { overflow: visible; }
+  :where([data-page="tasks"]) .tm-canvas.is-dag > .tm-tools { padding: 10px 16px 0; }
+  :where([data-page="tasks"]) .tm-find { flex: 1 1 100%; }
+  :where([data-page="tasks"]) .tm-side { flex: 1 1 100%; border-left: 0; border-top: 1px solid var(--line); }
+}
+/* a write in flight (停止, 撤销暂缓, …) greys its text button and takes no click */
+:where([data-page="tasks"]) .btn-text.is-off, :where([data-page="tasks"]) .btn-text[disabled] { opacity: .45; pointer-events: none; }
+/* the detail's 关系 key column takes the widest key: 正在跑, 派活请求 stay on one line */
+:where([data-page="tasks"]) .detail .d-rel { grid-template-columns: minmax(28px, max-content) minmax(0, 1fr); }

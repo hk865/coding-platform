@@ -1,0 +1,25 @@
+/* The Decide page's own rules (Decide.dc.html:19-31, 91-95; ruling 14: one page's rules, behind its `data-page`). The
+   rail's, the card's and the thumbnail's other rules are kit.css, styles/shared.css and the DecisionCard's CSS. */
+
+/* the queue as quiet list rows in the centre, a question thread under the selected row */
+:where([data-page="decide"]) .dq { display: flex; flex-direction: column; gap: 18px; }
+:where([data-page="decide"]) .dq-sec { display: flex; flex-direction: column; gap: 1px; }
+:where([data-page="decide"]) .dq-label { display: flex; align-items: center; height: 24px; padding: 0 8px; font-size: 12px; color: var(--text-3); }
+:where([data-page="decide"]) .dq-filter { display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 12px; color: var(--text-3); }
+:where([data-page="decide"]) .dq .row { align-items: flex-start; min-height: 46px; padding: 6px 8px; }
+:where([data-page="decide"]) .dq .row-lead { height: 20px; align-items: center; }
+:where([data-page="decide"]) .dq .row-meta { line-height: 20px; }
+:where([data-page="decide"]) .dq-talk { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px 32px; }
+:where([data-page="decide"]) .dq-talk .bubble { font-size: 13px; line-height: 22px; padding: 7px 12px; }
+:where([data-page="decide"]) .dq-talk .prose { font-size: 13px; line-height: 22px; }
+
+/* the queue scrolls behind the dock: its last visible line fades out instead of being cut mid-glyph; a line's record
+   (its newest rows at the bottom) does not fade */
+:where([data-page="decide"]) .main .thread { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent); }
+:where([data-page="decide"]) .main .thread.lv-thread { -webkit-mask-image: none; mask-image: none; }
+:where([data-page="decide"]) .dock-hint { padding: 6px 4px 4px; font-size: 12px; color: var(--text-3); }
+
+/* the thumbnail is never squeezed below the tree by 图例 (the panel body scrolls to it); a tree that does not pan is
+   not clipped, so a hover card near its end is whole */
+:where([data-page="decide"]) .pbody > .tp-view.is-pan { flex: 0 0 auto; max-height: 100%; }
+:where([data-page="decide"]) .pbody > .tp-view.is-pan:not(.can-pan) { overflow: visible; }

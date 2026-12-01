@@ -1,0 +1,10 @@
+# src/web/components/AutonomyMenu/：自治档菜单
+
+Main 页头里的自治档位菜单（共用组件规格 §4）。
+
+| 文件 | 负责什么 |
+| --- | --- |
+| `AutonomyMenu.tsx` | 展示组件：按钮写当前档，菜单两行一项（档名和它做什么），下面一句“改了只影响以后的动作…”，失败时一行红字。从按钮左边打开。 |
+| `AutonomyMenuContainer.tsx` | 连上数据：已取消的目标不能改档；页面给的 `lock`（还没采用架构等）让两项都灰并说明原因；选当前档只关菜单；写失败菜单不关、显示失败字；换目标时菜单和失败字都收起。写在 `GoalBar/actions.ts` 的 `useGoalAutonomy`。 |
+| `autonomy-menu.css` | Main 的板内规则（`.head` 下的 `.menu.at-left`、`.menu-item.two`、`.mi-t`、`.mi-d`）。 |
+| `index.ts` | 对外导出。 |

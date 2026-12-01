@@ -1110,9 +1110,12 @@ function lineReasonWordOf(reason: unknown, ctx: LineStatusContext): string {
  * them): `word` is the head's one word, `why` the reason under it, `railWord`
  * the rail's two-segment word. The rail shows its own word then the attention
  * (`已暂停 · 等你决定`); a paused or retired line without attention shows its
- * own reason (`已退役 · 待核对`). Equal halves collapse to one word. */
+ * own reason (`已退役 · 待核对`). Equal halves collapse to one word.
+ * `attention` is the code `word` shows (`decide`, `failed`, `blocked`,
+ * `unknown`), '' when `word` is the line's own state; colours read the code,
+ * never the word (lead ruling 12-01). */
 export function lineStatusView(status: unknown, ctx: LineStatusContext = NO_LINE_CONTEXT):
-{ st: string; word: string; why: string; dot: string; railWord: string } {
+{ st: string; word: string; why: string; dot: string; railWord: string; attention: string } {
   const row = asRecord(status);
   const attention = asText(asRecord(row.attention).code);
   const own = asText(row.own);
@@ -1124,11 +1127,12 @@ export function lineStatusView(status: unknown, ctx: LineStatusContext = NO_LINE
   if (archiving !== null) {
     const waiting = archiving.waitingForStop === true;
     return { st: 'waiting', word: '归档中', why, dot: 'dot s-waiting',
-      railWord: '归档中' + (waiting ? ' · 停止中' : '') };
+      railWord: '归档中' + (waiting ? ' · 停止中' : ''), attention: '' };
   }
   let word: string;
   let railWord: string;
   let st: string;
+  let shown = '';
   /* A waiting line's own word is the member state word (等回复); the decide
      attention stays in the queue instead of replacing it (`tests/ui/E3M-8-waits.test.ts` P11-3; UI-WORKBENCH §5). */
   if (own === 'waiting_reply' && attention === 'decide') {
@@ -1137,6 +1141,7 @@ export function lineStatusView(status: unknown, ctx: LineStatusContext = NO_LINE
     st = 'waiting';
   } else if (attentionWord !== '') {
     word = attentionWord;
+    shown = attention;
     railWord = ownWord === attentionWord ? ownWord : ownWord + ' · ' + attentionWord;
     st = ATTENTION_ST[attention] ?? 'waiting';
   } else {
@@ -1150,7 +1155,8 @@ export function lineStatusView(status: unknown, ctx: LineStatusContext = NO_LINE
   /* 5.1-7 (lead: E3 5.1-7, MVP-BEHAVIOR:286): a stop request still travelling
      adds 停止中 to the rail word; the head keeps its advancing sentence. */
   if (markers.some((marker) => asText(marker.kind) === 'stop_pending')) railWord += ' · 停止中';
-  return { st, word, why, dot: 'dot s-' + (st === 'doing' ? 'running' : st === 'waiting' ? 'waiting' : 'idle'), railWord };
+  return { st, word, why, dot: 'dot s-' + (st === 'doing' ? 'running' : st === 'waiting' ? 'waiting' : 'idle'), railWord,
+    attention: shown };
 }
 
 /* A line with no task is named by its duty code (`source: 'duty_only'`); the

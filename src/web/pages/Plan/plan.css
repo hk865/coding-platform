@@ -1,0 +1,50 @@
+/* The Plan board's own rules (Plan.dc.html:15-107), each under :where([data-page="plan"]) (ruling 14). The task thumbnail's
+   rules (Plan:58-81) and the tick list (Plan:26-28) are in styles/shared.css; the rail's archived rows are kit §18.4. */
+:where([data-page="plan"]) .row.static { cursor: default; }
+:where([data-page="plan"]) .row.static:hover { background: none; }
+/* goal card rows */
+:where([data-page="plan"]) .gc { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; margin: 0; font-size: 13px; line-height: 20px; }
+:where([data-page="plan"]) .gc dt { color: var(--text-3); font-size: 12px; }
+:where([data-page="plan"]) .gc dd { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: var(--text-2); }
+:where([data-page="plan"]) .gc .gc-goal { color: var(--text); text-wrap: pretty; }
+:where([data-page="plan"]) .gc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+:where([data-page="plan"]) .gc-val { color: var(--text); }
+:where([data-page="plan"]) .gc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+:where([data-page="plan"]) .gc-note { font-size: 12px; line-height: 18px; color: var(--text-3); }
+:where([data-page="plan"]) .gc .menu-wrap .btn { margin-left: -8px; color: var(--text); }
+:where([data-page="plan"]) .xp-t { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; }
+/* the goal card's autonomy menu */
+:where([data-page="plan"]) .menu.at-left { left: 0; right: auto; min-width: 300px; }
+:where([data-page="plan"]) .menu-item.two { height: auto; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 8px; white-space: normal; text-align: left; }
+:where([data-page="plan"]) .menu-item.two .mi-t { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+:where([data-page="plan"]) .menu-item.two .mi-d { font-size: 12px; line-height: 18px; color: var(--text-3); }
+/* plan card details */
+:where([data-page="plan"]) .pd { display: flex; flex-direction: column; gap: 2px; }
+:where([data-page="plan"]) .pd-h { font-size: 12px; line-height: 18px; color: var(--text-3); padding-left: 8px; }
+:where([data-page="plan"]) .pd-ref { text-align: left; border-radius: 3px; }
+:where([data-page="plan"]) .pd-ref:hover, :where([data-page="plan"]) .pd-ref:focus-visible { color: var(--text-strong); }
+/* 任务 / 检查: closed sections sit on one line; an open section takes its own line, its toggle heads its list */
+:where([data-page="plan"]) .xp { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 16px; }
+:where([data-page="plan"]) .xp-sec { display: inline-flex; flex-direction: column; gap: 4px; }
+:where([data-page="plan"]) .xp-sec.is-open { flex-basis: 100%; padding-bottom: 6px; }
+:where([data-page="plan"]) .xp-b { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 12px; line-height: 24px; color: var(--text-3); }
+:where([data-page="plan"]) .xp-b:hover { color: var(--text); }
+:where([data-page="plan"]) .xp-b.is-on { color: var(--text-strong); }
+:where([data-page="plan"]) .xl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
+:where([data-page="plan"]) .xl .k { color: var(--text-3); }
+:where([data-page="plan"]) .xl1 { display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 18px; color: var(--text-2); }
+:where([data-page="plan"]) .d-item.is-chg { color: var(--text-strong); }
+:where([data-page="plan"]) .opt-top.ro { cursor: default; }
+/* which plan the maps show, right-aligned in the map tools row */
+:where([data-page="plan"]) .ptools .pmeta { flex: 0 1 auto; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* the plan card's key column is as wide as the widest key (检查缺口 is four characters) */
+:where([data-page="plan"]) .opt-kv { grid-template-columns: minmax(32px, max-content) minmax(0, 1fr); }
+:where([data-page="plan"]) .opt-kv dt { white-space: nowrap; }
+/* Plan only: the plan's tree always fits the panel; the viewport is then as tall as the tree */
+:where([data-page="plan"]) .tp-view.is-pan:not(.can-pan) { flex: none; overflow: visible; }
+/* the rail's work-line counts on the label line (Plan:85, 96); the label's wrapping is kit's .wl-label now */
+:where([data-page="plan"]) .rail-label .rail-head { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+:where([data-page="plan"]) > .rail { container-type: inline-size; }
+/* the main conversation's head drops its subs one by one under 540px and 460px of centre */
+@container (max-width: 540px) { :where([data-page="plan"]) .head:not(.lv-headbar) > .head-title + .head-sub { display: none; } }
+@container (max-width: 460px) { :where([data-page="plan"]) .head:not(.lv-headbar) > .head-sub + .head-sub { display: none; } }

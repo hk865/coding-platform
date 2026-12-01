@@ -840,7 +840,9 @@ export function catalogArchTree(
     if (moduleNode === undefined) continue;
     const paths = Array.isArray(module.paths) ? module.paths.map((path) => asText(path)) : [];
     for (const path of paths) {
-      if (path === '' || seenPaths.has(path)) continue;
+      /* A path that is a module's id is that module's own directory (a directory module lists itself), not a
+         file: as a file it would be a second node with the module's id, under the module itself. */
+      if (path === '' || seenPaths.has(path) || nodes.has(path)) continue;
       if (work !== null && !work.has(path)) continue;
       seenPaths.add(path);
       moduleNode.kids.push({

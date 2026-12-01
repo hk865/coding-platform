@@ -1,0 +1,44 @@
+/* The Chain page's own rules (Chain.dc.html:15-78, moved as they were; ruling 14). Each board rule was `.cx X`; here
+   it is `.cx:where([data-page="chain"]) X`: the same weight as on the board (the :where adds none), and only on this
+   page. Left out: the body rule (styles/shared.css), the menu hint and its tick (DensityMenu), the rail label's
+   wrapping (kit.css .wl-label), and the rules of the line view the board drew under the chain (ruling 13). */
+.cx:where([data-page="chain"]) .grp { display: flex; flex-direction: column; }
+.cx:where([data-page="chain"]) .menu { min-width: 208px; }
+.cx:where([data-page="chain"]) .run .w, .cx:where([data-page="chain"]) .run .tail { flex: none; white-space: nowrap; }
+.cx:where([data-page="chain"]) .gb-acts .tx-failed { flex: none; white-space: nowrap; align-self: center; margin-left: 6px; }
+.cx:where([data-page="chain"]) .run .live { display: inline-flex; align-items: center; flex: none; }
+.cx:where([data-page="chain"]) .steps.flat { margin: 0; padding-left: 0; }
+.cx:where([data-page="chain"]) .stp { display: flex; align-items: center; column-gap: 6px; flex: 1 1 100%; min-width: 0; min-height: 24px; text-align: left; }
+.cx:where([data-page="chain"]) .stp > .ico { color: var(--text-3); }
+/* 完全展开: a reasoning step keeps one entry but shows its whole sentence */
+.cx:where([data-page="chain"]) .stp.is-wrap { align-items: flex-start; padding: 2px 0; }
+.cx:where([data-page="chain"]) .stp.is-wrap > .ico { margin-top: 3px; }
+.cx:where([data-page="chain"]) .stp.is-wrap .step-verb, .cx:where([data-page="chain"]) .stp.is-wrap .step-dot { line-height: 20px; }
+.cx:where([data-page="chain"]) .step-obj.is-wrap { flex: 1 1 0; white-space: normal; overflow: visible; text-overflow: clip; line-height: 20px; text-wrap: pretty; }
+.cx:where([data-page="chain"]) .step:not(.is-fail) .stp:hover .step-verb, .cx:where([data-page="chain"]) .step:not(.is-fail) .stp:hover .step-obj { color: var(--text); }
+.cx:where([data-page="chain"]) .step:not(.is-fail) .stp[aria-expanded="true"] .step-verb { color: var(--text-strong); }
+.cx:where([data-page="chain"]) .step.is-rest .step-verb { color: var(--text-3); }
+.cx:where([data-page="chain"]) .step.is-live .step-verb { color: var(--text); }
+.cx:where([data-page="chain"]) .step-meta .live { display: inline-flex; align-items: center; }
+.cx:where([data-page="chain"]) .step > .step-detail { flex: 0 0 calc(100% - 22px); max-width: calc(100% - 22px); } /* kit's 100% + 22px margin overran the column */
+.cx:where([data-page="chain"]) .sd-facts { white-space: normal; }
+.cx:where([data-page="chain"]) .step-detail .d-dl { grid-template-columns: 84px minmax(0, 1fr); gap: 6px 12px; }
+.cx:where([data-page="chain"]) .sd-acts { flex: 1 0 100%; margin: -4px 0 8px 22px; font-size: 12px; line-height: 18px; }
+/* Q3 (new): a running command's 停止 stays on its step's line, after the words */
+.cx:where([data-page="chain"]) .step.has-stop > .stp { flex: 1 1 0; }
+/* 轨迹: the kit's grid ledger (.lg, .lg-row, .lg-c, .lg-head); here only the filter row and the path-aware summary */
+.cx:where([data-page="chain"]) .lg-tools { display: flex; align-items: center; gap: 14px; min-height: 28px; }
+.cx:where([data-page="chain"]) .lg-tools .pnote { margin-right: auto; }
+/* the summary: a path breaks only after a "/" (segments are nowrap flex items), other text wraps */
+.cx:where([data-page="chain"]) .lg-sum { display: flex; flex-wrap: wrap; min-width: 0; }
+.cx:where([data-page="chain"]) .lg-sum > span { white-space: nowrap; }
+.cx:where([data-page="chain"]) .lg-sum > .wr { flex: 1 1 auto; min-width: 0; white-space: normal; }
+.cx:where([data-page="chain"]) .lg-sum > .mr { margin-right: .6em; }
+/* raw record in the right column (轨迹 only) */
+.cx:where([data-page="chain"]) .ptabs .insp-x { margin-left: auto; align-self: center; }
+.cx:where([data-page="chain"]) .insp { gap: 14px; }
+.cx:where([data-page="chain"]) .insp > * { flex-shrink: 0; }
+.cx:where([data-page="chain"]) .insp .step-detail { flex: none; margin: 0; max-height: 360px; overflow: auto; }
+.cx:where([data-page="chain"]) .insp-blk { display: flex; flex-direction: column; gap: 6px; }
+.cx:where([data-page="chain"]) .insp-lb { font-size: 12px; color: var(--text-3); }
+/* rail: the work lines' two-line rows are in styles/shared.css (Member and Chain) */

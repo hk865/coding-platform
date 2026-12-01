@@ -580,7 +580,7 @@ export function startupViewOf(report: MemberStartupReport | null, error: string 
 
 /** B2: the card's fifth row, the line that created this one (E3 D60-6). A
  * contact the read does not know, or a line missing from it, writes no row. */
-function creatorRowsOf(creator: CreatorContactV1 | undefined,
+export function creatorRowsOf(creator: CreatorContactV1 | undefined,
   lines: readonly NavLine[], archived: readonly NavLine[]): Array<{ k: string; v: string }> {
   if (creator === undefined || creator.kind === 'unknown') return [];
   if (creator.kind === 'session') {
@@ -873,7 +873,7 @@ export function traceOf(history: SessionHistoryEntry[] | null): MemberTraceRow[]
   });
 }
 
-function changesOf(files: UncommittedFilesV1 | null, partial: boolean): MemberChanges {
+export function changesOf(files: UncommittedFilesV1 | null, partial: boolean): MemberChanges {
   if (files === null) return { repository: 'git', files: [], note: '' };
   if (files.repository === 'not_git') {
     return { repository: 'not_git', files: [], note: '这个工作区不是 git 工作区' };

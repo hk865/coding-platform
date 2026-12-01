@@ -1,0 +1,171 @@
+/**
+ * The 需要你决定 page (`/workbench/decide?goal=&tab=&card=`, Decide spec; lead rulings 1-23). The address says what is
+ * shown (ruling 4: the Goal filter, the tab, the open card, the open line), written with replace; everything else
+ * (a card's inputs, steps, the composer, the map's view) is this page's own state.
+ */
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import type { CoreScope } from '../../../contracts/host-http.js';
+import { AppShell, usePanel } from '../../components/AppShell/index.js';
+import { useAuxState, type AuxState } from '../../components/AuxPanel/index.js';
+import { LineViewContainer } from '../../components/LineView/index.js';
+import { RailContainer, useNav } from '../../components/Rail/index.js';
+import { hrefOf } from '../../hrefs.js';
+import type { DecideRow } from '../../view-model/decide.js';
+import { adaptNav, type LineKey, type NavData, type NavLine } from '../../view-model/nav.js';
+import './decide.css';
+import { DecideDock } from './DecideDock.js';
+import { DecidePanel } from './DecidePanel.js';
+import { useDecideRead, type DecideTab } from './queries.js';
+import { QueueView, type QueueViewProps } from './QueueView.js';
+import { useDecideUi, type MapUi } from './useDecideUi.js';
+
+const sameKey = (a: LineKey, b: LineKey) => a.projectId === b.projectId && a.sessionId === b.sessionId;
+
+/** What leaving a card resets (the boards' `{ step: null, form: {}, ask: null, facts: false }`). */
+const LEAVE = { step: null, ask: null, draft: '', facts: false } as const;
+
+export function DecidePage() {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const goal = params.get('goal') || null;
+  const tab: DecideTab = params.get('tab') === 'done' ? 'done' : 'open';
+  const cardParam = params.get('card');
+  const lineProject = params.get('lineProject') ?? '';
+  const lineSession = params.get('lineSession') ?? '';
+  const lineKey = useMemo(() => (lineProject !== '' && lineSession !== '' ? { projectId: lineProject, sessionId: lineSession } : null),
+    [lineProject, lineSession]);
+  const setQuery = (patch: Readonly<Record<string, string | null>>) => setParams((was) => {
+    const next = new URLSearchParams(was);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null) next.delete(key); else next.set(key, value);
+    }
+    return next;
+  }, { replace: true });
+
+  const navQuery = useNav('decide', goal);
+  const navRead = navQuery.data ?? null;
+  const nav = useMemo(() => (navRead === null ? null : adaptNav(navRead.reads, navRead.selectedGoalId, navRead.scope)), [navRead]);
+  const scope = navRead?.scope ?? null;
+  const store = useDecideUi();
+  const { ui, set } = store;
+  const read = useDecideRead(nav, scope, tab, goal, ui.answers);
+  const data = read.data;
+  const aux = useAuxState('task');
+
+  const list = useMemo(() => data?.sections.flatMap((section) => section.rows) ?? [], [data]);
+  const cur = list.find((row) => row.key === cardParam) ?? (ui.cardClosed ? null : list[0] ?? null);
+  const curKey = useRef<string | null>(null);
+  curKey.current = cur?.key ?? null;
+  const line = lineKey === null || nav === null ? null
+    : [...nav.lines, ...nav.archived].find((row) => sameKey(row.key, lineKey)) ?? null;
+
+  const goalOf = (goalId: string | null) => nav?.goals.find((row) => row.goalId === goalId) ?? null;
+  const ordOf = (goalId: string | null) => { const ord = goalOf(goalId)?.ordinal; return ord === null || ord === undefined ? '' : String(ord); };
+  const nameOf = (goalId: string | null) => goalOf(goalId)?.objective ?? '';
+  const setMap = (patch: Partial<MapUi> | ((was: MapUi) => Partial<MapUi>)) =>
+    set((u) => ({ map: { ...u.map, ...(typeof patch === 'function' ? patch(u.map) : patch) } }));
+  const dropConflict = () => setMap({ conf: null });
+
+  /** The right panel follows the opened card: its Task on 任务图, or the files a conflict card names on 架构图. */
+  const mapCardFor = (row: DecideRow) => {
+    const view = row.view;
+    const files = (view?.facts.find((fact) => fact.k === '重叠文件')?.files ?? []).map((file) => file.path);
+    /* a card's map starts at its whole tree; another Goal's map keeps none of this one's pins (Decide `mapFor`) */
+    const fresh = (goalId: string | null) => (was: MapUi): Partial<MapUi> => ({ drill: null, aroot: null, hover: null, relHover: null,
+      ...(was.goal !== goalId ? { pins: [] } : {}) });
+    if (view?.taskRef) {
+      const ref = view.taskRef;
+      setMap((was) => ({ ...fresh(ref.goalId)(was), goal: ref.goalId, sel: ref.taskId, conf: null }));
+      aux.pick('task');
+    } else if (view !== null && files.length > 0) {
+      const goalId = row.goalId ?? (view.goalId || null);
+      setMap((was) => ({ ...fresh(goalId)(was), goal: goalId, sel: null, conf: { for: row.key, files }, scope: 'work' }));
+      aux.pick('arch');
+    } else dropConflict();
+  };
+  const openRow = (row: DecideRow) => {
+    /* 121-45: a node review card is the main conversation's card. */
+    if (row.reviewHref !== undefined) { navigate(hrefOf('main', { goal: row.goalId, review: '1' })); return; }
+    setQuery({ card: row.key });
+    set({ cardClosed: false, ...LEAVE });
+    mapCardFor(row);
+  };
+  const leaveCard = (patch: Readonly<Record<string, string | null>>) => {
+    setQuery({ card: null, ...patch });
+    set((u) => ({ cardClosed: false, ...LEAVE, map: { ...u.map, conf: null } }));
+  };
+  const showOpenTab = () => { leaveCard({ tab: null }); set({ ruleAsk: null, retry: null }); };
+  const closeLine = () => setQuery({ lineProject: null, lineSession: null });
+  const inbox = (level: 'decide' | 'notice') => () => {
+    const first = level === 'notice' && tab === 'open' && goal === null ? list.find((row) => row.level === 'notice') ?? null : null;
+    leaveCard({ tab: null, goal: null, lineProject: null, lineSession: null, card: first?.key ?? null });
+  };
+
+  /* An approved release card: once the fresh 已处理 read has it, offer 以后这类都这样吗 (A3), or go back to 待处理. */
+  useEffect(() => {
+    if (ui.ruleAsk === null || tab !== 'done' || data === null || data.tab !== 'done' || !read.settled) return;
+    const row = data.history.find((entry) => entry.key === ui.ruleAsk);
+    const rule = row?.view?.saveRule ?? null;
+    if (row !== undefined && rule !== null && !rule.stored) {
+      set({ ruleAsk: null, facts: false, step: { key: 'saveRule', for: row.key, recover: null,
+        form: { ruleScope: rule.goalId === null ? 'project' : 'goal', fromAnswer: true } } });
+      setQuery({ card: row.key });
+    } else if (ui.retry === null) showOpenTab();
+    else set({ ruleAsk: null });
+  });
+
+  const queueState: QueueViewProps['state'] = navQuery.error !== null && navRead === null
+    ? { kind: 'error', error: navQuery.error, onRetry: () => { void navQuery.refetch(); } }
+    : navQuery.isPending || read.loading ? { kind: 'loading' }
+      : read.error !== null ? { kind: 'error', error: read.error, onRetry: read.retry } : { kind: 'shown' };
+  const unreadable = data !== null && data.unreadable.length > 0 ? '暂时读不到：' + data.unreadable.join('、') + '。其余照常显示。' : '';
+  const queue = (
+    <QueueView tab={tab} onTab={(next) => { if (next === 'open') showOpenTab(); else leaveCard({ tab: 'done' }); }}
+      headSub={goal !== null ? '目标 ' + ordOf(goal) + ' · ' + nameOf(goal) : '全部目标'}
+      filter={goal === null ? null : { label: '只看目标 ' + ordOf(goal) + '：' + nameOf(goal), onClear: () => leaveCard({ goal: null }) }}
+      doneCount={data?.doneTotal ?? 0} mainTo={hrefOf('main', { goal: nav?.selectedGoalId ?? null })} state={queueState}
+      unreadable={unreadable} sections={data?.sections ?? []} currentKey={cur?.key ?? null} onPick={openRow} talk={ui.talk} ordOf={ordOf}
+      dock={data === null || scope === null ? null : (
+        <DecideDock key={cur?.key ?? ''} data={data} scope={scope} list={list} cur={cur} tab={tab} filtered={goal !== null} store={store}
+          ordOf={ordOf} nameOf={nameOf} openRow={openRow} showOpenTab={showOpenTab} mainHref={hrefOf('main', { goal: nav?.selectedGoalId ?? null })}
+          closeCard={() => { setQuery({ card: null }); set((u) => ({ cardClosed: true, ...LEAVE, map: { ...u.map, conf: null } })); }}
+          toDone={(cardKey) => setQuery({ tab: 'done', card: cardKey })} isCurrent={(key) => curKey.current === key}
+          showMap={(panelTab, patch) => { setMap(patch); aux.pick(panelTab); }} lineOpen={line !== null} />
+      )} />
+  );
+
+  return (
+    <AppShell variant="split" page="decide" panelLabel="辅助区"
+      rail={<RailContainer page="decide" goalId={goal} linkGoalId={nav?.selectedGoalId ?? goal} currentLineId={line?.id ?? null}
+        inboxCurrent={tab === 'open' && goal === null && line === null}
+        pickGoal={(id) => (id === goal ? leaveCard({ goal: null }) : leaveCard({ goal: id, tab: null }))}
+        pickLine={(row: NavLine) => { setQuery({ lineProject: row.key.projectId, lineSession: row.key.sessionId }); set({ ...LEAVE }); }}
+        openInbox={{ decide: inbox('decide'), notice: inbox('notice') }} />}
+      centre={line !== null && nav !== null && scope !== null
+        ? <DecideLine nav={nav} scope={scope} lineKey={line.key} aux={aux} onBack={closeLine} />
+        : queue}
+      panel={<DecidePanel aux={aux} scope={scope} nav={nav} graphs={data?.plans ?? {}} map={ui.map} setMap={setMap}
+        cardFor={(goalId, taskId) => {
+          /* Decide `itemOfTask`/`withItem`: the open queue's card on this task of the map's Goal; opening it leaves the map
+             as it is (a node review card is Main's, so it is not offered here) */
+          const row = tab !== 'open' || line !== null ? undefined
+            : list.find((entry) => entry.reviewHref === undefined && entry.view?.taskRef?.taskId === taskId && entry.view.taskRef.goalId === goalId);
+          return row === undefined ? null : () => {
+            setQuery({ card: row.key });
+            set((u) => ({ cardClosed: false, ...LEAVE, map: { ...u.map, conf: null } }));
+          };
+        }} />} />
+  );
+}
+
+/** Ruling 13: the one line view, with this page's way back; a read step's path opens in the right panel. */
+function DecideLine({ nav, scope, lineKey, aux, onBack }: { nav: NavData; scope: CoreScope;
+  lineKey: LineKey; aux: AuxState; onBack(): void }): ReactNode {
+  const panel = usePanel();
+  return (
+    <LineViewContainer scope={scope} nav={nav} lineKey={lineKey} density="标准" back={{ kind: 'button', onBack }}
+      backLabel="回到需要你决定" backTip="回到“需要你决定”的队列" onTogglePanel={panel.toggle}
+      onOpenPath={(path) => { panel.show(); aux.openFile(path); }} />
+  );
+}

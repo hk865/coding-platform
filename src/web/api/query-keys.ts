@@ -11,9 +11,11 @@ export type WorkbenchPageName = WorkbenchPage['page'];
 export const qk = {
   bootstrap: () => ['bootstrap'] as const,
   settings: (route: SettingsRouteSuffix, input: unknown) => ['settings', route, input] as const,
-  /** One read of one core route. */
-  core: (scope: CoreScope, route: CoreRouteSuffix, input: unknown) =>
-    ['core', scope.projectId, scope.workspaceId, route, input] as const,
+  /** One read of one core route. A read that takes `not_found` as the value `null` (`orNull`) has its own key,
+   * so it never shares a cached answer with the plain read of the same route and input (lead ruling 12-01). */
+  core: (scope: CoreScope, route: CoreRouteSuffix, input: unknown, orNull = false) => (orNull
+    ? ['core', scope.projectId, scope.workspaceId, route, input, 'orNull'] as const
+    : ['core', scope.projectId, scope.workspaceId, route, input] as const),
   /** One composite read of a page (several routes in one query function). */
   page: (page: WorkbenchPageName, params: Readonly<Record<string, string | null>>) => ['page', page, params] as const,
 };

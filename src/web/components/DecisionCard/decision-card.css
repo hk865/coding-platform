@@ -1,0 +1,13 @@
+/* Decide's centre card (Decide:32-47): the facts' file names one per line, the acts grouped at the right of the foot
+   (five or more put the primary on a row of its own above them), the step form and its two-input row. Only the
+   Decide page draws these today; they belong to the card, so they live with it. The file lines are scoped to the
+   card's own facts (`DecisionFacts`: a file straight under its `dd`), so another facts list (Goals' conflict card keeps
+   its files side by side in `.d-items`) is left as the board drew it. */
+.decision .dc-facts > dd > .d-file { display: flex; }
+.decision .dc-facts > dd > .d-file + .d-file { margin-top: 2px; }
+.dc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.dc-acts .dc-primary-row { display: contents; }
+.dc-acts.dc-acts-many .dc-primary-row { order: -1; flex: 0 0 100%; display: flex; justify-content: flex-end; }
+.dc-step { display: flex; flex-direction: column; gap: 10px; }
+.dc-row2 { display: flex; align-items: center; gap: 10px; }
+.dc-row2 .dc-input { width: 96px; flex: none; }

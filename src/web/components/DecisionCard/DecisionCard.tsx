@@ -1,0 +1,65 @@
+import type { ReactNode } from 'react';
+import { AnswerBox, type AnswerBoxProps } from './AnswerBox.js';
+import { DecisionCardHead, type DecisionCardHeadProps } from './DecisionCardHead.js';
+import { DecisionFacts, type DecisionFactsProps } from './DecisionFacts.js';
+import { DecisionFoot, type DecisionFootProps } from './DecisionFoot.js';
+import { DecisionOptions, type DecisionOptionsProps } from './DecisionOptions.js';
+import { NodeReviewBody, type NodeReviewBodyProps } from './NodeReviewBody.js';
+
+export type DecisionCardProps = {
+  /**
+   * `dock`: the card above a page's composer (Main, Plan, Done); `page`: the Decide page's centre card. They differ in
+   * three places, each the way its board draws it: on the page the options come before the answer box (Decide:330-367;
+   * Main has the box first, Main:937-957), the facts list is named 详情, and the foot groups its acts (`.dc-acts`).
+   */
+  placement: 'dock' | 'page';
+  head: DecisionCardHeadProps;
+  /** 121-45: the node review body takes the place of everything under the head (Main:887-930). */
+  nodeReview?: NodeReviewBodyProps | null | undefined;
+  title?: string | undefined;
+  line?: string | undefined;
+  /** Done's line keeps its own class (`dc-line dv-choices`). */
+  lineClass?: string | undefined;
+  options?: DecisionOptionsProps | null | undefined;
+  answer?: AnswerBoxProps | null | undefined;
+  /** Main: the answer's failure, right under the box. */
+  replyFailed?: string | null | undefined;
+  facts?: Omit<DecisionFactsProps, 'named'> | null | undefined;
+  /** Drawn after the facts: Decide's step form (in place of the answer box and facts), Done's picks. */
+  children?: ReactNode;
+  /** Decide: the sentence of an answer whose application is not recorded yet. */
+  application?: string | null | undefined;
+  /** A write's failure (Decide's steps and answers). */
+  failed?: string | null | undefined;
+  foot?: DecisionFootProps | undefined;
+};
+
+/**
+ * The decision card (kit.css `.decision`, shared components §14): one head, then the body this card's kind has. The
+ * page computes what each block shows; the card draws the blocks it is given, in its board's order.
+ */
+export function DecisionCard(props: DecisionCardProps) {
+  const { placement, head, nodeReview, options, answer, facts } = props;
+  const page = placement === 'page';
+  const optionBlock = options ? <DecisionOptions {...options} /> : null;
+  const answerBlock = answer ? <AnswerBox {...answer} /> : null;
+  return (
+    <section className="decision" aria-label={head.level}>
+      <DecisionCardHead {...head} />
+      {nodeReview ? <NodeReviewBody {...nodeReview} /> : (
+        <>
+          <p className="dc-title">{props.title}</p>
+          <p className={props.lineClass ?? 'dc-line'}>{props.line}</p>
+          {page ? optionBlock : answerBlock}
+          {props.replyFailed ? <p className="dc-line"><span className="tx-failed">{props.replyFailed}</span></p> : null}
+          {page ? answerBlock : optionBlock}
+          {facts ? <DecisionFacts {...facts} named={page} /> : null}
+          {props.children}
+          {props.application ? <p className="dc-line">{props.application}</p> : null}
+          {props.failed ? <p className="dc-line"><span className="tx-failed">{props.failed}</span></p> : null}
+          {props.foot ? <DecisionFoot {...props.foot} grouped={page} /> : null}
+        </>
+      )}
+    </section>
+  );
+}

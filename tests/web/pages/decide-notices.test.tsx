@@ -1,0 +1,125 @@
+/**
+ * 请知悉, 问秘书, the right panel and the line on the Decide scene (Decide spec §9: E3D-6 D28/D31/D41/D44b/D43b,
+ * E3D-7 N01/N02/N06, E3D-14 ⑤a, E3D-17 ⑤⑥, E3D-1 D04, Q7). Words and inputs are the old tests'.
+ */
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { cardButton, isOff, openDecide, sectionRows, settle } from './decide-scene.js';
+
+const rowNamed = (text: string) => [...document.querySelectorAll<HTMLElement>('.dq .row')].find((row) => row.textContent?.includes(text))!;
+const footButton = (name: string) => within(document.querySelector('.dc-foot') as HTMLElement).getByRole('button', { name });
+const SUBMITTED = { 'requests/submit': () => ({ status: 'queued', requestRoot: { queryJobId: 'r1' }, round: { queryJobId: 'q1' } }),
+  'requests/read': () => ({ status: 'ready', value: { requestRoot: { queryJobId: 'r1' }, rounds: [] } }) };
+
+describe('请知悉', () => {
+  it('D28 标为已读 sends this page\'s token and positions with the Workspace pin, and the notices go', async () => {
+    const { user, sent, write } = await openDecide();
+    await screen.findByRole('group', { name: '请知悉' });
+    await user.click(rowNamed('自动返工 · '));
+    expect(document.querySelector('section.decision .lvl')?.textContent).toBe('请知悉');
+    await user.click(cardButton('标为已读'));
+    await waitFor(() => expect(sent('decisions/notices/seen')).toHaveLength(1));
+    const { input, meta } = write('decisions/notices/seen');
+    expect(input.displayToken).toBe('scene-display-token');
+    expect(Object.keys(input.seenThrough)).toEqual(['automatic_rework']);
+    expect(meta.expected).toEqual([{ ref: { aggregateType: 'Workspace', projectId: 'ag2b-collab-project', workspaceId: 'ag2b-collab-workspace' }, revision: 1 }]);
+    await waitFor(() => expect(sectionRows('请知悉')).toEqual(['自动返工 · ag2b-work · 第 1 次（1/3）', '自动返工 · ag2b-work · 第 1 次（1/3）', '自动返工 · s6a-cards-work-2 · 第 1 次（1/3）']));
+  });
+
+  it('N06 with a Goal filter 标为已读 is not drawn (ruling 9) and nothing is written', async () => {
+    const { user, sent } = await openDecide('/decide?goal=ag2b-goal');
+    await screen.findByRole('group', { name: '请知悉' });
+    await user.click(rowNamed('自动返工 · '));
+    expect(document.querySelector('section.decision .lvl')?.textContent).toBe('请知悉');
+    expect(within(document.querySelector('section.decision') as HTMLElement).queryByRole('button', { name: '标为已读' })).toBeNull();
+    expect(sent('decisions/notices/seen')).toHaveLength(0);
+  });
+
+  it('⑤a a reverted notice lists its files; 标为已读 asks first, 恢复 writes the one item and the row goes', async () => {
+    const { user, sent } = await openDecide();
+    await screen.findByRole('group', { name: '请知悉' });
+    await user.click(rowNamed('被撤回'));
+    await user.click(cardButton('详情'));
+    const recover = await screen.findAllByRole('button', { name: /恢复/ });
+    const before = recover.length;
+    await user.click(cardButton('标为已读'));
+    expect(screen.getByText(/还有 \d+ 个文件没恢复/)).toBeTruthy();
+    await user.click(footButton('取消'));
+    await user.click(cardButton('详情'));
+    await user.click(screen.getAllByRole('button', { name: /恢复/ })[0]!);
+    expect(screen.getByText('恢复这个文件')).toBeTruthy();
+    await user.click(footButton('恢复'));
+    await waitFor(() => expect(sent('knowledge/recover')).toHaveLength(1));
+    expect(sent('knowledge/recover')[0]!.input).toEqual(expect.objectContaining({ noticeId: 'scene-notice-reverted' }));
+    await user.click(cardButton('详情'));
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: /^恢复/ }).length).toBeLessThan(before));
+  });
+});
+
+describe('问秘书', () => {
+  it('D31/D44b/D41 opens the composer quoting the card\'s Goal; a blank question sends nothing; 不问了 brings the card back', async () => {
+    const { user, host } = await openDecide();
+    await screen.findByRole('group', { name: '要决定' });
+    await settle();
+    const before = host.calls.length;
+    await user.click(cardButton('问秘书'));
+    expect(screen.getByText('引用：S6A goal one / 没有新依据，自动返工已停止')).toBeTruthy();
+    expect(screen.getByText('发给：秘书（主对话），也记在目标 1 的对话里')).toBeTruthy();
+    expect(isOff(screen.getByRole('button', { name: '发送' }))).toBe(true);
+    await user.click(screen.getByRole('button', { name: '发送' }));
+    await user.click(screen.getByRole('button', { name: '不问了，回到决定卡' }));
+    expect(document.querySelector('section.decision')).not.toBeNull();
+    expect(host.calls.length).toBe(before);
+  });
+
+  it('D43b/D44a a card without a request round submits on the card\'s Goal, reads it, and the row shows the question', async () => {
+    const { user, sent } = await openDecide('/decide', SUBMITTED);
+    await screen.findByRole('group', { name: '要决定' });
+    await user.click(cardButton('问秘书'));
+    await user.type(screen.getByLabelText('问秘书'), '这两个目标能并行吗？');
+    await user.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(sent('requests/read')).toHaveLength(1));
+    expect(sent('requests/ask')).toHaveLength(0);
+    expect(sent('requests/submit')[0]!.input).toEqual(expect.objectContaining({ goalId: 'ag2b-goal', text: '这两个目标能并行吗？' }));
+    const talk = await screen.findByRole('group', { name: '关于这一条的问答' });
+    expect(within(talk).getByText('这两个目标能并行吗？')).toBeTruthy();
+    expect(within(talk).getByText('还在等答复。')).toBeTruthy();
+  });
+});
+
+describe('the right panel and the line', () => {
+  it('N01/⑤ a stop card\'s path shows its Task on 任务图', async () => {
+    const { user } = await openDecide();
+    await screen.findByRole('group', { name: '要决定' });
+    await user.click(screen.getByRole('button', { name: '目标 1 / Independent work ag2b-work' }));
+    expect(screen.getByRole('tab', { name: '任务图', hidden: true }).getAttribute('aria-selected')).toBe('true');
+    await waitFor(() => expect(document.querySelector('.panel .tr.is-sel, .panel .is-sel')).not.toBeNull());
+  });
+
+  it('N02/⑥ 在架构图里看 reads the architecture, switches the tab and lights the two Goals\' files', async () => {
+    const { user, sent } = await openDecide();
+    await screen.findByRole('group', { name: '要决定' });
+    await user.click(rowNamed('与目标 1 冲突'));
+    await user.click(cardButton('在架构图里看'));
+    await waitFor(() => expect(sent('architecture/read').length).toBeGreaterThan(0));
+    expect(await screen.findByText(/两个目标都要改：\d+ 个文件/)).toBeTruthy();
+  });
+
+  it('D04/Q7 a work line opens with lines/read by its key; going back stops reading it', async () => {
+    const { user, sent, router, host } = await openDecide();
+    await screen.findByRole('group', { name: '要决定' });
+    await user.click(within(document.querySelector('.rail') as HTMLElement).getByRole('button', { name: /Independent work ag2b-work/ }));
+    await waitFor(() => expect(sent('lines/read').length).toBeGreaterThan(0));
+    expect(sent('lines/read')[0]!.input).toEqual(expect.objectContaining({ key: expect.objectContaining({ sessionId: expect.stringMatching(/^session-551d/) }) }));
+    expect(router.state.location.search).toContain('lineSession=session-551d');
+    await user.click(await screen.findByRole('button', { name: /回到需要你决定/ }));
+    expect(await screen.findByRole('group', { name: '要决定' })).toBeTruthy();
+    await settle();
+    const reads = sent('lines/read').length;
+    const queues = sent('decisions/queue').length;
+    host.stream.emit({ name: 'change', id: 'c0000000200', data: { projectId: 'ag2b-collab-project', kinds: ['sessions', 'other'] } });
+    await waitFor(() => expect(sent('decisions/queue').length).toBeGreaterThan(queues));
+    await settle();
+    expect(sent('lines/read')).toHaveLength(reads);
+  });
+});

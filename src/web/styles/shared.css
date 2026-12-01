@@ -1,0 +1,57 @@
+/* Rules several boards carried in their own <style>, each with the same values (checked rule by rule against Main,
+   Plan, Decide, Done, Goals, Member, TaskMap and ArchOverview); one copy here, loaded right after kit.css. A rule only
+   one page has stays in that page's CSS. The boards' `.rail-archived` rules are not here: kit.css §18.4 has them with
+   the same values. */
+
+/* the page edge: every board's first rule (no browser margin around the shell, the dark ground behind it), the one
+   copy for every rebuilt page; only while a .kit page is mounted, so the Host gate's lines (not .kit, default
+   black text) keep the browser's white page. kit.css's body:has(.kit.t-light) still whitens the light theme. */
+body:has(.kit) { margin: 0; background: #1F1F1F; }
+
+/* a confirm or decision card's text box: its label above it, the box itself, its placeholder and focus ring
+   (Main, Decide, Member, TaskMap, ArchOverview) */
+.dc-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 18px; color: var(--text-3); }
+.dc-input { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 6px 10px; border-radius: 6px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--line-2); font-size: 13px; line-height: 20px; color: var(--text-strong); white-space: pre-wrap; }
+textarea.dc-input { min-height: 52px; }
+.dc-input::placeholder { color: var(--text-3); }
+.dc-input:focus-visible { box-shadow: inset 0 0 0 1px var(--text-3); }
+
+/* a card's tick list: the box, its row and its checkbox (Main, Plan, Decide) */
+.dc-checks { display: flex; flex-direction: column; gap: 2px; }
+.dc-check { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 20px; color: var(--text-2); cursor: pointer; }
+.dc-check input { margin: 0; width: 12px; height: 12px; flex: none; accent-color: var(--text-2); }
+
+/* the right panel's 任务图 thumbnail (decision 28; Main, Plan, Decide, Done, Goals) */
+.tp-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 18px; font-size: 12px; line-height: 18px; color: var(--text-3); }
+/* the hint stays on one line (cut only when the panel is narrower than the hint itself); 回到起点 wraps under it */
+.tp-bar .tp-hint { flex: 1 0 auto; max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-bar .tp-note { min-width: 0; flex: 1 1 auto; color: var(--text-2); }
+.tp-back { flex: none; font-size: 12px; white-space: nowrap; }
+.tp-view { position: relative; flex: none; }
+.tp-view.is-pan { flex: 1 1 0; min-height: 140px; overflow: hidden; touch-action: none; user-select: none; }
+/* nothing to pan: the viewport is as tall as the tree, so what follows it (the legend, a note) stays right under the tree */
+.tp-view.is-pan:not(.can-pan) { flex: none; overflow: visible; }
+.tp-view.can-pan { cursor: grab; }
+.tp-view.can-pan:active { cursor: grabbing; }
+/* a tree wider than the panel keeps its labels whole, so a sideways drag shows the rest of them */
+.tp-view.is-pan > .tree { width: max-content; min-width: 100%; }
+/* a node whose deeper levels are hidden says it can open: a folded row keeps its chevron (quiet), a comb square that
+   holds more has a short stub under it, as if its branch went on */
+.tp-view.is-pan .tr-lb.tp-more .tr-chev { opacity: .55; }
+.tp-view.is-pan .tr:hover .tr-lb.tp-more .tr-chev, .tp-view.is-pan .tr-lb.tp-more:focus-visible .tr-chev { opacity: 1; }
+.tp-view.is-pan .cc.tp-more > .sq::after { content: ""; position: absolute; left: calc(50% - .5px); top: calc(100% + 2px); height: 4px; border-left: 1px solid var(--tree); }
+
+/* the rail's work lines as two-line rows (decisions 25 and 30; the Member and Chain boards, the same values): the
+   counts on the label's line, a line's name on its first line (a narrow rail breaks after "执行者 ·", never inside the
+   task name), its word under it; the archived lines behind one bottom row, their names quiet; the page's own line is
+   the current row (decision 33, kit §19.1 lights it). Only these two pages: the other boards' rails keep their rows. */
+:where([data-page="member"], [data-page="chain"]) .rail-label .rl-n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+:where([data-page="member"], [data-page="chain"]) .row.wl-line { align-items: flex-start; padding-top: 3px; padding-bottom: 3px; }
+:where([data-page="member"], [data-page="chain"]) .row.wl-line .row-lead { height: 18px; align-items: center; }
+:where([data-page="member"], [data-page="chain"]) .row.wl-line .row-name { line-height: 18px; white-space: normal; word-break: keep-all; }
+:where([data-page="member"], [data-page="chain"]) .row.wl-line .row-sub { line-height: 16px; }
+:where([data-page="member"], [data-page="chain"]) .row.wl-arch .row-lead { color: var(--text-3); }
+:where([data-page="member"], [data-page="chain"]) .row.wl-arch .row-name { color: var(--text-2); }
+:where([data-page="member"], [data-page="chain"]) .row.is-arch .row-name { color: var(--text-3); }
+:where([data-page="member"], [data-page="chain"]) .rail .row.lv-line.is-current .row-sub { color: var(--text-2); }
+:where([data-page="member"], [data-page="chain"]) .rail .row.is-arch.is-current .row-name { color: var(--text-strong); }

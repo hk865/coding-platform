@@ -1,0 +1,21 @@
+# src/web/components/DecisionCard/：决定卡
+
+主对话的卡位、计划页、交付页的卡和“需要你决定”页中间的卡（共用组件规格 §14；kit.css `.decision/.dc-*`、`.opts/.opt*`）。同一套块，页面按卡的种类给哪些块就画哪些；字、灰不灰、提示由页面从 view-model 算好传进来，只有各板都一样的规则（详情的“收起详情 / 详情”、批注的“加批注（n）”、节点审核按钮的字和灰）在组件里。
+
+| 文件 | 负责什么 |
+| --- | --- |
+| `DecisionCard.tsx` | `DecisionCard`：卡头，然后是节点审核整块（`nodeReview`），或者标题、一行说明、选项、答复框、Main 的答复失败、详情、`children`（Decide 的步骤表单、交付页的挑选）、待落实的话、失败的字、卡脚。`placement`：`dock`（主对话、计划、交付，在输入框上面）答复框在选项前；`page`（Decide 中间）选项在答复框前、详情叫“详情”、卡脚的动作收进 `.dc-acts`。 |
+| `DecisionCardHead.tsx` | `DecisionCardHead`：方块、级别、路径按钮（在图上看；`off` 时灰、点了不动）、位次、Main 才有的“全部”链接、下一条、稍后处理（写的时候这两个等着）。 |
+| `DecisionOptions.tsx` | `DecisionOptions`：单选行，选中的展开“怎么做”，Decide 的推荐项带“推荐”。 |
+| `AnswerBox.tsx` | `AnswerBox`（答复框 `#dc-answer`、Decide 的提示、批注）和 `AnnotationBox`（每个对象一条批注；Decide 收在“加批注（n）/ 收起批注（n）”下面、一行框，Main 直接展开、两行框）。 |
+| `DecisionField.tsx` | `DecisionField`：卡里一个带标签的文本框（`.dc-field` + `.dc-input`，两行或一行）。没给 id 的用自己的 id，标签和框总是连着。Decide 的步骤表单也用它。 |
+| `DecisionFacts.tsx` | `DecisionFacts`：“详情 / 收起详情”和键值表；Decide 的文件名一个一行，通知行的“恢复”按钮（X9）。 |
+| `DecisionFoot.tsx` | `DecisionFoot`：问秘书在左（板上只灰着写“还没接通”的，如 Main 通知行的，页面不给就不画，裁定 9）；次要动作（描边）和主按钮在右；`off` 的按钮变淡、点了不动。`grouped`（Decide）时收进 `.dc-acts`，五个以上把主按钮提到单独一行；`step` 时换成 Decide 步骤的“返回”和确认。 |
+| `NodeReviewBody.tsx` | `NodeReviewBody`：节点审核（121-45、121-173）：改过的文件（点了看 Diff）、提交说明、退回去改和哪里不对、认可 / 通过并提交 / 提交中… / 再点一次，读失败的字和重试、回执读不到。按钮的字、灰和提示照 Main:4757-4795。 |
+| `node-review.ts` | `nodeReviewFactsOf`（纯函数）：从卡的 `nodeReview`、目标列表和上次发出的文件算出标题、说明行、每个文件的改动数和“目标 n 也在改”、全都干净没有、读没读到和为什么、提交说明的标签和秘书的草稿、下一个等审的、`taskRef` 和要报的已审文件（Main:4616-4685）。 |
+| `actions.ts` | 卡的写口，一个写一个 hook：`useAnswerCard`（答卡；冲突卡按目标顺序；待落实时交回同一个请求供“重试落实”重发）、`useCandidateWrite`（采用 / 放弃候选）、`useMarkSeen`（标为已读）、`useAskCard`（问秘书：在卡的那一轮上问，再读这一轮的回答）、`useNodeReviewWrite`（认可 / 通过并提交 / 退回重做；连接断了保留请求号，再点一次重发同一个命令）、`useSaveRule`（A3 存规则）、`useAttestCard`（认定结果未知的执行）、`useRecoverKnowledge`（X9 恢复一项）、`useWithdrawCheck`（主对话折叠行的“撤回”检查）。路由、输入、钉的版本和失败的字都照 `boot.ts`，字从 `api/error-text.ts` 取。每个 hook 是 api 的 `useCheckedWrite` 包一个自己的发送函数，给 `run`（返回 `{ok, value}` 或 `{ok:false, error}`）、`busy`、`failed`、`error`。失败的 `error` 是 `CardWriteError`：`message` 是卡上的字，节点审核的还带拒绝码 `code`（连接断了是空串）、git 拒绝的原话 `detail`、`reviewedElsewhere`（别处审过了，Main 写成对话里的一行）。成功后重读这个项目；说事实变了的拒绝也重读。 |
+| `queue.ts` | `useDecisionQueue(nav, scope, { tab, goalFilter, revision })`：主对话卡位和“需要你决定”页共用的决定队列读（照 `boot.ts` `readDecisionQueue`，lead 12-01 只留一份）。队列翻页到底是一个查询（待处理 = 要答复 + 请知悉，已处理 = 待落实 + 历史，选了目标就按目标筛）；由它引出的读各自缓存、并行（裁定 7）：别的目标的 `tasks/query`（显示的目标用导航读的）、候选的方案和事实、结构卡的批次文件、知识通知的位置和恢复项、“标为已读”钉的工作区版本（`revision: 'page'` 总读、失败算页面的；`'notices'` 有请知悉才读、失败记日志按 0，主对话）。细节读失败只是那张卡“暂时读不到”；队列、版本（页面等它时）和任务图失败交页面定（Decide 整页读失败，主对话没有卡）。给 `adaptDecide` 的队列一侧 `source`，加上 `loading`、`error`、`fetching`、`retry`。 |
+| `decision-card.css` | 只有 Decide 的卡用到的几条（Decide:32-47）：详情里的文件一个一行（只管卡自己的详情：`.decision .dc-facts > dd > .d-file`，目标页冲突卡 `.d-items` 里并排的文件不受影响）、`.dc-acts`、`.dc-step`、`.dc-row2`。`.dc-field/.dc-input/.dc-check*` 在 `styles/shared.css`。 |
+| `index.ts` | 对外导出，并引入 `decision-card.css`。 |
+
+不在这里：Decide 的步骤表单（重新入队、修复、记一笔、认定、延后、取消、恢复、继续、重新检查、撤回、存规则十几种）和它们改计划、返工的写（`requeueCard`、`reverifyCard`、`withdrawAndReverify`、`changeDisposition`、`addRepairTask`），要 Decide 读到的计划和任务行，归 Decide 页包；表单用这里的 `DecisionField`，放在卡的 `children` 里，按钮用卡脚的 `step`。灰着写“还没接通”的副动作不画（裁定 9）。

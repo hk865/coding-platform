@@ -169,6 +169,8 @@ export type DoneUsageSection = {
   rows: { who: string; tokens: number; complete: boolean }[];
   totalTokens: number;
   note: string;
+  /** The new page's head and note (ruling 9): only the connected token sum, without the unconnected requests and time. */
+  wired: { sum: string; note: string };
 };
 
 export type DoneDelivery = {
@@ -478,12 +480,10 @@ function usageSectionOf(source: DoneSource): DoneUsageSection {
     who, tokens: reading.tokens, complete: reading.complete,
   }));
   const totalTokens = rows.reduce((sum, row) => sum + row.tokens, 0);
-  const note = [
-    counted === 0 ? '没有计数的执行' : '',
-    uncounted > 0 ? String(uncounted) + ' 次执行没有计数' : '',
-    '请求数和工作时长没有读口，还没接通',
-  ].filter((part) => part !== '').join('；');
-  return { sum: '模型请求 — · ' + String(totalTokens) + ' token', rows, totalTokens, note };
+  const counts = [counted === 0 ? '没有计数的执行' : '', uncounted > 0 ? String(uncounted) + ' 次执行没有计数' : ''].filter((part) => part !== '');
+  const note = [...counts, '请求数和工作时长没有读口，还没接通'].join('；');
+  const tokens = String(totalTokens) + ' token';
+  return { sum: '模型请求 — · ' + tokens, rows, totalTokens, note, wired: { sum: tokens, note: counts.join('；') } };
 }
 
 function doneDelivery(source: DoneSource): DoneDelivery | null {

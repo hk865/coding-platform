@@ -34,7 +34,7 @@ describe('page states', () => {
     expect(host.stream.connections).toEqual([]);
     fail = false;
     await user.click(screen.getByRole('button', { name: '重试' }));
-    expect(await screen.findByRole('link', { name: '打开旧的主对话页' })).toHaveAttribute('href', '/workbench/Main.dc.html?goal=g1');
+    expect(await screen.findByText('秘书（主对话）')).toBeInTheDocument();
     await waitFor(() => expect(host.stream.connections).toEqual(['h0000000009']));
   });
 

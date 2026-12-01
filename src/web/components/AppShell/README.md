@@ -1,0 +1,12 @@
+# src/web/components/AppShell/：页面外框
+
+左栏 | 分隔 | 中栏 | 分隔 | 右栏 五列网格（kit.css §5、§15.1 和 ≤1240px 那条；共用组件规格 §1）。页面只往里塞左、中、右三块；主题、两栏宽度、右栏开合存在这个浏览器里（裁定 15），换页不变。
+
+| 文件 | 负责什么 |
+| --- | --- |
+| `AppShell.tsx` | `AppShell`：`page`（小写路由名）写成根元素的 `data-page`，页面 CSS 的 `:where([data-page="<路由名>"])` 前缀挂在外框上（裁定 14）；`variant` 是 `split`（可拖分隔：Main、Plan、Decide、Done；Goals 不给 `rail`，根类给 `gx`）或 `plain`（固定宽度：Member、Chain，Chain 根类给 `cx`）。外框画 `nav.rail`（`aria-label="项目、目标与工作线"`）、`main.main`、`aside.panel`（`panelLabel`），根元素是 `.kit`，按状态加 `t-light`、`no-panel`、`panel-max`、`is-dragging`，宽度写在 `--rail-w`、`--panel-w`（没拖过是 `initial`，用 CSS 的默认宽）。`usePanel` 给外框里的控件用：右栏显示没有、放大没有、开合（隐藏时也退出放大）、隐藏、打开（`show`：从中栏打开文件、Diff、目录时用，旧板的 `panel: true`）、放大。 |
+| `SplitHandle.tsx` | 外框内部的分隔（不对外导出），照画板 `axView` 的规则（Main:6910-6945）：左键拖（捕获指针）；聚焦后 ← → 移动分隔 16px、Shift 64px，Home 回默认，End 到上限，双击回默认；量外框宽度在指针、按键、聚焦时。左栏 180–360，默认 232（≤1240px 时 208）；右栏至少 360、最多“总宽 − 左栏 − 360”，默认 480（≤1240px 时 420）。右栏的分隔按 → 是往右移、右栏变窄（冻结原型和 Main、Plan、Decide、Done 的规则；Goals 的工作副本是反的，没有照它）。 |
+| `prefs.ts` | 本机偏好：`useTheme`（深浅和主题按钮的字“切换到浅色/深色”）、`usePanelShown`、`useWidth`、`useDensity`（对话的显示档，默认“标准”，有显示档菜单的页共用一个值）。存 localStorage，读写都包 try/catch；浏览器不让存时只在这个页签里记着。 |
+| `index.ts` | 对外导出 `AppShell`、`usePanel`、`useTheme`、`useDensity`。 |
+
+没有外框的整页（TaskMap、ArchOverview、Settings）自己的根元素用 `useTheme` 加 `t-light`。

@@ -59,6 +59,52 @@
 | `web/` | 新工作台前端（Vite + React，`docs/refactor/design/frontend-2026-11`）：入口、路由、api 层、样式；并存期旧 `ui/` 暂时依赖它 | [web/README.md](web/README.md) |
 | `web/api/` | 和 Host 打交道的一层：带类型的客户端、令牌、变化流和 ChangeHub、查询缓存和失效表、读写 hook、失败文字表（只有这一层碰 `fetch`） | [web/api/README.md](web/api/README.md) |
 | `web/components/` | 几页共用的组件；现在是页面状态小件（没连上、加载中、整页读失败、断流横条）和所有页面外面的 `HostGate` | [web/components/README.md](web/components/README.md) |
+| `web/components/AppShell/` | 页面外框：左栏、两条可拖分隔、中栏、右栏；主题、宽度、右栏开合存本机 | [web/components/AppShell/README.md](web/components/AppShell/README.md) |
+| `web/components/Button/` | 按钮一族：画板拼的类名改成 props | [web/components/Button/README.md](web/components/Button/README.md) |
+| `web/components/Icon/` | 按名字取的内联图标表（35 个） | [web/components/Icon/README.md](web/components/Icon/README.md) |
+| `web/components/StateSquare/` | 状态方块、点和状态字 | [web/components/StateSquare/README.md](web/components/StateSquare/README.md) |
+| `web/components/Menu/` | 按钮下的小菜单和菜单行 | [web/components/Menu/README.md](web/components/Menu/README.md) |
+| `web/components/Seg/` | 一排文字开关 | [web/components/Seg/README.md](web/components/Seg/README.md) |
+| `web/components/Tabs/` | 文字页签 | [web/components/Tabs/README.md](web/components/Tabs/README.md) |
+| `web/components/SearchField/` | 没有框的查找框（Esc 先清词再离开） | [web/components/SearchField/README.md](web/components/SearchField/README.md) |
+| `web/components/FullPageLink/` | “整页查看”路由链接 | [web/components/FullPageLink/README.md](web/components/FullPageLink/README.md) |
+| `web/components/HoverCard/` | 悬停信息卡和开关它的 hook | [web/components/HoverCard/README.md](web/components/HoverCard/README.md) |
+| `web/components/ConfirmCard/` | 就地确认卡和焦点规则 | [web/components/ConfirmCard/README.md](web/components/ConfirmCard/README.md) |
+| `web/components/Rail/` | 左栏和导航读（左栏、目标栏、自治档菜单共用） | [web/components/Rail/README.md](web/components/Rail/README.md) |
+| `web/components/CenterHead/` | 中栏页头的壳 | [web/components/CenterHead/README.md](web/components/CenterHead/README.md) |
+| `web/components/PageBar/` | 没有左栏的页的页条和“返回工作台” | [web/components/PageBar/README.md](web/components/PageBar/README.md) |
+| `web/components/ConvTabs/` | 对话 / 轨迹页签 | [web/components/ConvTabs/README.md](web/components/ConvTabs/README.md) |
+| `web/components/DensityMenu/` | 显示档位菜单 | [web/components/DensityMenu/README.md](web/components/DensityMenu/README.md) |
+| `web/components/ThemeToggle/` | 主题按钮 | [web/components/ThemeToggle/README.md](web/components/ThemeToggle/README.md) |
+| `web/components/PanelToggle/` | 右栏开合按钮 | [web/components/PanelToggle/README.md](web/components/PanelToggle/README.md) |
+| `web/components/GoalBar/` | 目标栏、三张确认卡和它们的写 | [web/components/GoalBar/README.md](web/components/GoalBar/README.md) |
+| `web/components/AutonomyMenu/` | 自治档菜单 | [web/components/AutonomyMenu/README.md](web/components/AutonomyMenu/README.md) |
+| `web/components/LineView/` | 线视图（只有一个，裁定 13）和按地址里的线读写的容器 | [web/components/LineView/README.md](web/components/LineView/README.md) |
+| `web/components/RunBlock/` | Run 步骤块、步骤行、每个 Run 自己读步骤；同路由多读的 useCoreQueries | [web/components/RunBlock/README.md](web/components/RunBlock/README.md) |
+| `web/components/Conversation/` | 对话里的小块：系统行、你的气泡和引用、回答、分隔、折叠行；对话滚动（裁定 16） | [web/components/Conversation/README.md](web/components/Conversation/README.md) |
+| `web/components/Composer/` | 各页的消息框：发送方式行、发给谁、关于哪张卡、引用到草稿的文件、框和发送；直接问秘书的框的发送 `useSubmitRequest`（主对话、目标页） | [web/components/Composer/README.md](web/components/Composer/README.md) |
+| `web/components/ModeSwitch/` | 盒形切换（问一问 / 直接干预；设置页的自动 / 出卡问我） | [web/components/ModeSwitch/README.md](web/components/ModeSwitch/README.md) |
+| `web/components/DecisionCard/` | 决定卡的各块、节点审核，和卡的写口；主对话和需要你决定页共用的决定队列读（`queue.ts`） | [web/components/DecisionCard/README.md](web/components/DecisionCard/README.md) |
+| `web/components/AuxPanel/` | 右栏：页签条、文件、文件页、命令、Diff，页面持有的右栏状态和连上读写的容器 | [web/components/AuxPanel/README.md](web/components/AuxPanel/README.md) |
+| `web/components/NodeDetail/` | 节点详情（主对话、需要你决定、任务图、计划、交付共用一份壳）、任务详情的 graph/detail 读 `readNodeDetail`、树上的详情和读回的叠加、右栏地图下和节点页的详情，和详情里一个路径怎么开 | [web/components/NodeDetail/README.md](web/components/NodeDetail/README.md) |
+| `web/components/MapToolbar/` | 地图工具条：树/大纲、查找、语义联系、图例、整页查看 | [web/components/MapToolbar/README.md](web/components/MapToolbar/README.md) |
+| `web/components/MapSearch/` | 地图查找框和结果 | [web/components/MapSearch/README.md](web/components/MapSearch/README.md) |
+| `web/components/MapThumb/` | 右栏的树和大纲、行、拖动和滚轮；地图上的字、悬停卡、依赖连线、点和固定、两张图的悬停和层级、graph/hover 的模块名 | [web/components/MapThumb/README.md](web/components/MapThumb/README.md) |
+| `web/components/MapLegend/` | 右栏地图的图例 | [web/components/MapLegend/README.md](web/components/MapLegend/README.md) |
+| `web/components/Crumbs/` | 地图的层级路径 | [web/components/Crumbs/README.md](web/components/Crumbs/README.md) |
+| `web/components/ScopeSwitch/` | 架构图的“当前工作 / 全部”和完整架构图链接 | [web/components/ScopeSwitch/README.md](web/components/ScopeSwitch/README.md) |
+| `web/pages/` | 重建后的十页，每页一个文件夹，路由懒加载；`rebuilt.ts` 是页面的唯一一张表（类型要求每个路由一行） | [web/pages/README.md](web/pages/README.md) |
+| `web/pages/Main/` | 主对话（`/workbench/main`）：左栏、页头、对话、方案卡、线视图、目标栏、卡位和节点审核卡、输入框、右栏地图、?review=1 和 #flow= | [web/pages/Main/README.md](web/pages/Main/README.md) |
+| `web/pages/TaskMap/` | 任务图整页（`/workbench/tasks`）：DAG、大纲、轨道和活动日历，右栏的“现在”列表和节点详情；这页的读写 hook 和页面模型 | [web/pages/TaskMap/README.md](web/pages/TaskMap/README.md) |
+| `web/pages/Plan/` | 计划页（`/workbench/plan`）：秘书主对话里的冲突卡、目标卡、方案卡和采用，中栏开线，右栏是已采用的计划和架构图 | [web/pages/Plan/README.md](web/pages/Plan/README.md) |
+| `web/pages/Decide/` | 需要你决定页（`/workbench/decide`）：队列、决定卡和步骤表单、问秘书、线视图、右栏地图；本页的读和改计划、返工的写 | [web/pages/Decide/README.md](web/pages/Decide/README.md) |
+| `web/pages/Settings/` | 设置页（`/workbench/settings`）：页面、按接口分的读、设置写状态机和三个项目写、四组区块、页内样式 | [web/pages/Settings/README.md](web/pages/Settings/README.md) |
+| `web/pages/Done/` | 交付页（`/workbench/done`）：一个目标的交付（验收要求与证据、改动的文件、没有做的、返工与接续、用量），请知悉卡的知道了 / 我要审查 / 有问题和问秘书，右栏是这个目标的任务图和架构图（当前工作 = 本目标改过的文件）和节点页 | [web/pages/Done/README.md](web/pages/Done/README.md) |
+| `web/pages/Member/` | 成员页（`/workbench/member`）：一条工作线的整页，共用线视图加本页的页签、职责和负责范围、接续说明、等回复卡、认定结果/重新启用/归档/换手；右栏工作记录（启动核对、按任务分组、详情）和改动 | [web/pages/Member/README.md](web/pages/Member/README.md) |
+| `web/pages/Chain/` | 执行链页（`/workbench/chain`）：一条工作线的执行链（尝试、接续说明、过程、检查轮）、轨迹和原始记录、任务条；读按接口并行，写用线视图的写口 | [web/pages/Chain/README.md](web/pages/Chain/README.md) |
+| `web/pages/Goals/` | 目标页（`/workbench/goals`）：顺序、冲突卡、记录和问秘书、右栏两张冲突图；`GoalsPage`、`queries`、`actions`、`pair` | [web/pages/Goals/README.md](web/pages/Goals/README.md) |
+| `web/pages/ArchOverview/` | 完整架构图（`/workbench/architecture`）：分层图和文件层、悬停卡、节点和连线详情、语义联系层、查找、只看当前工作、探索的停止和继续、再深一层、提交架构图和注记；本页的读写和一次画 | [web/pages/ArchOverview/README.md](web/pages/ArchOverview/README.md) |
+| `web/maps/` | 地图的布局纯函数（树、大纲、当前工作、右栏缩略图）；任务图整页的 DAG、轨道、活动日历和时间工具（dag/track/calendar/time）；架构图整页的分层布局和层内引用（arch-repo/arch-layout） | [web/maps/README.md](web/maps/README.md) |
 | `web/view-model/` | 路由返回值到页面数据的纯适配（原 `ui/adapters/`，新旧页面共用） | [web/view-model/README.md](web/view-model/README.md) |
 
 ## 要做什么 → 去哪里

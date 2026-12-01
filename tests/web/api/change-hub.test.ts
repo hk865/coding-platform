@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryObserver, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { createChangeHub, type PageVisibility } from '../../../src/web/api/change-hub.js';
+import { RouteError } from '../../../src/web/api/client.js';
 import type { ConnectStream, StreamEnd, StreamHandlers } from '../../../src/web/api/change-stream.js';
 import { queryAffected } from '../../../src/web/api/invalidation.js';
 import { createQueryClient } from '../../../src/web/api/query-client.js';
@@ -208,6 +209,24 @@ describe('query cache', () => {
     await tick(2_000);
     expect(reads.count).toBe(5);
     expect(queryClient.getQueryData(['core', 'p1', 'w1', 'goals/read', {}])).toBe(5);
+  });
+
+  it('F1b ②: a first read refused for good (not_found, forbidden) waits for 重试; refused over data it is read again in 2 s (catches a page asking for a missing file every 2 s, or shown data frozen on a refusal)', async () => {
+    const queryClient = createQueryClient();
+    for (const code of ['not_found', 'forbidden']) {
+      const key = qk.core(p1, 'goals/read', { code });
+      let refuse = true;
+      const reads = observe(queryClient, key, n => { if (refuse) throw new RouteError('goals/read', code, ''); return n; });
+      await tick(2_000);
+      expect(reads.count).toBe(1);
+      refuse = false;
+      await queryClient.refetchQueries({ queryKey: key });
+      expect(queryClient.getQueryData(key)).toBe(2);
+      refuse = true;
+      await queryClient.refetchQueries({ queryKey: key });
+      await tick(2_000);
+      expect(reads.count).toBe(4);
+    }
   });
 
   it('a composite page read is stale only for the projects and routes it read; before its first answer, for any notice', () => {

@@ -187,6 +187,10 @@ export type LvEntry = {
   /** Lead ruling 5 (sheet §2.6 `:324`): the line's attempt ordinal; null stays null, never a made-up 1. */
   task: string; taskName: string; att: number | null; seg: number; round: number;
   start: string; end: string; day: string; time: string; dur: string;
+  /** The weekday of `day`, from the real date ('' with no time). */
+  weekday: string;
+  /** Q13: the real instant (epoch ms) the record is ordered by; null with no time. */
+  ms: number | null;
   res: string; word: string; tx: string; label: string; gap: string;
   asker: string | null; steps: number; edits: number; checks: number;
   live: boolean;
@@ -197,6 +201,10 @@ export type LvEntry = {
 };
 export type LvAct = {
   id: string; start: string; day: string; time: string;
+  /** The weekday of `day`, from the real date ('' with no time). */
+  weekday: string;
+  /** Q13: the real instant (epoch ms); null with no time. */
+  ms: number | null;
   text: string; stage: 0 | 1 | 2; res: 'applied' | 'rejected' | null; why: string; reply: string;
   /** §2.8: the stored message's two words; only a line message has them. */
   replyWord?: string; wakeWord?: string;
@@ -615,11 +623,16 @@ export function receiptRowsOf(receipts: readonly MainNodeReceipt[] | undefined):
   });
 }
 
+const WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
 /** `lvView`'s day and time cells: `localShortAt` (the one stamp rule) split at
- * its space; `''` stays `''`. Decide's `timeOf` keeps the whole stamp or null. */
-function dayTimeOf(at: string): { day: string; time: string } {
+ * its space; `''` stays `''`. Decide's `timeOf` keeps the whole stamp or null.
+ * `weekday` is that local day's own (the board's `lvWeekday` took every day as 2026). */
+function dayTimeOf(at: string): { day: string; time: string; weekday: string; ms: number | null } {
   const text = at === '' ? '' : localShortAt(at);
-  return { day: text.slice(0, 5), time: text.slice(6) };
+  const ms = Date.parse(at);
+  return { day: text.slice(0, 5), time: text.slice(6), weekday: Number.isNaN(ms) ? '' : WEEKDAY[new Date(ms).getDay()] ?? '',
+    ms: Number.isNaN(ms) ? null : ms };
 }
 
 function runTx(status: string, outcome: string | null): string {
@@ -659,7 +672,7 @@ export function lvRecordOf(f: {
       entries.push({
         id: item.queryRunRef.runId, kind: 'query', task: taskId, taskName: line.title,
         att: line.attempt.ordinal, seg: 1, round: 0, start: item.startedAt === null ? '' : localShortAt(item.startedAt),
-        end: '', day: stamp.day, time: stamp.time, dur: '',
+        end: '', ...stamp, dur: '',
         res: item.outcome ?? item.phase, word: item.phase, tx: 'tx-plain',
         label: '只读咨询 · ' + item.phase + (item.outcome === null ? '' : ' · ' + item.outcome),
         gap: '', asker: null, steps: 0, edits: 0, checks: 0, live: false, runSteps: null,
@@ -675,7 +688,7 @@ export function lvRecordOf(f: {
     entries.push({
       id: item.runRef.runId, kind: 'run', task: item.task.taskId, taskName: line.title,
       att: line.attempt.ordinal, seg: 1, round: 0, start: item.startedAt === null ? '' : localShortAt(item.startedAt),
-      end: '', day: stamp.day, time: stamp.time, dur: runSteps === null ? '—' : '',
+      end: '', ...stamp, dur: runSteps === null ? '—' : '',
       res: item.outcome ?? item.status,
       word: runWordOf(item),
       tx: runTx(item.status, item.outcome), label: runSteps === null ? '' : runSteps.head,
@@ -701,7 +714,7 @@ export function lvRecordOf(f: {
     const flags = lineState === undefined ? null : messageFlagsOf(lineState);
     if (human && toLine) {
       const act: LvAct = {
-        id: message.ref.messageId, start: localShortAt(at), day: stamp.day, time: stamp.time,
+        id: message.ref.messageId, start: localShortAt(at), ...stamp,
         text, stage,
         res: rejectedAt !== null ? 'rejected' : appliedAt !== null ? 'applied' : null,
         /* SPEC-22: the message read has no rejection reason (only `rejectedAt`),
@@ -720,7 +733,7 @@ export function lvRecordOf(f: {
     }
     entries.push({
       id: message.ref.messageId, kind: 'talk', task: taskId, taskName: line.title,
-      att: 1, seg: 1, round: 0, start: localShortAt(at), end: '', day: stamp.day, time: stamp.time, dur: '',
+      att: 1, seg: 1, round: 0, start: localShortAt(at), end: '', ...stamp, dur: '',
       res: '', word: flags === null ? '' : flags.replyWord, tx: 'tx-plain', label: text, gap: '', asker: null,
       ...(flags === null ? {} : { wakeWord: flags.wakeWord }),
       steps: 0, edits: 0, checks: 0, live: false, runSteps: null,
@@ -734,13 +747,16 @@ export function lvRecordOf(f: {
     entries.push({
       id: copy.item.messageRef.messageId, kind: 'query', task: taskId, taskName: line.title,
       att: 1, seg: 1, round: 0, start: startedAt === null ? '' : localShortAt(startedAt), end: '',
-      day: stamp.day, time: stamp.time, dur: '', res: answer === '' ? 'pending' : 'answered',
+      ...stamp, dur: '', res: answer === '' ? 'pending' : 'answered',
       word: answer === '' ? '等待回答' : '已回答', tx: 'tx-plain', label: question || '咨询（只读副本）',
       gap: '', asker: null, steps: 0, edits: 0, checks: 0, live: false, runSteps: null,
     });
   }
-  entries.sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
-  acts.sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+  /* Q13 (Member spec, lead 12-01): the record keeps the real instants' order, not the shown 'MM-DD HH:mm' (a new
+     year, two rows in one minute); a row with no time stays first. */
+  const byTime = (a: { ms: number | null }, b: { ms: number | null }) => (a.ms ?? -Infinity) - (b.ms ?? -Infinity) || 0;
+  entries.sort(byTime);
+  acts.sort(byTime);
   const times = entries.map((entry) => entry.start).filter((value) => value !== '');
   return {
     entries, acts, segs: [], attempt: line.attempt.ordinal, sessions: 1,

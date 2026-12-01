@@ -261,6 +261,38 @@ export function goalControlTextOf(error: unknown): string {
   return writeTextOf(error);
 }
 
+/* The Goal bar's own sentences, word for word from boot.ts's writes (`shownGoalWrite`, `acceptPartial`,
+   `setGoalAutonomy`, `confirmCopy`), where they are written inline; the frozen old page keeps its own. */
+
+/** No shown Goal, or its revision or GoalPhase pin was not read: a control cannot be pinned. */
+export const NO_GOAL_STATE_TEXT = '暂时读不到目标状态，稍后再试。';
+
+/** A Goal that waits for another pins that Goal too; its graph could not be read. */
+export const PREVIOUS_GOAL_TEXT = '暂时读不到前一个目标的状态，稍后再试。';
+
+export function acceptPartialTextOf(error: unknown): string {
+  if (error instanceof RouteError && error.code === 'revision_conflict') return goalControlTextOf(error);
+  if (error instanceof RouteError && error.code === 'busy') {
+    switch (error.reason) {
+      case 'the Goal is paused; a Goal that is not active is not completed': return '目标已暂停，先继续再结束。';
+      case 'the Goal is cancelled; a Goal that is not active is not completed': return '目标已经取消，不能再结束。';
+      case 'the Goal is already completed for its active Plan': return '这个目标的活动计划已经记了结果，不用再结束。';
+    }
+    if (error.reason.startsWith('an execution is not settled yet:')) return '还有执行没停下，等它停下再结束。';
+  }
+  return writeTextOf(error);
+}
+
+export function autonomyTextOf(error: unknown): string {
+  if (error instanceof RouteError && error.code === 'revision_conflict') return '目标刚变过，已重新读取，请再选一次。';
+  return writeTextOf(error);
+}
+
+export function copyConfirmTextOf(error: unknown): string {
+  if (error instanceof RouteError && error.code === 'revision_conflict') return '原目标刚变过，已重新读取，请再确认一次。';
+  return writeTextOf(error);
+}
+
 /** K3 L7: the unknown-call review's refusals; everything else keeps `writeTextOf`. */
 export function reviewWriteTextOf(error: unknown): string {
   if (error instanceof RouteError) {
@@ -349,4 +381,10 @@ const READ_ERROR_TEXT: Record<string, string> = {
 export function pageTextOf(error: unknown): string {
   const code = error instanceof RouteError ? error.code : '';
   return READ_ERROR_TEXT[code] ?? '读取失败。';
+}
+
+/** A read or write failure the page does not show in full goes to the console (route, code, reason). */
+export function logReadError(error: unknown): void {
+  if (error instanceof RouteError) console.error(error.route, error.code, error.reason);
+  else console.error(error);
 }

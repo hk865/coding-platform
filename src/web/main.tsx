@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRuntime } from './api/runtime.js';
 import { App } from './App.js';
 import './styles/kit.css';
+import './styles/shared.css';
 
 const runtime = createBrowserRuntime(document);
 const root = document.getElementById('root');

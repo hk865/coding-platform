@@ -15,9 +15,10 @@ export function NotConnected() {
   );
 }
 
-/** A read with nothing to show yet; never drawn as "empty" (ruling 10). */
-export function PageLoading() {
-  return <p className="empty" role="status">正在读取…</p>;
+/** A read with nothing to show yet; never drawn as "empty" (ruling 10). A page may keep its board's own words
+ * (Settings: 正在读设置…). */
+export function PageLoading({ text = '正在读取…' }: { text?: string }) {
+  return <p className="empty" role="status">{text}</p>;
 }
 
 /** The page's first read failed: the code table's text and a "重试" button. */

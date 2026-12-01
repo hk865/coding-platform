@@ -1310,52 +1310,46 @@
       "note": "communication split P1 internal owner, no production caller yet; its callers (the dispatch_task, request_stop, hold_claim and release_hold tools, the action_release card adapter, the goal loop settle step, startup reconcile delivering the stop) come with decision 121-153 P2"
     },
     {
-      "file": "src/web/api/hooks.ts",
-      "name": "useCoreQuery",
+      "file": "src/web/components/StateSquare/StateDot.tsx",
+      "name": "StateDotProps",
       "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+      "note": "shared component of the new workbench (frontend-2026-11 package S0, shared-components spec §1, §7, §8, §15), built before its users: the pages render it from frontend-2026-11 package P1 on"
     },
     {
-      "file": "src/web/api/hooks.ts",
-      "name": "useSettingsQuery",
+      "file": "src/web/components/StateSquare/StateDot.tsx",
+      "name": "StateDot",
       "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+      "note": "shared component of the new workbench (frontend-2026-11 package S0, shared-components spec §1, §7, §8, §15), built before its users: the pages render it from frontend-2026-11 package P1 on"
     },
     {
-      "file": "src/web/api/hooks.ts",
-      "name": "recordingClient",
+      "file": "src/web/components/StateSquare/StateWord.tsx",
+      "name": "StateWordKey",
       "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+      "note": "shared component of the new workbench (frontend-2026-11 package S0, shared-components spec §1, §7, §8, §15), built before its users: the pages render it from frontend-2026-11 package P1 on"
     },
     {
-      "file": "src/web/api/hooks.ts",
-      "name": "usePageQuery",
+      "file": "src/web/components/StateSquare/StateWord.tsx",
+      "name": "StateWordProps",
       "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+      "note": "shared component of the new workbench (frontend-2026-11 package S0, shared-components spec §1, §7, §8, §15), built before its users: the pages render it from frontend-2026-11 package P1 on"
     },
     {
-      "file": "src/web/api/hooks.ts",
-      "name": "GraphWriteVars",
+      "file": "src/web/components/StateSquare/StateWord.tsx",
+      "name": "StateWord",
       "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+      "note": "shared component of the new workbench (frontend-2026-11 package S0, shared-components spec §1, §7, §8, §15), built before its users: the pages render it from frontend-2026-11 package P1 on"
     },
     {
-      "file": "src/web/api/hooks.ts",
-      "name": "useGraphWrite",
+      "file": "src/web/maps/thumb.ts",
+      "name": "thumbHitSquare",
       "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+      "note": "map layout pure function of the new workbench (components.md §12, merged from the boards' copies), built before its users: the map components MapThumb and TreeRow of frontend-2026-11 package S2 and the right panel of frontend-2026-11 package S5 call it, then the task-map and architecture pages of frontend-2026-11 package P1"
     },
     {
-      "file": "src/web/api/hooks.ts",
-      "name": "usePlainWrite",
+      "file": "src/web/components/Conversation/Separators.tsx",
+      "name": "DayLine",
       "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
-    },
-    {
-      "file": "src/web/api/hooks.ts",
-      "name": "useSettingsWrite",
-      "reason": "kept-for",
-      "note": "api-layer hook of the new workbench (frontend foundation F1, foundation.md §3.8), built before its users: the pages read and write through it from frontend-2026-11 package S1 (shell) and P1 (main-path pages) on"
+      "note": "shared component of the new workbench (frontend-2026-11 package S4, shared-components spec §9), built before its users: Main, Plan and Decide render it from frontend-2026-11 package P1 on, Done, Member, Chain and Goals from P2"
     }
   ]
 }
