@@ -1,4 +1,5 @@
 import { Fragment, type CSSProperties } from 'react';
+import { px, scalePx, useUiScale } from '../AppShell/index.js';
 
 export type HoverCardRow = {
   k: string;
@@ -36,12 +37,16 @@ export type HoverCardProps = {
 
 /**
  * The hover information card (kit.css §11 `.hcard`): only what the page has already read, nothing is fetched for it.
- * It appears after a short CSS delay, never takes the pointer, and is a `tooltip`.
+ * It appears after a short CSS delay, never takes the pointer, and is a `tooltip`. A map card's place is the 13px
+ * design's px (the layout code's), drawn at the 字号 scale with the card's own 272px width.
  */
 export function HoverCard({ name, lead, state, rows, items, hint, placement, dlClass }: HoverCardProps) {
+  const scale = useUiScale();
   const cls = 'hcard' + (placement.kind === 'rail' ? ' lv-card' + (placement.up ? ' is-up' : '') : '');
   const style: CSSProperties | undefined = placement.kind !== 'map' ? undefined
-    : { left: `clamp(0px, ${String(placement.x)}px, calc(100% - 272px))`, top: placement.top, bottom: placement.bottom };
+    : { left: `clamp(0px, ${px(placement.x, scale)}, calc(100% - ${px(272, scale)}))`,
+      top: placement.top === undefined ? undefined : scalePx(placement.top, scale),
+      bottom: placement.bottom === undefined ? undefined : scalePx(placement.bottom, scale) };
   return (
     <div className={cls} style={style} role="tooltip">
       <div className="hc-head">

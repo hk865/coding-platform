@@ -1,4 +1,5 @@
 import { type RefObject, type SyntheticEvent } from 'react';
+import { px, scalePath, uiScale, useUiScale } from '../../components/AppShell/index.js';
 import { pathOf, type DagGraph, type Layout } from '../../maps/dag.js';
 import { timeText } from '../../maps/time.js';
 import type { TaskMapData } from '../../view-model/task-map.js';
@@ -44,6 +45,8 @@ function DagLegend() {
 
 /** The DAG (decision 26): tools, legend, nodes and lines, the 未排定 band and the dropped list (TaskMap.dc.html:160-274). */
 export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked, st, selRef, scrollRef, visible, on }: DagProps) {
+  /* the layout is the 13px design's px; nodes, edges and the canvas are drawn at the 字号 scale (TmCard scales its own) */
+  const scale = useUiScale();
   const selN = st.sel ? tree.byId.get(st.sel) : undefined;
   const sel = selN ? st.sel : null;
   const selTask = selN?.kind === 'task';
@@ -121,7 +124,7 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
   const critNote = !st.crit ? '到目标验收最长的一串没完成的依赖' : !cp.list.length ? '到目标验收没有没完成的依赖'
     : '还有 ' + cp.list.length + ' 个没完成的任务连成一串：' + cp.list.map(nameOf).join(' → ');
   const node = (n: (typeof nodes)[number], key: string) => (
-    <button key={n.id} className={n.cls} type="button" style={{ left: n.x + 'px', top: n.y + 'px' }} ref={n.id === sel ? selRef : undefined}
+    <button key={n.id} className={n.cls} type="button" style={{ left: px(n.x, scale), top: px(n.y, scale) }} ref={n.id === sel ? selRef : undefined}
       onClick={() => on.pick(n.id)} onDoubleClick={() => on.pin(n.id)} onMouseEnter={(e) => on.hover(key + n.id, e)} onMouseLeave={on.unhover}
       onFocus={(e) => on.hover(key + n.id, e)} onBlur={on.unhover} aria-label={n.tip}>
       <span className={n.sq} aria-hidden="true"></span><span className="dg-name">{n.name}</span>
@@ -139,11 +142,11 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
       </div>
       {st.legend ? <DagLegend /> : null}
       <div className="dg-scroll" ref={scrollRef}>
-        <div className={'dg' + (focus ? ' focus' : '') + (S.live ? '' : ' is-replay')} style={{ width: w + 'px', height: h + 'px' }}>
+        <div className={'dg' + (focus ? ' focus' : '') + (S.live ? '' : ' is-replay')} style={{ width: px(w, scale), height: px(h, scale) }}>
           {edges.map((e) => (
-            <svg key={e.key} className={e.cls} style={{ left: e.x + 'px', top: e.y + 'px', width: e.w + 'px', height: e.h + 'px' }} aria-hidden="true">
-              <path className="ln" d={e.d}></path>
-              <path className="hit" d={e.d} onMouseEnter={() => on.hoverEdge(e.key)} onMouseLeave={on.unhoverEdge}></path>
+            <svg key={e.key} className={e.cls} style={{ left: px(e.x, scale), top: px(e.y, scale), width: px(e.w, scale), height: px(e.h, scale) }} aria-hidden="true">
+              <path className="ln" d={scalePath(e.d, scale)}></path>
+              <path className="hit" d={scalePath(e.d, scale)} onMouseEnter={() => on.hoverEdge(e.key)} onMouseLeave={on.unhoverEdge}></path>
             </svg>
           ))}
           {nodes.map((n) => node(n, 'n:'))}
@@ -152,7 +155,7 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
         {band.length > 0 ? (
           <div className="dg-band" aria-label="未排定">
             <p className="dg-band-h">未排定 {band.length} · 没有依赖、也没有验收条件的未来意图，不算起点；有了依赖或验收条件才进图</p>
-            <div className={'dg dg-band-area' + (focus ? ' focus' : '')} style={{ height: Math.ceil(band.length / COLS) * 26 + 'px' }}>
+            <div className={'dg dg-band-area' + (focus ? ' focus' : '')} style={{ height: px(Math.ceil(band.length / COLS) * 26, scale) }}>
               {band.map((n) => node(n, 'band:'))}
               {shownBand ? <TmCard {...shownBand} style={shownBand.style} /> : null}
             </div>
@@ -179,11 +182,12 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
   );
 }
 
+/** The canvas's visible span (for a card's side), in the 13px design's px. */
 export function dagMeasure(event: SyntheticEvent<HTMLElement>): { visTop: number; visBottom: number } | null {
   try {
     const dg = event.currentTarget.closest('.dg'); const sc = event.currentTarget.closest('.dg-scroll');
     if (!dg || !sc) return null;
-    const a = dg.getBoundingClientRect(); const b = sc.getBoundingClientRect();
-    return { visTop: b.top - a.top, visBottom: b.bottom - a.top };
+    const a = dg.getBoundingClientRect(); const b = sc.getBoundingClientRect(); const s = uiScale();
+    return { visTop: (b.top - a.top) / s, visBottom: (b.bottom - a.top) / s };
   } catch { return null; }
 }

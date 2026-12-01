@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useRereadError, useStreamStatus } from '../../api/hooks.js';
-import { useTheme } from '../../components/AppShell/index.js';
+import { uiScale, useRootFontSize, useTheme } from '../../components/AppShell/index.js';
 import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
 import { ThemeToggle } from '../../components/ThemeToggle/index.js';
@@ -76,6 +76,7 @@ export function TaskMapPage() {
   const actions = useTaskMapActions(reads.data, reads.goalRef);
   const navigate = useNavigate();
   const { theme } = useTheme();
+  useRootFontSize();
   const staleText = connectionNoteText(useStreamStatus(), useRereadError());
   const stopFocus = useConfirmFocus();
   const dispFocus = useConfirmFocus();
@@ -429,7 +430,8 @@ function ReadyPage(p: ReadyProps) {
           set({ wlDay: k, wlCell: null, wHover: null, t: clampFor('all', null, k) });
         },
         hover: (key, event) => {
-          if (key.startsWith('b:') && event) { const sc = event.currentTarget.closest('.wl-scroll'); p.laneScroll.current = sc ? sc.scrollTop : 0; }
+          /* the lane list's scroll, in the 13px design's px like the card's place it shifts */
+          if (key.startsWith('b:') && event) { const sc = event.currentTarget.closest('.wl-scroll'); p.laneScroll.current = sc ? sc.scrollTop / uiScale() : 0; }
           set((prev) => (prev.wHover === key ? {} : { wHover: key }));
         },
         unhover: () => set((prev) => (prev.wHover ? { wHover: null } : {})),

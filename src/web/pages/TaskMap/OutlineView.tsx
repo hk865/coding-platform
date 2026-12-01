@@ -1,4 +1,5 @@
 import { useMemo, type SyntheticEvent } from 'react';
+import { scalePath, uiScale, useUiScale } from '../../components/AppShell/index.js';
 import { flatOutline } from '../../maps/flat-outline.js';
 import { posMap, posOf, type NodePos } from '../../maps/positions.js';
 import type { MapRowOptions } from '../../maps/rows.js';
@@ -74,6 +75,8 @@ function rowRelPath(a: NodePos & { row: true }, b: NodePos & { row: true }, lane
 
 /** 大纲 (TaskMap.dc.html:284-345, `outlineVals`): Goal → Stage → Task, today's states; replay lives in the DAG and 轨道. */
 export function OutlineView({ tree, data, card: cardCtx, st, note, measured, selRef, on }: OutlineProps) {
+  /* the layout is the 13px design's px; the dependency line is drawn at the 字号 scale (TmCard scales its own) */
+  const scale = useUiScale();
   const { byId, root } = tree;
   const sel = st.sel && byId.has(st.sel) ? st.sel : null;
   const goalSt = data.goal.st;
@@ -131,7 +134,7 @@ export function OutlineView({ tree, data, card: cardCtx, st, note, measured, sel
     const a = posOf(pmap, tree, isDep ? st.relHover : selN.id); const b = posOf(pmap, tree, isDep ? selN.id : st.relHover);
     if (a && b && a !== b && a.row && b.row) {
       const p = rowRelPath(a, b, ROW_END + 18);
-      relLine = <svg className="deps" aria-hidden="true"><path className="dl" d={p.d}></path><path className="dl" d={p.head}></path></svg>;
+      relLine = <svg className="deps" aria-hidden="true"><path className="dl" d={scalePath(p.d, scale)}></path><path className="dl" d={scalePath(p.head, scale)}></path></svg>;
     }
   }
   const pending = typeof data.pendingSourceRequests === 'number' && data.pendingSourceRequests > 0
@@ -187,11 +190,12 @@ function OutlineLegend() {
   );
 }
 
+/** The tree's width and the canvas's visible span (for a card's side), in the 13px design's px. */
 export function outlineMeasure(event: SyntheticEvent<HTMLElement>): { treeW: number; visTop: number; visBottom: number } | null {
   try {
     const tr = event.currentTarget.closest('.tree'); const cv = event.currentTarget.closest('.tm-canvas');
     if (!tr || !cv) return null;
-    const t = tr.getBoundingClientRect(); const c = cv.getBoundingClientRect();
-    return { treeW: t.width, visTop: c.top - t.top, visBottom: c.bottom - t.top };
+    const t = tr.getBoundingClientRect(); const c = cv.getBoundingClientRect(); const s = uiScale();
+    return { treeW: t.width / s, visTop: (c.top - t.top) / s, visBottom: (c.bottom - t.top) / s };
   } catch { return null; }
 }

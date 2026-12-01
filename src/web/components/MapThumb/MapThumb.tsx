@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { px, scalePath, useUiScale } from '../AppShell/index.js';
 import type { MapRow } from '../../maps/rows.js';
 import type { ThumbBar } from '../../maps/thumb.js';
 import { TreeRow, type TreeRowHandlers } from './TreeRow.js';
@@ -26,8 +27,12 @@ export type MapThumbProps = {
   on: TreeRowHandlers;
 };
 
-/** The right panel's map (Main.dc.html:1740-1823): the tree or outline rows in a viewport that may drag and scroll. */
+/**
+ * The right panel's map (Main.dc.html:1740-1823): the tree or outline rows in a viewport that may drag and scroll.
+ * `view` and the lines are the 13px design's px; they are drawn at the 字号 scale (the rows are rem in the CSS).
+ */
 export function MapThumb({ rows, treeClass, view, pan, bar, rel, arcs = [], semOf, card, on }: MapThumbProps) {
+  const scale = useUiScale();
   return (
     <>
       {bar?.show ? (
@@ -39,11 +44,11 @@ export function MapThumb({ rows, treeClass, view, pan, bar, rel, arcs = [], semO
         </div>
       ) : null}
       <div className={view.cls} {...pan}>
-        <div className={treeClass} style={{ left: view.x + 'px', top: view.y + 'px' }}>
+        <div className={treeClass} style={{ left: px(view.x, scale), top: px(view.y, scale) }}>
           {rows.map((r) => <TreeRow key={r.id} row={r} sem={semOf?.(r.id)} on={on} />)}
-          {rel ? <svg className="deps" aria-hidden="true"><path className="dl" d={rel.d} /><path className="dl" d={rel.head} /></svg> : null}
+          {rel ? <svg className="deps" aria-hidden="true"><path className="dl" d={scalePath(rel.d, scale)} /><path className="dl" d={scalePath(rel.head, scale)} /></svg> : null}
           {arcs.map((sa, i) => (
-            <svg key={i} className={'deps ov-sem sem-arc' + sa.cls} aria-hidden="true"><path className="ln" d={sa.d} /><path className="hd" d={sa.head} /></svg>
+            <svg key={i} className={'deps ov-sem sem-arc' + sa.cls} aria-hidden="true"><path className="ln" d={scalePath(sa.d, scale)} /><path className="hd" d={scalePath(sa.head, scale)} /></svg>
           ))}
         </div>
         {card}

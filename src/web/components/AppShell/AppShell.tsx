@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { usePanelShown, useTheme, useWidth } from './prefs.js';
+import { usePanelShown, useRootFontSize, useTheme, useUiScale, useWidth } from './prefs.js';
+import { px } from './scale.js';
 import { SplitHandle } from './SplitHandle.js';
 
 export type PanelState = {
@@ -41,19 +42,22 @@ export type AppShellProps = {
 };
 
 const RAIL_RANGE = [180, 360] as const;
-/** The CSS widths: 232 / 480, and 208 / 420 at ≤ 1240px (kit.css §15.1 and the ≤ 1240px rule). */
+/** The CSS widths: 232 / 480, and 208 / 420 at ≤ 1240px (kit.css §15.1 and the ≤ 1240px rule: the window's real px). */
 const railDefault = (total: number) => (total <= 1240 ? 208 : 232);
 const panelDefault = (total: number) => (total <= 1240 ? 420 : 480);
-const px = (width: number | null) => (width === null ? 'initial' : String(width) + 'px');
+const widthCss = (width: number | null, scale: number) => (width === null ? 'initial' : px(width, scale));
 
 /**
  * The page frame (kit.css §5 and §15.1): rail | divider | centre | divider | panel. Pages put in the three blocks;
  * the frame keeps the theme, the two widths and whether the panel is shown in this browser (ruling 15), so they
  * stay the same from page to page. The rail may take 180–360px; the panel at least 360px and all but 360px of the
- * centre.
+ * centre. Widths are the 13px design's px: the 字号 scale (layout 121-176) multiplies them into the page, and the shell
+ * puts the 字号 on `<html>`.
  */
 export function AppShell({ variant, rail, centre, panel, panelLabel, className, page }: AppShellProps) {
   const { theme } = useTheme();
+  const scale = useUiScale();
+  useRootFontSize();
   const [shown, setShown] = usePanelShown();
   const [railWidth, setRailWidth] = useWidth('rail');
   const [panelWidth, setPanelWidth] = useWidth('panel');
@@ -80,13 +84,14 @@ export function AppShell({ variant, rail, centre, panel, panelLabel, className, 
 
   const panelRange = (width: number) => {
     const railNow = hasRail ? railWidth ?? railDefault(width) : 0;
-    return [360, Math.max(360, width - railNow - 360)] as const;
+    return [360, Math.max(360, width / scale - railNow - 360)] as const;
   };
   const handle = (side: 'rail' | 'panel') => (
     <SplitHandle
       side={side}
       value={side === 'rail' ? railWidth : panelWidth}
       total={total}
+      scale={scale}
       range={side === 'rail' ? () => RAIL_RANGE : panelRange}
       defaultOf={side === 'rail' ? railDefault : panelDefault}
       onChange={side === 'rail' ? setRailWidth : setPanelWidth}
@@ -98,7 +103,7 @@ export function AppShell({ variant, rail, centre, panel, panelLabel, className, 
   const rootClass = ['kit', hasRail ? 'app' : '', className ?? '', split ? 'is-split' : '', theme === 'light' ? 't-light' : '',
     shown ? '' : 'no-panel', split && max ? 'panel-max' : '', dragging ? 'is-dragging' : ''].filter((name) => name !== '').join(' ');
   const style = split
-    ? ({ ...(hasRail ? { '--rail-w': px(railWidth) } : {}), '--panel-w': px(panelWidth) } as CSSProperties)
+    ? ({ ...(hasRail ? { '--rail-w': widthCss(railWidth, scale) } : {}), '--panel-w': widthCss(panelWidth, scale) } as CSSProperties)
     : undefined;
 
   return (

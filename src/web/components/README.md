@@ -5,7 +5,7 @@
 | 文件夹 | 组件 | 做什么 | props 要点 |
 | --- | --- | --- | --- |
 | `status/` | `NotConnected`、`PageLoading`、`PageReadError`、`ConnectionNote`、`HostGate` | 没连上、加载中、整页读失败、断流横条，和所有页面外面的门。见 [status/README.md](status/README.md)。 | |
-| `AppShell/` | `AppShell`、`usePanel`、`useTheme`、`useDensity` | 页面外框：左栏、两条可拖分隔、中栏、右栏；主题、宽度、右栏开合、对话的显示档存本机。见 [AppShell/README.md](AppShell/README.md)。 | `variant`（split/plain）、`rail?`、`centre`、`panel`、`panelLabel`、`className?`（`cx`、`gx`） |
+| `AppShell/` | `AppShell`、`usePanel`、`useTheme`、`useDensity`、`useFontSize`、`useUiScale`、`useRootFontSize`，换算 `px`/`scalePx`/`scaleStyle`/`scalePath` | 页面外框：左栏、两条可拖分隔、中栏、右栏；主题、宽度、右栏开合、对话的显示档、字号存本机；字号派生的界面比例和页面边界的换算。见 [AppShell/README.md](AppShell/README.md)。 | `variant`（split/plain）、`rail?`、`centre`、`panel`、`panelLabel`、`className?`（`cx`、`gx`） |
 | `Button/` | `Button`、`buttonClass` | 按钮一族，类名规则做成 props。见 [Button/README.md](Button/README.md)。 | `size`（md/sm/xs）、`kind`（plain/line/primary/text/icon）、`busy`、`icon?`；其余照原生 `<button>` |
 | `Icon/` | `Icon`、`ICONS` | 按名字取的内联图标，35 个形状。见 [Icon/README.md](Icon/README.md)。 | `name`、`size`（md/sm/xs）、`className?` |
 | `StateSquare/` | `StateSquare`、`StateDot`、`StateWord` | 状态方块、点、状态字（只用颜色和填充）。见 [StateSquare/README.md](StateSquare/README.md)。 | `state`、`size?`；`tx` |

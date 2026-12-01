@@ -5,9 +5,9 @@
    its files side by side in `.d-items`) is left as the board drew it. */
 .decision .dc-facts > dd > .d-file { display: flex; }
 .decision .dc-facts > dd > .d-file + .d-file { margin-top: 2px; }
-.dc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.dc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.375rem; margin-left: auto; }
 .dc-acts .dc-primary-row { display: contents; }
 .dc-acts.dc-acts-many .dc-primary-row { order: -1; flex: 0 0 100%; display: flex; justify-content: flex-end; }
-.dc-step { display: flex; flex-direction: column; gap: 10px; }
-.dc-row2 { display: flex; align-items: center; gap: 10px; }
-.dc-row2 .dc-input { width: 96px; flex: none; }
+.dc-step { display: flex; flex-direction: column; gap: 0.625rem; }
+.dc-row2 { display: flex; align-items: center; gap: 0.625rem; }
+.dc-row2 .dc-input { width: 6rem; flex: none; }

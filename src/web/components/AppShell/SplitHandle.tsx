@@ -6,8 +6,10 @@ export type SplitHandleProps = {
   side: SplitSide;
   /** The width set by hand, or null for the CSS width of the window size. */
   value: number | null;
-  /** The shell's width as last measured (1440 until a divider is touched). */
+  /** The shell's width as last measured (1440 until a divider is touched), in the page's real px. */
   total: number;
+  /** The 字号 scale: `value` and the range are the 13px design's px, a pointer moves real px. */
+  scale: number;
   /** The smallest and largest width for a shell this wide. */
   range(total: number): readonly [number, number];
   /** The CSS width for a shell this wide (what null means). */
@@ -25,7 +27,7 @@ const clamp = (value: number, [min, max]: readonly [number, number]) => Math.rou
  * width), End (the largest width); a double click also goes back. ← and → move the divider, so on the right panel's
  * divider → makes the panel narrower. The shell's real width comes with every pointer, key or focus event.
  */
-export function SplitHandle({ side, value, total, range, defaultOf, onChange, onMeasure, onDragging }: SplitHandleProps) {
+export function SplitHandle({ side, value, total, scale, range, defaultOf, onChange, onMeasure, onDragging }: SplitHandleProps) {
   const [drag, setDrag] = useState<{ x: number; width: number; total: number } | null>(null);
   const dir = side === 'rail' ? 1 : -1;
   const measure = (event: SyntheticEvent<HTMLElement>) => {
@@ -42,7 +44,7 @@ export function SplitHandle({ side, value, total, range, defaultOf, onChange, on
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (drag === null) return;
-    onChange(clamp(drag.width + dir * (event.clientX - drag.x), range(drag.total)));
+    onChange(clamp(drag.width + dir * (event.clientX - drag.x) / scale, range(drag.total)));
   };
   const up = () => {
     if (drag === null) return;

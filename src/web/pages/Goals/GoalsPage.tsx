@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AppShell, usePanel } from '../../components/AppShell/index.js';
-import { useWidth } from '../../components/AppShell/prefs.js';
+import { useUiScale, useWidth } from '../../components/AppShell/prefs.js';
 import { AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type FileQuote } from '../../components/AuxPanel/index.js';
 import { Composer } from '../../components/Composer/index.js';
 import { AgentProse, SysLine, UserBubble } from '../../components/Conversation/index.js';
@@ -163,11 +163,14 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
   );
 }
 
-/** The panel's text width (GB:1929): the panel, or the whole page while 放大, less its padding. */
+/** The panel's text width (GB:1929): the panel, or the whole page while 放大, less its padding; in the 13px design's
+ * px (the window divided by the 字号 scale; the ≤ 1240 rule reads the window itself, like the CSS). */
 function useAvail(max: boolean): number {
   const [width] = useWidth('panel');
+  const scale = useUiScale();
   const total = typeof window === 'undefined' ? 1440 : window.innerWidth;
-  return (max ? total : Math.min(width ?? (total <= 1240 ? 420 : 480), total - 360)) - 40;
+  const room = total / scale;
+  return (max ? room : Math.min(width ?? (total <= 1240 ? 420 : 480), room - 360)) - 40;
 }
 
 function GoalsPanel({ read, ui, set, md, aux, goal }: PartProps) {

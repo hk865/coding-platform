@@ -55,6 +55,7 @@
 | `core/work-graph/views/` | 只读投影：工作线、图、轨道、活动、决定队列与请知悉 | [core/work-graph/views/README.md](core/work-graph/views/README.md) |
 | `core/workspace/` | 文件/Git/源码捕获、路径边界、TS/Python/C++ 索引 | [core/workspace/README.md](core/workspace/README.md) |
 | `web/` | 新工作台前端（Vite + React，`docs/refactor/design/frontend-2026-11`）：入口、路由、api 层、样式；2026-12 切换后旧画板运行时 `ui/` 已删（裁定 22） | [web/README.md](web/README.md) |
+| `web/`（尺寸） | 尺寸跟着字号走：CSS 写 rem（1rem = 16px 在字号 13），JS 布局按 13px 设计稿算、在页面边界乘除比例（决定 121-176，见 `src/web/styles/README.md`）。 | [web/styles/README.md](web/styles/README.md) |
 | `web/api/` | 和 Host 打交道的一层：带类型的客户端、令牌、变化流和 ChangeHub、查询缓存和失效表、读写 hook、失败文字表（只有这一层碰 `fetch`） | [web/api/README.md](web/api/README.md) |
 | `web/components/` | 几页共用的组件；现在是页面状态小件（没连上、加载中、整页读失败、断流横条）和所有页面外面的 `HostGate` | [web/components/README.md](web/components/README.md) |
 | `web/components/AppShell/` | 页面外框：左栏、两条可拖分隔、中栏、右栏；主题、宽度、右栏开合存本机 | [web/components/AppShell/README.md](web/components/AppShell/README.md) |

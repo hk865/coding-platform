@@ -37,7 +37,8 @@ Vite + React 的单页应用，取代 `src/ui/` 的画板运行时（`docs/refac
 - **示例数据不进新页**（裁定 5）；只在示例里有的“还没接通”的控件不画（裁定 9）。
 - 失败给人看的字只从 `api/error-text.ts` 取（从 `boot.ts` 原样搬来，裁定 8），不在页面里另写一份。
 - 样式：`kit.css` 照用、类名不改；几页共用的板内规则在 `styles/shared.css`，页面 CSS 不再抄；每页的 CSS 选择器前缀包成 `:where([data-page="<路由名>"])`（不抬高优先级，kit 的焦点框照旧生效）；`body` 的 `margin: 0` 和底色只在 `shared.css` 写一条；共用组件的样式放组件文件夹里；不用 CSS-in-JS（裁定 14）。
-- 本机偏好（主题、宽度等）存 localStorage，读写包 try/catch（裁定 15）。
+- 本机偏好（主题、宽度、字号等）存 localStorage，读写包 try/catch（裁定 15）。
+- 尺寸跟着字号走（决定 121-176）：CSS 写 rem（1rem = 16px 在默认字号 13 时，见 `styles/README.md`）；JS 的布局按 13px 设计稿的 px 算，写进 style 时乘 `useUiScale()`，量页面时除以它（`components/AppShell/scale.ts`）。不用整页 `zoom`。
 
 ## 怎么加一页
 

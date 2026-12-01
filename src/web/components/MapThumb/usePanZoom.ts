@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent, type WheelEvent } from 'react';
 import { clampPan, panLimits } from '../../maps/thumb.js';
+import { useUiScale } from '../AppShell/index.js';
 
 export type PanZoomInput = {
   /** The layout moves at all (`thumbLayout().pans`) and is bigger than its viewport now (`thumbOffset().canPan`). */
@@ -20,13 +21,15 @@ type Drag = { id: number; cx: number; cy: number; x: number; y: number; moved: b
  * Dragging and wheel-scrolling the right panel's map (Main.dc.html:8039-8072, `tpThumb`'s drag). A drag starts only
  * with the main button on a tree that can move; the pointer is captured only once it moved 5px, so a plain click
  * still reaches the square under it; a drag whose release never came back is dropped at the next move without the
- * button. The wheel scrolls (Shift: sideways).
+ * button. The wheel scrolls (Shift: sideways). The pan, the sizes and the measured box are the 13px design's px:
+ * what the pointer, the wheel and the box measure on the page is divided by the 字号 scale (the 5px start stays real).
  */
 export function usePanZoom(o: PanZoomInput) {
   const drag = useRef<Drag | null>(null);
+  const scale = useUiScale();
   const measure = (el: Element) => {
     const b = el.getBoundingClientRect();
-    const box = { w: Math.round(b.width), h: Math.round(b.height) };
+    const box = { w: Math.round(b.width / scale), h: Math.round(b.height / scale) };
     o.onMeasure?.(box);
     return panLimits(o.size.width, o.size.height, box.w, box.h);
   };
@@ -47,7 +50,7 @@ export function usePanZoom(o: PanZoomInput) {
         d.moved = true;
         try { d.el.setPointerCapture(event.pointerId); } catch { /* not capturable here */ }
       }
-      o.onPan(clampPan(d.x + dx, d.lim.x), clampPan(d.y + dy, d.lim.y));
+      o.onPan(clampPan(d.x + dx / scale, d.lim.x), clampPan(d.y + dy / scale, d.lim.y));
     },
     onPointerUp(event: PointerEvent<HTMLDivElement>) {
       const d = drag.current;
@@ -58,8 +61,8 @@ export function usePanZoom(o: PanZoomInput) {
     onWheel(event: WheelEvent<HTMLDivElement>) {
       if (!o.canPan) return;
       const lim = measure(event.currentTarget);
-      const dx = event.shiftKey ? event.deltaY : event.deltaX;
-      const dy = event.shiftKey ? 0 : event.deltaY;
+      const dx = (event.shiftKey ? event.deltaY : event.deltaX) / scale;
+      const dy = (event.shiftKey ? 0 : event.deltaY) / scale;
       const x = clampPan(o.at.x - dx, lim.x);
       const y = clampPan(o.at.y - dy, lim.y);
       if (x !== o.at.x || y !== o.at.y) o.onPan(x, y);

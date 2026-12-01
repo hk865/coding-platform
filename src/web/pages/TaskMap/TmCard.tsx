@@ -1,4 +1,5 @@
 import { Fragment, type CSSProperties } from 'react';
+import { scaleStyle, useUiScale } from '../../components/AppShell/index.js';
 
 export type TmCardProps = {
   style: CSSProperties;
@@ -16,11 +17,13 @@ export type TmCardProps = {
  * The task map's hover card in the board's DOM (TaskMap.dc.html:230-239, 333-343, 397-417, 430-446, 543-563): the head,
  * the state line, the facts and the hint are always drawn as the board drew them, and `left`/`top`/`bottom` come from
  * the layout as each card placed itself. The shared `HoverCard` clamps `left` and leaves empty blocks out, so it is
- * not used here (same look, different DOM; see the page README).
+ * not used here (same look, different DOM; see the page README). `style`'s px are the 13px design's, drawn at the 字号
+ * scale.
  */
 export function TmCard({ style, sq, name, word, tx, why = '', rows = [], dlCls = 'hc-dl', tasks, more = '', mem = '', hint, hintAlways = true }: TmCardProps) {
+  const scale = useUiScale();
   return (
-    <div className="hcard" style={style} role="tooltip">
+    <div className="hcard" style={scaleStyle(style, scale)} role="tooltip">
       <div className="hc-head"><span className={sq} aria-hidden="true"></span><span className="hc-name">{name}</span></div>
       <p className="hc-state"><span className={tx}>{word}</span>{why}</p>
       <dl className={dlCls}>

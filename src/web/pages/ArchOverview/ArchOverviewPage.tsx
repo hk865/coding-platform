@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useTheme } from '../../components/AppShell/index.js';
+import { useRootFontSize, useTheme } from '../../components/AppShell/index.js';
 import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { Crumbs } from '../../components/Crumbs/index.js';
 import { MapSearch } from '../../components/MapSearch/index.js';
@@ -62,6 +62,7 @@ export function ArchOverviewPage() {
   const reads = useArchReads(goalId, { needle, workOnly: s.workOnly, anchor, semantic: s.semOn, semPick: semPickParam });
   const actions = useArchActions(reads.scope?.scope ?? null);
   const { theme } = useTheme();
+  useRootFontSize();
   const commitFocus = useConfirmFocus();
   const enterAsked = useRef(false);
   const ready = reads.status === 'ready' ? reads : null;

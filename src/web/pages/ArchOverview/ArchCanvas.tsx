@@ -5,6 +5,7 @@
  * and labels, or the file list with its arcs, and the hover card.
  */
 import type { CSSProperties } from 'react';
+import { px, scalePath, useUiScale } from '../../components/AppShell/index.js';
 import { HoverCard } from '../../components/HoverCard/index.js';
 import { Seg } from '../../components/Seg/index.js';
 import { ConnectionNote } from '../../components/status/ConnectionNote.js';
@@ -22,8 +23,9 @@ export type CanvasProps = {
   unhoverE(): void;
 };
 
-const at = (x: number, y: number, w?: number, h?: number): CSSProperties =>
-  ({ left: x + 'px', top: y + 'px', ...(w === undefined ? {} : { width: w + 'px' }), ...(h === undefined ? {} : { height: h + 'px' }) });
+/** A box of the layout (the 13px design's px) placed at the 字号 scale. */
+const at = (s: number, x: number, y: number, w?: number, h?: number): CSSProperties =>
+  ({ left: px(x, s), top: px(y, s), ...(w === undefined ? {} : { width: px(w, s) }), ...(h === undefined ? {} : { height: px(h, s) }) });
 
 function Bound({ items, out }: { items: BoundItem[]; out: boolean }) {
   if (items.length === 0) return null;
@@ -36,17 +38,19 @@ function Bound({ items, out }: { items: BoundItem[]; out: boolean }) {
 }
 
 function Lines({ list }: { list: EdgeView[] }) {
+  const s = useUiScale();
   return <>{list.map((e) => (
-    <svg key={e.key} className={e.cls} style={at(e.x, e.y, e.w, e.h)} aria-hidden="true"><path className="ln" d={e.d}></path><path className="hd" d={e.head}></path></svg>
+    <svg key={e.key} className={e.cls} style={at(s, e.x, e.y, e.w, e.h)} aria-hidden="true"><path className="ln" d={scalePath(e.d, s)}></path><path className="hd" d={scalePath(e.head, s)}></path></svg>
   ))}</>;
 }
 
 function Graph({ g, unhover, unhoverE }: { g: GraphView; unhover(): void; unhoverE(): void }) {
+  const s = useUiScale();
   const h = g.head;
   return (
     <>
-      {g.boxes.map((b, i) => <div key={i} className="ov-box" style={at(b.x, b.y, b.w, b.h)}><span className="ov-box-t">{b.name}</span></div>)}
-      <button className={h.cls} type="button" style={at(h.x, h.y)} onClick={h.pick} onMouseEnter={h.hover} onMouseLeave={unhover} onFocus={h.hover}
+      {g.boxes.map((b, i) => <div key={i} className="ov-box" style={at(s, b.x, b.y, b.w, b.h)}><span className="ov-box-t">{b.name}</span></div>)}
+      <button className={h.cls} type="button" style={at(s, h.x, h.y)} onClick={h.pick} onMouseEnter={h.hover} onMouseLeave={unhover} onFocus={h.hover}
         onBlur={unhover} aria-pressed={h.on}>
         <span className={h.sq} aria-hidden="true"></span>
         <span className="ov-top-name">{h.name}</span>
@@ -54,7 +58,7 @@ function Graph({ g, unhover, unhoverE }: { g: GraphView; unhover(): void; unhove
       </button>
       <Lines list={g.edges} />
       {g.nodes.map((n) => (
-        <div key={n.id} className={n.cls} style={at(n.x, n.y, n.w, n.h)}>
+        <div key={n.id} className={n.cls} style={at(s, n.x, n.y, n.w, n.h)}>
           <button className="ov-head" type="button" onClick={n.pick} onMouseEnter={n.hover} onMouseLeave={unhover} onFocus={n.hover} onBlur={unhover}
             aria-pressed={n.on}>
             <span className={n.sq} aria-hidden="true"></span>
@@ -64,7 +68,7 @@ function Graph({ g, unhover, unhoverE }: { g: GraphView; unhover(): void; unhove
           </button>
           {n.rows.length > 0 ? (
             <div className="ov-comb">
-              <span className="ov-stem" style={{ top: n.stemTop + 'px', height: n.stemH + 'px' }}></span>
+              <span className="ov-stem" style={{ top: px(n.stemTop, s), height: px(n.stemH, s) }}></span>
               {n.rows.map((row, r) => (
                 <div key={r} className="ov-crow">
                   {row.map((k) => (
@@ -79,12 +83,12 @@ function Graph({ g, unhover, unhoverE }: { g: GraphView; unhover(): void; unhove
         </div>
       ))}
       {g.counts.map((c) => (
-        <button key={c.id} className={c.cls} type="button" style={at(c.x, c.y)} onClick={c.pick} onMouseEnter={c.hover} onMouseLeave={unhoverE}
+        <button key={c.id} className={c.cls} type="button" style={at(s, c.x, c.y)} onClick={c.pick} onMouseEnter={c.hover} onMouseLeave={unhoverE}
           onFocus={c.hover} onBlur={unhoverE} aria-label={c.tip}>{c.text}</button>
       ))}
       <Lines list={g.semLines} />
       {g.semLabels.map((c) => (
-        <button key={c.key} className={c.cls} type="button" style={at(c.x, c.y)} onClick={c.pick} onMouseEnter={c.hover} onMouseLeave={c.leave}
+        <button key={c.key} className={c.cls} type="button" style={at(s, c.x, c.y)} onClick={c.pick} onMouseEnter={c.hover} onMouseLeave={c.leave}
           onFocus={c.hover} onBlur={c.leave} aria-label={c.text}><span className={c.dot} aria-hidden="true"></span>{c.text}</button>
       ))}
     </>
@@ -92,8 +96,9 @@ function Graph({ g, unhover, unhoverE }: { g: GraphView; unhover(): void; unhove
 }
 
 function Files({ f, unhover }: { f: FilesView; unhover(): void }) {
+  const s = useUiScale();
   return (
-    <div className="ov-ftree" style={at(f.x, f.y, f.w)}>
+    <div className="ov-ftree" style={at(s, f.x, f.y, f.w)}>
       <div className={f.cls}>
         {f.rows.map((r) => (
           <div key={r.id} className={r.cls}>
@@ -106,13 +111,14 @@ function Files({ f, unhover }: { f: FilesView; unhover(): void }) {
             {r.sum ? <span className="tr-sum"><span className="tr-a">{r.sum}</span></span> : null}
           </div>
         ))}
-        {f.arcs.map((a, i) => <svg key={i} className="deps" aria-hidden="true"><path className="dl" d={a.d}></path><path className="dl" d={a.head}></path></svg>)}
+        {f.arcs.map((a, i) => <svg key={i} className="deps" aria-hidden="true"><path className="dl" d={scalePath(a.d, s)}></path><path className="dl" d={scalePath(a.head, s)}></path></svg>)}
       </div>
     </div>
   );
 }
 
 export function ArchCanvas({ view: v, blank, explore, commits, onView, unhover, unhoverE }: CanvasProps) {
+  const scale = useUiScale();
   const card = v?.card ?? null;
   return (
     <main className="ov-canvas" aria-label="分层架构图">
@@ -140,7 +146,7 @@ export function ArchCanvas({ view: v, blank, explore, commits, onView, unhover, 
           {blank.retry ? <button className="btn-text" type="button" onClick={blank.retry}>重试</button> : null}
         </div>
       ) : null}
-      <div className="ov-stage" style={{ width: (v?.stage.w ?? 0) + 'px', height: (v?.stage.h ?? 0) + 'px' }}>
+      <div className="ov-stage" style={{ width: px(v?.stage.w ?? 0, scale), height: px(v?.stage.h ?? 0, scale) }}>
         {v?.graph ? <Graph g={v.graph} unhover={unhover} unhoverE={unhoverE} /> : null}
         {v?.files ? <Files f={v.files} unhover={unhover} /> : null}
         {card ? <HoverCard name={card.name} lead={card.lead} state={card.state} rows={card.rows} items={card.items} hint={card.hint}

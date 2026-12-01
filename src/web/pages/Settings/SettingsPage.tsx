@@ -6,13 +6,14 @@
  */
 import { useEffect, useRef, useState, type UIEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { useTheme } from '../../components/AppShell/index.js';
+import { uiScale, useRootFontSize, useTheme } from '../../components/AppShell/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
 import { ConnectionNote } from '../../components/status/ConnectionNote.js';
 import { PageLoading, PageReadError } from '../../components/status/PageStates.js';
 import { ThemeToggle } from '../../components/ThemeToggle/index.js';
 import { settingsBackHrefOf } from '../../hrefs.js';
 import { AutomationSection } from './AutomationSection.js';
+import { DisplaySection } from './DisplaySection.js';
 import { KnowledgeSection } from './KnowledgeSection.js';
 import { LimitsSection } from './LimitsSection.js';
 import { useSettingsData } from './queries.js';
@@ -25,16 +26,18 @@ const GROUPS = [
   { id: 'g-auto', name: '自动化与规则' },
   { id: 'g-lim', name: '运行上限' },
   { id: 'g-know', name: '架构图和注记' },
+  { id: 'g-disp', name: '显示' },
 ] as const;
 
-/** Which group the reader is in: the last one whose top passed 80px below the body's top; the bottom lights the last. */
+/** Which group the reader is in: the last one whose top passed 80px (at the 字号 scale) below the body's top; the
+ * bottom lights the last. */
 function groupInView(body: HTMLElement): string {
-  const line = body.getBoundingClientRect().top + 80;
+  const line = body.getBoundingClientRect().top + 80 * uiScale();
   let current: string = GROUPS[0].id;
   body.querySelectorAll<HTMLElement>('.sx').forEach((section) => {
     if (section.getBoundingClientRect().top <= line) current = section.id;
   });
-  return body.scrollTop + body.clientHeight >= body.scrollHeight - 4 ? GROUPS[3].id : current;
+  return body.scrollTop + body.clientHeight >= body.scrollHeight - 4 ? GROUPS[GROUPS.length - 1]!.id : current;
 }
 
 export function SettingsPage() {
@@ -43,6 +46,7 @@ export function SettingsPage() {
   const goalId = new URLSearchParams(search).get('goal') || null;
   const back = settingsBackHrefOf(search);
   const { theme } = useTheme();
+  useRootFontSize();
   const read = useSettingsData(goalId);
   const data = read.data;
   const [navOn, setNavOn] = useState<string>(GROUPS[0].id);
@@ -99,6 +103,8 @@ export function SettingsPage() {
             <LimitsSection data={data} onRetryLimits={read.retryLimits} />
             <KnowledgeSection data={data} onRetryGit={read.retryGit} />
           </> : read.error !== null ? <PageReadError error={read.error} onRetry={read.retry} /> : <PageLoading text="正在读设置…" />}
+          {/* this browser's own setting: drawn without the Host, so it can be changed while the reads fail */}
+          <DisplaySection />
         </div>
       </div>
     </div>

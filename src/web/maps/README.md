@@ -2,7 +2,7 @@
 
 右栏的方格树缩略、大纲、当前工作、查找定位用的布局计算。原来在各画板里各抄一份（`finishTree` 7 处、`flatTree`/`focusTree` 各 5 处、`flatOutline`/`focusOutline` 各 4 处、`posMap`、`focusSets`、`tpThumb`），这里合成一份有类型的纯 TypeScript（components.md §12，裁定 12）。
 
-只做计算：输入是 view-model 的原始树（`GoalsTaskNode`、`GoalsArchNode`，`view-model/goals.ts` 的 `goalTaskTree`、`catalogArchTree`）和调用方给的选项，输出是行、坐标、折叠、连线。不碰 DOM、React、网络；画行的组件（MapThumb、TreeRow）和拖动（usePanZoom）在后面的右栏包。类名和行高照 kit.css §12–13、§18。
+只做计算：输入是 view-model 的原始树（`GoalsTaskNode`、`GoalsArchNode`，`view-model/goals.ts` 的 `goalTaskTree`、`catalogArchTree`）和调用方给的选项，输出是行、坐标、折叠、连线。不碰 DOM、React、网络；画行的组件（MapThumb、TreeRow）和拖动（usePanZoom）在后面的右栏包。类名和行高照 kit.css §12–13、§18。所有长度（行高、格子、间距、卡片位置、连线坐标）是 13px 设计稿的 px，不随字号变；画到页面上时由组件乘字号比例，量到的页面长度先除以比例再传进来（`components/AppShell/scale.ts`，决定 121-176）。
 
 ## 文件
 
