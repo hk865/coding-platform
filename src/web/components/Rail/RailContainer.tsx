@@ -5,8 +5,7 @@ import { useBootstrap } from '../../api/hooks.js';
 import { adaptNav } from '../../view-model/nav.js';
 import { settingsHrefOf } from '../../hrefs.js';
 import { useArchivedLines, useNav } from './queries.js';
-import { Rail, RailProject } from './Rail.js';
-import { RailFoot } from './RailFoot.js';
+import { Rail } from './Rail.js';
 import { keptLineOrder, railViewOf, type RailOptions, type RailPage } from './rail-view.js';
 
 export type RailContainerProps = Omit<RailOptions, 'archiveOpen' | 'onToggleArchive' | 'stale'> & {
@@ -30,7 +29,7 @@ function ArchivedReader({ page, scope, onRows }: { page: RailPage; scope: CoreSc
 export function RailContainer({ keepOrder = false, ...options }: RailContainerProps) {
   const nav = useNav(options.page, options.goalId).data ?? null;
   const boot = useBootstrap().data;
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archivedRows, setArchivedRows] = useState<unknown[] | null>(null);
   const [shownOrder, setShownOrder] = useState<string[] | null>(null);
@@ -46,10 +45,9 @@ export function RailContainer({ keepOrder = false, ...options }: RailContainerPr
 
   const project = boot?.workspaces.find((workspace) => workspace.scope.workspaceId === nav?.scope.workspaceId)?.name
     ?? boot?.workspaces[0]?.name ?? '';
-  const settingsTo = settingsHrefOf(options.page, search);
-  if (data === null || nav === null) {
-    return <><RailProject name={project} /><RailFoot settingsTo={settingsTo} /></>;
-  }
+  const settingsTo = settingsHrefOf(pathname, search);
+  /* One `Rail` before and after the read answers, so its own state (a strip icon's section to land on) stays. */
+  if (data === null || nav === null) return <><Rail project={project} view={null} settingsTo={settingsTo} />{null}</>;
   const order = keptLineOrder(ids, keepOrder ? shownOrder : null);
   const byId = new Map(data.lines.map((line) => [line.id, line]));
   const view = railViewOf({ ...data, lines: order.ids.map((id) => byId.get(id)!) }, {

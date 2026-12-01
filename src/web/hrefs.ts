@@ -21,6 +21,14 @@ export function hrefOf(route: PageRoute, query: Readonly<Record<string, string |
   return '/' + route + (search === '' ? '' : '?' + search);
 }
 
+/**
+ * The line open in the conversation, as its two address values (ruling 4), to carry when the big pane opens or closes
+ * (lead ruling 12-01: the conversation does not jump back to the secretary). An address without them gives nothing.
+ */
+export function lineQueryOf(params: URLSearchParams): { lineProject: string | null; lineSession: string | null } {
+  return { lineProject: params.get('lineProject'), lineSession: params.get('lineSession') };
+}
+
 /** A whole line's page (成员 or 执行链): the Goal and the line's two identity values (nav.ts `lineHref`'s rule, on the new routes). */
 export function linePageHref(route: 'member' | 'chain', goalId: string | null, key: { projectId: string; sessionId: string }): string {
   if (key.projectId === '' || key.sessionId === '') return hrefOf(route, { goal: goalId });
@@ -32,14 +40,16 @@ export function routeOfFrom(value: string | null): PageRoute | null {
   return WORKBENCH_PAGES.find((page) => page.route === value || page.page === value)?.route ?? null;
 }
 
-/** The six pages with the left rail, the only pages the settings page returns to (boot.ts `SETTINGS_BACK_BOARDS`). */
-const SETTINGS_BACK: ReadonlySet<PageRoute> = new Set<PageRoute>(['main', 'plan', 'decide', 'done', 'member', 'chain']);
+/** The pages with the left rail, the only pages the settings page returns to (boot.ts `SETTINGS_BACK_BOARDS`; the task
+ * map and the architecture as the big pane beside Main's rail, layout 121-176). */
+const SETTINGS_BACK: ReadonlySet<PageRoute> = new Set<PageRoute>(['main', 'tasks', 'architecture', 'plan', 'decide', 'done', 'member', 'chain']);
 
-/** The rail-foot link: the settings page with every query value of the page it was opened from, plus `from`. */
-export function settingsHrefOf(from: PageRoute, search: string): string {
+/** The rail-foot link: the settings page with every query value of the page it was opened from (its route's
+ * `pathname`, `/tasks` beside the big pane), plus `from`. */
+export function settingsHrefOf(pathname: string, search: string): string {
   const query = new URLSearchParams(search);
   query.delete('from');
-  query.set('from', from);
+  query.set('from', pathname.replace(/^\//, ''));
   return '/settings?' + query.toString();
 }
 

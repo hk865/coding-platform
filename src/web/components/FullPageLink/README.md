@@ -4,5 +4,5 @@
 
 | 文件 | 负责什么 |
 | --- | --- |
-| `FullPageLink.tsx` | `FullPageLink`：React Router 的 `Link`，`to` 由页面按路由给（不再拼 `.dc.html`）；`title` 必给；字默认“整页查看”，也可以给别的（“完整架构图”）。 |
+| `FullPageLink.tsx` | `FullPageLink`：React Router 的 `Link`，`to` 由页面按路由给（不再拼 `.dc.html`）；`title` 必给；字默认“整页查看”，也可以给别的（“完整架构图”）。任务图的那一个现在写“在大窗格里打开”，title 是 `TASK_MAP_BIG_TITLE`（决定 121-176：整页变成对话旁边的大窗格，窗口不够宽时才是整页）。 |
 | `index.ts` | 对外导出。 |

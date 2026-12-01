@@ -10,8 +10,10 @@ import type { CoreScope } from '../../../contracts/host-http.js';
 import type { QueryRunRef } from '../../../contracts/query-job.js';
 import { pageTextOf } from '../../api/error-text.js';
 import { useApi } from '../../api/hooks.js';
-import { AppShell, usePanel } from '../../components/AppShell/index.js';
-import { AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type FileQuote } from '../../components/AuxPanel/index.js';
+import { AppShell, usePaneArea, usePanel } from '../../components/AppShell/index.js';
+import {
+  AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey, type FileQuote,
+} from '../../components/AuxPanel/index.js';
 import { CenterHead } from '../../components/CenterHead/index.js';
 import { Composer } from '../../components/Composer/index.js';
 import { ConvTabs } from '../../components/ConvTabs/index.js';
@@ -175,7 +177,7 @@ export function PlanPage() {
   const openFirst = () => { if (decideRows.length > 0) set({ dc: true, dcAt: 0, picked: null, facts: false }); };
 
   return (
-    <AppShell variant="split" page="plan" panelLabel="辅助区"
+    <AppShell page="plan" panelLabel="辅助区" panes={{ recent: aux.panes.recent }}
         rail={<RailContainer page="plan" goalId={goalParam ?? goal} currentLineId={openLine?.id ?? null}
           pickLine={(line) => { if (line.synth) setLine(null); else { set({ dc: false }); setLine(line); } }}
           openInbox={data?.inbox.local ? { decide: openFirst } : undefined}
@@ -418,11 +420,10 @@ function PlanPanel({ ui, set, nav, scope, aux, data, readText }: PanelProps) {
   const m = ui.map;
   const patch = (next: Partial<MapPick>) => set((was) => ({ map: { ...was.map, ...next } }));
   const taskTree = useTaskTree(nav ?? EMPTY_NAV);
-  const node = aux.extra.find((x) => x.key === aux.current) ?? null;
-  const archTree = useArchTree(scope ?? { projectId: '', workspaceId: '' }, nav ?? EMPTY_NAV,
-    panel.shown && scope !== null && (aux.current === 'arch' || (node !== null && node.key.startsWith('n:arch:'))));
+  /* read the architecture only while a pane on screen shows it */
+  const archShown = usePaneArea().slots.map(aux.panes.currentIn).some((key) => key === 'arch' || key?.startsWith('n:arch:') === true);
+  const archTree = useArchTree(scope ?? { projectId: '', workspaceId: '' }, nav ?? EMPTY_NAV, panel.shown && scope !== null && archShown);
   if (!panel.shown) return null;
-  const isArch = aux.current === 'arch';
   const goalLook = { st: nav?.selectedDisplay?.st ?? 'pending', word: nav?.selectedDisplay?.word ?? '状态未读' };
   const open = {
     file: (path: string) => { aux.openFile(path); },
@@ -430,28 +431,31 @@ function PlanPanel({ ui, set, nav, scope, aux, data, readText }: PanelProps) {
   };
   const newest = data?.versions[0]?.revision ?? null;
   const meta = newest === null ? '' : '已采用的计划 · 第 ' + String(newest) + ' 版';
-  let map = null;
-  let detail = null;
+  let content: ((key: AuxTabKey) => AuxTabContent) | undefined;
   if (nav !== null && scope !== null) {
     const pane = { m, patch, scope, nav, goal: goalLook, open, readText };
-    map = (
-      <>
-        <PlanMapTools arch={isArch} m={m} patch={patch} meta={meta} goalId={nav.selectedGoalId} />
-        {isArch ? <ArchMapPane {...pane} taskTree={taskTree} /> : <TaskMapPane {...pane} />}
-      </>
-    );
-    if (node !== null) {
-      const [, kind, ...rest] = node.key.split(':');
+    /* each pane's map with its detail, or a node page (layout 121-176: both maps can be open side by side) */
+    content = (key) => {
+      if (key === 'task' || key === 'arch') {
+        const isArch = key === 'arch';
+        const map = (
+          <>
+            <PlanMapTools arch={isArch} m={m} patch={patch} meta={meta} goalId={nav.selectedGoalId} />
+            {isArch ? <ArchMapPane {...pane} taskTree={taskTree} /> : <TaskMapPane {...pane} />}
+          </>
+        );
+        if (isArch) return { map, detail: m.asel !== null && archTree !== null ? <ArchDetail id={m.asel} tree={archTree} taskTree={taskTree} patch={patch} open={open} page={false} /> : null };
+        return { map, detail: m.sel !== null && taskTree?.byId.has(m.sel) ? <TaskDetail {...pane} id={m.sel} page={false} /> : null };
+      }
+      const [, kind, ...rest] = key.split(':');
       const id = rest.join(':');
-      detail = kind === 'task' ? <TaskDetail {...pane} id={id} page />
-        : archTree !== null ? <ArchDetail id={id} tree={archTree} taskTree={taskTree} patch={patch} open={open} page /> : null;
-    } else if (isArch && m.asel !== null && archTree !== null) {
-      detail = <ArchDetail id={m.asel} tree={archTree} taskTree={taskTree} patch={patch} open={open} page={false} />;
-    } else if (!isArch && m.sel !== null && taskTree?.byId.has(m.sel)) {
-      detail = <TaskDetail {...pane} id={m.sel} page={false} />;
-    }
+      return {
+        detail: kind === 'task' ? <TaskDetail {...pane} id={id} page />
+          : archTree !== null ? <ArchDetail id={id} tree={archTree} taskTree={taskTree} patch={patch} open={open} page /> : null,
+      };
+    };
   }
-  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} map={map} detail={detail} />;
+  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} content={content} />;
 }
 
 const EMPTY_NAV = { goals: [], selectedGoalId: null, tasks: null } as unknown as NavData;

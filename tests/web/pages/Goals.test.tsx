@@ -308,7 +308,7 @@ describe('Goals page: the maps (E3G-4)', () => {
     const pane = document.querySelector('aside .pbody')!;
     expect(pane.textContent).toContain('场景目标一');
     expect(pane.textContent).toContain('场景目标二');
-    expect(screen.getByRole('link', { name: /整页查看/ })).toHaveAttribute('href', '/tasks?goal=scene-goal');
+    expect(screen.getByRole('link', { name: /在大窗格里打开/ })).toHaveAttribute('href', '/tasks?goal=scene-goal');
     const before = host.calls.length;
     const task = within(pane as HTMLElement).getAllByText('改重叠文件一')[0]!.closest('button')!;
     fireEvent.mouseEnter(task);

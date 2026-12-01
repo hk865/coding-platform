@@ -56,7 +56,7 @@ describe('head pieces', () => {
   });
 
   it('PanelToggle hides the right panel of its frame', async () => {
-    render(<AppShell variant="plain" centre={<PanelToggle />} panel={null} panelLabel="辅助区" />);
+    render(<AppShell centre={<PanelToggle />} panel={null} panelLabel="辅助区" />);
     await userEvent.setup().click(screen.getByRole('button', { name: '显示或隐藏右栏' }));
     expect(screen.getByRole('main').parentElement).toHaveClass('no-panel');
     await userEvent.setup().click(screen.getByRole('button', { name: '显示或隐藏右栏' }));
@@ -79,6 +79,6 @@ describe('head pieces', () => {
   it('S-1, ruling 3: the settings page returns to the page it came from with its query; an old board name reads as its route', () => {
     expect(settingsBackHrefOf('?goal=g1&from=Chain')).toBe('/chain?goal=g1');
     expect(settingsBackHrefOf('?goal=g1&lineProject=p&lineSession=s&from=member')).toBe('/member?goal=g1&lineProject=p&lineSession=s');
-    expect(settingsBackHrefOf('?from=tasks')).toBe('/main');
+    expect(settingsBackHrefOf('?from=goals')).toBe('/main');
   });
 });

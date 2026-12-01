@@ -110,7 +110,7 @@ describe('settings page (spec §9)', () => {
   it.each([
     ['member', '/member?goal=g1&lineProject=p1&lineSession=s1'],
     ['Member', '/member?goal=g1&lineProject=p1&lineSession=s1'],
-    ['tasks', '/main?goal=g1&lineProject=p1&lineSession=s1'],
+    ['tasks', '/tasks?goal=g1&lineProject=p1&lineSession=s1'],
   ])('S-12 from=%s goes back to %s with goal, lineProject and lineSession (ruling 3)', async (from, back) => {
     await open(`/settings?goal=g1&from=${from}&lineProject=p1&lineSession=s1`);
     expect(await screen.findByRole('link', { name: '返回工作台' })).toHaveAttribute('href', back);

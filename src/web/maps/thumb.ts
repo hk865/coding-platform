@@ -198,13 +198,13 @@ export function thumbBar<S extends MapSource>(
     return {
       show: true, cls: 'tp-note', isNote: true, canBack: true,
       text: '树放不下：只画到' + (sel !== null ? '选中的和' : '') + '最紧要的 ' + layout.shown + ' 个任务，其余在小格子里',
-      tip: (layout.total > layout.shown ? '共 ' + layout.total + ' 个任务在进行或要处理；' : '') + '分支上的小格子是其余的节点，悬停看名字和状态；整棵树在整页查看',
+      tip: (layout.total > layout.shown ? '共 ' + layout.total + ' 个任务在进行或要处理；' : '') + '分支上的小格子是其余的节点，悬停看名字和状态；整棵树在大窗格里看',
     };
   }
   const opened = Object.entries(userOpen).some(([id, v]) => v && tree.byId.has(id));
   return {
     show: true, cls: 'tp-hint', isNote: false, canBack: at.x !== 0 || at.y !== 0 || opened,
-    text: at.canPan ? '树只按阶段分组，依赖在整页查看；拖动看其余部分' : '树只按阶段分组，不画依赖；依赖在整页查看',
+    text: at.canPan ? '树只按阶段分组，依赖在大窗格里看；拖动看其余部分' : '树只按阶段分组，不画依赖；依赖在大窗格里看',
     tip: '树表示分组：目标、阶段、批次、任务；任务之间的依赖和关键路径在整页的 DAG 里',
   };
 }

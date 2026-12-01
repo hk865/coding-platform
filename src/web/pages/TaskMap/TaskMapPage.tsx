@@ -12,7 +12,7 @@ import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
 import { ThemeToggle } from '../../components/ThemeToggle/index.js';
 import { connectionNoteText } from '../../components/status/ConnectionNote.js';
-import { hrefOf } from '../../hrefs.js';
+import { hrefOf, lineQueryOf } from '../../hrefs.js';
 import { calendarActs } from '../../maps/calendar.js';
 import { dagGraph, dagLayout } from '../../maps/dag.js';
 import { findUnder, crumbsOf } from '../../maps/tree.js';
@@ -124,7 +124,8 @@ export function TaskMapPage() {
   const data = reads.status === 'ready' ? reads.data! : null;
   const rootCls = 'kit tm' + (theme === 'light' ? ' t-light' : '');
   const goal = reads.data?.goal ?? null;
-  const backHref = hrefOf('main', { goal: goal?.id || goalId });
+  /* back to the conversation with the line it had open (lead ruling 12-01) */
+  const backHref = hrefOf('main', { goal: goal?.id || goalId, ...lineQueryOf(params) });
   const showView = (view: View) => {
     if (view === 'dag') { set({ view, hover: null, wHover: null }); readMore({ lineKey: null, archive: s.wlArch || replayAsked.current }); }
     else if (view === 'outline') { frozen.current = null; set({ view, dHover: null, eHover: null, wHover: null }); readMore({ lineKey: null, archive: false }); }

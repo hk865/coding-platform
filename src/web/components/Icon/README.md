@@ -4,7 +4,7 @@
 
 | 文件 | 负责什么 |
 | --- | --- |
-| `icons.tsx` | `ICONS`：35 个形状，路径从画板原样抄来；`IconName` 是它的键。画板上同一形状的别名（Chain 步骤图标的 `branch`、`chat`、`more`、`plan`、`send`）只记一次，对应 `ask`、`talk`、`chevDown`、`checklist`、`intervene`。 |
+| `icons.tsx` | `ICONS`：53 个形状，35 个的路径从画板原样抄来，左边条的 7 个（`decide`、`notice`、`goal`、`lines`、`person`、`rail`、`railHide`，决定 121-176）和窗格区的 11 个（右边条上页签的 `taskMap`、`archMap`、`folder`、`diff`、`node`，六种布局 `layoutOne`、`layoutCols2`、`layoutRows2`、`layoutL1R2`、`layoutCols3`、`layoutT2B1`）照同样的画法画（16 单位、1.4 描边、圆头）；`IconName` 是它的键。画板上同一形状的别名（Chain 步骤图标的 `branch`、`chat`、`more`、`plan`、`send`）只记一次，对应 `ask`、`talk`、`chevDown`、`checklist`、`intervene`。 |
 | `Icon.tsx` | `Icon`：`name`、`size`（md 16px、sm 14px、xs 12px）、`className`（`chev`、`is-open`、`ck` 这类附加类）。 |
 | `index.ts` | 对外导出。 |
 

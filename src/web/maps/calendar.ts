@@ -222,8 +222,36 @@ export function yearCalendar(A: Acts, time: TaskMapTimeData | null | undefined, 
 
 export type Tick = { x: number; label: string; cls: string };
 
-/** The axis: a tick per day (a week's Monday in the year view), else minute steps; Host restarts in the window. */
-export function trackTicks(M: TrackModel, Wn: TrackWindow, o: { long: boolean; full: boolean; cell: string | null }):
+/** A label's width in em: a CJK character 1, the rest (tabular digits, colons, dashes, spaces) at most 0.6. */
+const emOf = (label: string) => [...label].reduce((sum, ch) => sum + (ch.charCodeAt(0) >= 0x2e80 ? 1 : 0.6), 0);
+/** The room kept between two labels (lead ruling 12-01: “字宽加一点空”), and a day label's start right of its line
+ * (kit.css `.tl-tick.day`: 0.25rem in the axis's 0.75rem font). */
+const TICK_GAP = 0.5;
+const DAY_PAD = 1 / 3;
+
+/**
+ * The labels that fit on an axis `em` wide (lead ruling 12-01): left to right, a label stays when it starts at least a
+ * gap after the last one kept ends; the others keep their tick (a day's line) without words. Each label is where
+ * kit.css draws it: centred on its x, a `last` one ending there, a day's starting there.
+ */
+function spaced(ticks: Tick[], em: number): Tick[] {
+  let end = -Infinity;
+  return ticks.map((k) => {
+    const day = k.cls.split(' ').includes('day');
+    const w = emOf(k.label) + (day ? DAY_PAD : 0);
+    const at = (k.x / 100) * em;
+    const from = day ? at : k.cls.split(' ').includes('last') ? at - w : at - w / 2;
+    if (from < end + TICK_GAP) return { ...k, label: '' };
+    end = from + w;
+    return k;
+  });
+}
+
+/**
+ * The axis: a tick per day (a week's Monday in the year view), else minute steps; Host restarts in the window. With
+ * the axis's width in its labels' font size (`em`), only labels that do not run into each other keep their words.
+ */
+export function trackTicks(M: TrackModel, Wn: TrackWindow, o: { long: boolean; full: boolean; cell: string | null; em?: number | null }):
   { ticks: Tick[]; evs: Array<{ x: number; label: string }> } {
   const r1 = (v: number) => Math.round(v * 100) / 100;
   const today = dayOf(M.now);
@@ -246,5 +274,5 @@ export function trackTicks(M: TrackModel, Wn: TrackWindow, o: { long: boolean; f
   }
   const evs = M.events.filter((e) => Wn.inWin(e.at, e.at + 0.1))
     .map((e) => ({ x: r1(Wn.X(e.at)), label: o.long && Wn.mode === 'days' ? '' : e.label + ' ' + hm(e.at) }));
-  return { ticks, evs };
+  return { ticks: o.em === null || o.em === undefined ? ticks : spaced(ticks, o.em), evs };
 }

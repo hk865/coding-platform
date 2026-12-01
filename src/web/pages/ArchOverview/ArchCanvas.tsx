@@ -5,7 +5,7 @@
  * and labels, or the file list with its arcs, and the hover card.
  */
 import type { CSSProperties } from 'react';
-import { px, scalePath, useUiScale } from '../../components/AppShell/index.js';
+import { px, scalePath, useBigPane, useUiScale } from '../../components/AppShell/index.js';
 import { HoverCard } from '../../components/HoverCard/index.js';
 import { Seg } from '../../components/Seg/index.js';
 import { ConnectionNote } from '../../components/status/ConnectionNote.js';
@@ -120,8 +120,10 @@ function Files({ f, unhover }: { f: FilesView; unhover(): void }) {
 export function ArchCanvas({ view: v, blank, explore, commits, onView, unhover, unhoverE }: CanvasProps) {
   const scale = useUiScale();
   const card = v?.card ?? null;
+  /* the page's main, on its own and 放大; a pane beside the conversation leaves that to the conversation (one main) */
+  const beside = useBigPane()?.where === 'pane';
   return (
-    <main className="ov-canvas" aria-label="分层架构图">
+    <section className="ov-canvas" aria-label="分层架构图" role={beside ? undefined : 'main'}>
       <ConnectionNote />
       <div className="ov-cap">
         <div className="ov-cap-l">
@@ -153,6 +155,6 @@ export function ArchCanvas({ view: v, blank, explore, commits, onView, unhover, 
           placement={{ kind: 'map', x: card.x, top: card.top, bottom: card.bottom }} /> : null}
       </div>
       <Bound items={v?.bound.outs ?? []} out={true} />
-    </main>
+    </section>
   );
 }

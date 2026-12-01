@@ -6,9 +6,11 @@
  */
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { AppShell, usePanel } from '../../components/AppShell/index.js';
+import { AppShell, usePaneArea, usePanel, wideAreaOf } from '../../components/AppShell/index.js';
 import { useUiScale, useWidth } from '../../components/AppShell/prefs.js';
-import { AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type FileQuote } from '../../components/AuxPanel/index.js';
+import {
+  AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey, type FileQuote,
+} from '../../components/AuxPanel/index.js';
 import { Composer } from '../../components/Composer/index.js';
 import { AgentProse, SysLine, UserBubble } from '../../components/Conversation/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
@@ -56,7 +58,7 @@ export function GoalsPage() {
   /* the links keep the URL Goal while the read has not named one (G45) */
   const goal = current?.id ?? goalParam;
   return (
-    <AppShell variant="split" className="gx" page="goals" panelLabel="辅助区"
+    <AppShell className="gx" page="goals" panelLabel="辅助区" panes={{ recent: aux.panes.recent }}
       centre={<GoalsCentre read={read} ui={ui} set={set} md={md} aux={aux} goal={goal} />}
       panel={<GoalsPanel read={read} ui={ui} set={set} md={md} aux={aux} goal={goal} />} />
   );
@@ -168,9 +170,12 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
 function useAvail(max: boolean): number {
   const [width] = useWidth('panel');
   const scale = useUiScale();
+  const { min, wide } = usePaneArea();
   const total = typeof window === 'undefined' ? 1440 : window.innerWidth;
   const room = total / scale;
-  return (max ? room : Math.min(width ?? (total <= 1240 ? 420 : 480), room - 360)) - 40;
+  /* as the shell draws it: a width set by hand at least the panes' smallest, two or three panes from the shell's clamp */
+  const drawn = width === null ? (wide === null ? null : wideAreaOf(room, false, wide)) : Math.max(min, width);
+  return (max ? room : Math.min(drawn ?? (total <= 1240 ? 420 : 480), room - 360)) - 40;
 }
 
 function GoalsPanel({ read, ui, set, md, aux, goal }: PartProps) {
@@ -192,18 +197,18 @@ function GoalsPanel({ read, ui, set, md, aux, goal }: PartProps) {
     tab,
     close: (kind) => patch(kind === 'task' ? { tsel: null } : { sel: null }),
   };
-  const cur = aux.current;
-  const node = aux.extra.find((x) => x.key === cur) ?? null;
-  let map = null;
-  let detail = null;
-  if (md !== null && (cur === 'task' || cur === 'arch')) {
-    map = <GoalsMapPane kind={cur} md={md} m={ui.map} patch={patch} avail={avail} tab={tab}
-      links={{ tasks: hrefOf('tasks', { goal }), arch: hrefOf('architecture', { goal }) }} />;
-    const id = cur === 'task' ? ui.map.tsel : ui.map.sel;
-    if (id !== null) detail = <GoalsDetail kind={cur} id={id} md={md} page={false} open={open} />;
-  } else if (md !== null && node !== null) {
-    const [, kind, ...rest] = node.key.split(':');
-    detail = <GoalsDetail kind={kind === 'task' ? 'task' : 'arch'} id={rest.join(':')} md={md} page open={open} />;
-  }
-  return <AuxPanelContainer aux={aux} scope={read.scope} panel={panel} quotes={quotes} map={map} detail={detail} />;
+  /* each pane's map with its detail, or a node page; a map lays its rows out to its pane's width (layout 121-176) */
+  const content = md === null ? undefined : (key: AuxTabKey, pane: { share: number }): AuxTabContent => {
+    if (key === 'task' || key === 'arch') {
+      const id = key === 'task' ? ui.map.tsel : ui.map.sel;
+      return {
+        map: <GoalsMapPane kind={key} md={md} m={ui.map} patch={patch} avail={(avail + 40) * pane.share - 40} tab={tab}
+          links={{ tasks: hrefOf('tasks', { goal }), arch: hrefOf('architecture', { goal }) }} />,
+        detail: id !== null ? <GoalsDetail kind={key} id={id} md={md} page={false} open={open} /> : null,
+      };
+    }
+    const [, kind, ...rest] = key.split(':');
+    return { detail: <GoalsDetail kind={kind === 'task' ? 'task' : 'arch'} id={rest.join(':')} md={md} page open={open} /> };
+  };
+  return <AuxPanelContainer aux={aux} scope={read.scope} panel={panel} quotes={quotes} content={content} />;
 }

@@ -10,7 +10,7 @@ import type { CoreScope } from '../../../contracts/host-http.js';
 import { pageTextOf } from '../../api/error-text.js';
 import { useCoreQueries, useCoreQuery, usePageQuery } from '../../api/hooks.js';
 import type { AuxState } from '../../components/AuxPanel/index.js';
-import { FullPageLink } from '../../components/FullPageLink/FullPageLink.js';
+import { FullPageLink, TASK_MAP_BIG_TITLE } from '../../components/FullPageLink/FullPageLink.js';
 import { HoverCard } from '../../components/HoverCard/index.js';
 import { MapThumb, usePanZoom } from '../../components/MapThumb/index.js';
 import { NodeDetail, readNodeDetail, type NodeDetailProps, type NodeDetailRelation } from '../../components/NodeDetail/index.js';
@@ -411,7 +411,7 @@ export function PlanMapTools({ arch, m, patch, meta, goalId }: { arch: boolean; 
       <span className="sp"></span>
       <span className="pmeta">{meta}</span>
       <button className={'seg-btn' + (m.legend ? ' is-on' : '')} type="button" onClick={() => patch({ legend: !m.legend })} aria-pressed={m.legend}>图例</button>
-      {arch ? null : <FullPageLink to={hrefOf('tasks', { goal: goalId })} title="整页的任务图：依赖图（DAG）、大纲和轨道">整页查看</FullPageLink>}
+      {arch ? null : <FullPageLink to={hrefOf('tasks', { goal: goalId })} title={TASK_MAP_BIG_TITLE}>在大窗格里打开</FullPageLink>}
     </div>
   );
 }

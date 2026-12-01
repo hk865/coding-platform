@@ -1,7 +1,8 @@
 /**
  * The icon table: every inline icon the boards draw, one entry per shape (16-unit viewBox, stroke = currentColor,
- * kit.css `.ico`). The paths are copied from the boards as they are; the names follow what the icon means where
- * the boards use it. A shape the boards draw under a second name (Chain's step icons `branch`, `chat`, `more`, `plan`,
+ * kit.css `.ico`). The paths are copied from the boards as they are (the left strip's seven and the panes' eleven, which the
+ * boards do not have, are drawn the same way); the names follow what the icon means where the boards use it. A shape the boards
+ * draw under a second name (Chain's step icons `branch`, `chat`, `more`, `plan`,
  * `send`) is listed once, as `ask`, `talk`, `chevDown`, `checklist` and `intervene`.
  */
 import type { ReactElement } from 'react';
@@ -42,6 +43,26 @@ export const ICONS = {
   arrowDown: <><path d="M8 3.25v9.5"></path><path d="m4.25 9 3.75 3.75L11.75 9"></path></>,
   down: <path d="M8 3.25v9.25M4.25 8.75 8 12.5l3.75-3.75"></path>,
   swap: <><path d="M5 12.5V3.5M2.75 5.75 5 3.5l2.25 2.25"></path><path d="M11 3.5v9M8.75 10.25 11 12.5l2.25-2.25"></path></>,
+  /* The left strip's icons (layout 121-176), drawn in the same line and weight as the boards' ones above. */
+  decide: <><path d="M8 2.25 13.75 8 8 13.75 2.25 8Z"></path><path d="M8 5.75v2.5M8 10.25v.01"></path></>,
+  notice: <><path d="M4.25 11V7.25a3.75 3.75 0 0 1 7.5 0V11l1.25 1.25H3Z"></path><path d="M6.75 14h2.5"></path></>,
+  goal: <><circle cx="8" cy="8" r="5.25"></circle><circle cx="8" cy="8" r="2"></circle></>,
+  lines: <path d="M2.75 4.25h.01M2.75 8h.01M2.75 11.75h.01M6 4.25h7.25M6 8h7.25M6 11.75h7.25"></path>,
+  person: <><circle cx="8" cy="5.25" r="2.5"></circle><path d="M3 13.25c.5-2.5 2.5-4 5-4s4.5 1.5 5 4"></path></>,
+  rail: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M6 2.75v10.5"></path></>,
+  railHide: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M6 2.75v10.5"></path><path d="m10.75 6-2 2 2 2"></path></>,
+  /* The panes' tabs on the right strip and the six pane layouts (layout 121-176), drawn the same way. */
+  taskMap: <><rect x="2.25" y="2.25" width="4" height="4" rx=".75"></rect><rect x="9.75" y="2.25" width="4" height="4" rx=".75"></rect><rect x="6" y="9.75" width="4" height="4" rx=".75"></rect><path d="M6.25 4.25h3.5M5 6.25l2 3.5M11 6.25l-2 3.5"></path></>,
+  archMap: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><rect x="4" y="5.5" width="3.5" height="5" rx=".75"></rect><rect x="9" y="5.5" width="3" height="5" rx=".75"></rect></>,
+  folder: <path d="M1.75 4.25a1 1 0 0 1 1-1h3.5l1.5 1.5h5.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1Z"></path>,
+  diff: <path d="M8 2.75v5.5M5.25 5.5h5.5M5.25 12.25h5.5"></path>,
+  node: <><rect x="2.75" y="2.75" width="5" height="5" rx="1"></rect><path d="M10 4h3.25M10 6.5h3.25M2.75 10.25h10.5M2.75 12.75h7"></path></>,
+  layoutOne: <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect>,
+  layoutCols2: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M8 2.75v10.5"></path></>,
+  layoutRows2: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M1.75 8h12.5"></path></>,
+  layoutL1R2: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M8 2.75v10.5M8 8h6.25"></path></>,
+  layoutCols3: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M5.92 2.75v10.5M10.08 2.75v10.5"></path></>,
+  layoutT2B1: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M1.75 8h12.5M8 2.75V8"></path></>,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof ICONS;

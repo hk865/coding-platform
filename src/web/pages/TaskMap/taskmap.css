@@ -45,6 +45,8 @@
 :where([data-page="tasks"]) .cal.yr .hcard { max-width: none; }
 :where([data-page="tasks"]) .wl-crumbs { flex: none; }
 :where([data-page="tasks"]) .wl-crumbs .c { white-space: nowrap; }
+/* a day tick whose words gave way on a narrow axis keeps its line (lead ruling 12-01) */
+:where([data-page="tasks"]) .wl-axis .tl-tick.day:empty { height: 1rem; }
 @media (max-width: 960px) {
   .tm:where([data-page="tasks"]) { height: auto; min-height: 100vh; overflow: visible; }
   :where([data-page="tasks"]) .tm-bar { flex-wrap: wrap; padding: 0.5rem 0.75rem; row-gap: 0.25rem; }
@@ -59,3 +61,10 @@
 :where([data-page="tasks"]) .btn-text.is-off, :where([data-page="tasks"]) .btn-text[disabled] { opacity: .45; pointer-events: none; }
 /* the detail's 关系 key column takes the widest key: 正在跑, 派活请求 stay on one line */
 :where([data-page="tasks"]) .detail .d-rel { grid-template-columns: minmax(1.75rem, max-content) minmax(0, 1fr); }
+/* In a big pane narrower than the page's two columns (layout 121-176; the pane is the `big` container): the side
+   column and the canvas's margins give way, the Goal's word in the bar shortens. */
+@container big (max-width: 59rem) {
+  :where([data-page="tasks"]) .tm-side { flex-basis: 17.5rem; }
+  :where([data-page="tasks"]) .tm-canvas { padding-left: 1rem; padding-right: 1rem; }
+  :where([data-page="tasks"]) .tm-goal { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+}

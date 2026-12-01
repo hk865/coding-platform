@@ -31,7 +31,7 @@ describe('reads and states (E32-1, E34-9, ruling 4)', () => {
     const { routes, router, user } = open();
     await node('启动核对');
     expect(bar()).toHaveTextContent('目标 1 · 状态机可靠性改造');
-    expect(within(bar() as HTMLElement).getByRole('link', { name: /返回工作台/ })).toHaveAttribute('href', '/main?goal=g1');
+    expect(within(bar() as HTMLElement).getByRole('link', { name: /回到对话/ })).toHaveAttribute('href', '/main?goal=g1');
     /* E34-9: the default screen reads these nine (this scene adds the running command, its Run and the waits); no
        execution index, so no 未排期 */
     for (const r of ['goals/read', 'goals/display', 'tasks/query', 'lines/list', 'graph/hover', 'decisions/queue', 'activity/track', 'activity/calendar']) {

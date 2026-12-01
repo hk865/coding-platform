@@ -1,5 +1,5 @@
 export { AuxPanel } from './AuxPanel.js';
-export { AuxPanelContainer, type AuxPanelContainerProps, type AuxQuotes } from './AuxPanelContainer.js';
+export { AuxPanelContainer, type AuxPanelContainerProps, type AuxQuotes, type AuxTabContent } from './AuxPanelContainer.js';
 export { AuxTabStrip, type AuxTabStripProps } from './AuxTabStrip.js';
 export { CommandRow, CommandsTab } from './CommandsTab.js';
 export { DiffTab, type DiffTabProps } from './DiffTab.js';

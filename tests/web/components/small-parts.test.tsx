@@ -40,8 +40,8 @@ describe('Button and Icon', () => {
     expect(container.querySelector('svg path')).toHaveAttribute('d', 'm4.5 4.5 7 7M11.5 4.5l-7 7');
   });
 
-  it('the icon table has the boards\' 35 shapes, decorative, at 16 units (catches a lost or renamed icon)', () => {
-    expect(Object.keys(ICONS)).toHaveLength(35);
+  it('the icon table has the boards\' 35 shapes, the left strip\'s 7 and the panes\' 11 (layout 121-176), decorative, at 16 units (catches a lost or renamed icon)', () => {
+    expect(Object.keys(ICONS)).toHaveLength(53);
     const { container } = render(<Icon name="external" size="xs" />);
     const svg = container.querySelector('svg')!;
     expect(svg).toHaveAttribute('viewBox', '0 0 16 16');

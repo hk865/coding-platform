@@ -1,4 +1,4 @@
-import { Fragment, type KeyboardEvent, type PointerEvent, type RefObject, type SyntheticEvent } from 'react';
+import { Fragment, useCallback, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
 import { hourCalendar, trackTicks, yearCalendar, type Acts, type CalCard, type CalGrid, type CalTasks } from '../../maps/calendar.js';
 import { hm, stamp } from '../../maps/time.js';
 import type { TrackBy, TrackModel, TrackUnits, TrackWin, TrackWindow, WorkLines } from '../../maps/track.js';
@@ -24,8 +24,24 @@ export type TrackProps = {
     toggleGroup(key: string): void; toggleArch(): void; pin(row: LaneRow): void; selPin(): void; selClear(): void;
     pickBar(unit: string, bar: string): void; setT(minute: number): void; backfill(): void;
   };
-  axisRef?: RefObject<HTMLDivElement | null>;
 };
+
+/** The axis's width in whole ems of its labels' font size (rounded down: a pixel's drag draws nothing again), live, and
+ * the ref that watches it (lead ruling 12-01: a narrow axis keeps every few labels); null before a layout, every label
+ * then. */
+function useAxisEm(): [number | null, (box: HTMLDivElement | null) => (() => void) | undefined] {
+  const [em, setEm] = useState<number | null>(null);
+  const watch = useCallback((box: HTMLDivElement | null) => {
+    if (box === null || typeof ResizeObserver === 'undefined') return undefined;
+    const sizes = new ResizeObserver(() => {
+      const font = parseFloat(getComputedStyle(box).fontSize);
+      setEm(box.clientWidth > 0 && font > 0 ? Math.floor(box.clientWidth / font) : null);
+    });
+    sizes.observe(box);
+    return () => sizes.disconnect();
+  }, []);
+  return [em, watch];
+}
 
 const BYL: Record<TrackBy, string> = { role: '角色', module: '模块', task: '任务' };
 const WINS: Array<[TrackWin, string]> = [['today', '今天'], ['week', '本周'], ['all', '全部']];
@@ -61,13 +77,14 @@ function HourGrid({ grid, card, on }: { grid: CalGrid; card: CalCard | null; on:
 /** 轨道 (TaskMap.dc.html:348-568): the dock under the DAG, or the whole canvas with the activity calendar. */
 export function Track(p: TrackProps) {
   const { full, M, Wn, S, st, on, long, day, cell, tCur } = p;
+  const [em, watchAxis] = useAxisEm();
   const now = M.now; const replay = tCur < now;
   const R = trackRows({ M, WL: p.WL, U: p.U, Wn, S, std: p.tree.std, time: p.time, by: st.wlBy, full, tCur, win: st.wlWin, day, cell,
     st: { wlArch: st.wlArch, wlAttn: st.wlAttn, wlClosed: st.wlClosed, wlSel: st.wlSel, wHover: st.wHover, sel: st.sel, relHover: st.relHover, wlSort: st.wlSort, scrollTop: p.scrollTop } }, p.frozen);
   const hover = st.wHover;
   const hourCal = long ? null : hourCalendar(p.acts, p.Cal, now, { win: st.wlWin, cell, hover, tasks: p.calTasks, WL: p.WL, unsched: p.unsched });
   const yr = long ? yearCalendar(p.acts, p.time, now, { day, cell, hover, tasks: p.calTasks, WL: p.WL, unsched: p.unsched }) : null;
-  const { ticks, evs } = trackTicks(M, Wn, { long, full, cell });
+  const { ticks, evs } = trackTicks(M, Wn, { long, full, cell, em });
   const r1 = (v: number) => Math.round(v * 100) / 100;
   const cx = Wn.X(tCur);
   const show = tCur >= Wn.w0 - 0.01 && tCur <= Wn.w1 + 0.01 && (Wn.mode !== 'days' || Wn.inWin(tCur, tCur + 0.1));
@@ -178,7 +195,7 @@ export function Track(p: TrackProps) {
         <div className="wl-scroll">
           <div className="wl-axrow">
             <span className="wl-axname">{st.wlBy === 'task' ? '每行一个任务' : '工作线 · 按' + BYL[st.wlBy]}</span>
-            <div className="wl-axis" {...drag} ref={p.axisRef}>
+            <div className="wl-axis" {...drag} ref={watchAxis}>
               {ticks.map((k, i) => <span key={i} className={k.cls + (under(k) ? ' is-under' : '')} style={{ left: k.x + '%' }}>{k.label}</span>)}
               {nowTag ? <span className="wl-now-l" style={{ left: r1(nowX) + '%' }}>现在</span> : null}
               {show ? (

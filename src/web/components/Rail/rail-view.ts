@@ -15,6 +15,8 @@ export type RailInboxRow = {
   name: string;
   /** `NavInbox.decideText` / `noticeText`: already 至少 n or 暂时读不到 when the queue is not complete. */
   count: string;
+  /** The number behind `count` (the lower bound when it says 至少), for the icon strip's corner. */
+  n: number;
   square: string;
   title: string;
   current: boolean;
@@ -142,14 +144,15 @@ function railInboxOf(nav: NavData, o: RailOptions): RailInboxView {
     : o.page === 'plan' ? '在主画面查看' : '在主对话里查看';
   /* Decide greys an empty row's square; the other rails keep the row's colour. */
   const quiet = (n: number, on: string) => 'sq z10 ' + (o.page === 'decide' && n === 0 ? 's-idle' : on);
+  const decideN = o.decideCount?.n ?? nav.inbox.decideN;
   const decide: RailInboxRow = {
-    kind: 'decide', name: '需要你决定', count: o.decideCount?.text ?? nav.inbox.decideText,
-    square: quiet(o.decideCount?.n ?? nav.inbox.decideN, 's-decide'),
+    kind: 'decide', name: '需要你决定', count: o.decideCount?.text ?? nav.inbox.decideText, n: decideN,
+    square: quiet(decideN, 's-decide'),
     title: decideTitle, current: o.inboxCurrent === true,
     target: decideOpen === undefined ? mainLink : { kind: 'button', onClick: decideOpen },
   };
   const notice: RailInboxRow = {
-    kind: 'notice', name: '请知悉', count: nav.inbox.noticeText, square: quiet(nav.inbox.noticeN, 's-waiting'),
+    kind: 'notice', name: '请知悉', count: nav.inbox.noticeText, n: nav.inbox.noticeN, square: quiet(nav.inbox.noticeN, 's-waiting'),
     title: noticeTitle, current: false,
     target: noticeOpen === undefined ? mainLink : { kind: 'button', onClick: noticeOpen },
   };

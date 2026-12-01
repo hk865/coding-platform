@@ -8,9 +8,13 @@ import type { WorkbenchPage } from '../../contracts/host-http.js';
 
 type PageChunk = () => Promise<{ default: ComponentType }>;
 
+/** Main, 任务图 and 架构图 share one page (layout 121-176): the two maps are big panes beside the conversation, so
+ * the three routes load the same component and the conversation stays mounted between them (`workbench.tsx`). */
+const workbench: PageChunk = async () => ({ default: (await import('./workbench.js')).Workbench });
+
 export const REBUILT_PAGES: Record<WorkbenchPage['route'], PageChunk> = {
-  main: async () => ({ default: (await import('./Main/MainPage.js')).MainPage }),
-  tasks: async () => ({ default: (await import('./TaskMap/index.js')).TaskMapPage }),
+  main: workbench,
+  tasks: workbench,
   plan: async () => ({ default: (await import('./Plan/PlanPage.js')).PlanPage }),
   decide: async () => ({ default: (await import('./Decide/DecidePage.js')).DecidePage }),
   settings: async () => ({ default: (await import('./Settings/SettingsPage.js')).SettingsPage }),
@@ -18,5 +22,5 @@ export const REBUILT_PAGES: Record<WorkbenchPage['route'], PageChunk> = {
   member: async () => ({ default: (await import('./Member/MemberPage.js')).MemberPage }),
   chain: async () => ({ default: (await import('./Chain/ChainPage.js')).ChainPage }),
   goals: async () => ({ default: (await import('./Goals/GoalsPage.js')).GoalsPage }),
-  architecture: async () => ({ default: (await import('./ArchOverview/ArchOverviewPage.js')).ArchOverviewPage }),
+  architecture: workbench,
 };

@@ -5,9 +5,9 @@
 | 文件夹 | 组件 | 做什么 | props 要点 |
 | --- | --- | --- | --- |
 | `status/` | `NotConnected`、`PageLoading`、`PageReadError`、`ConnectionNote`、`HostGate` | 没连上、加载中、整页读失败、断流横条，和所有页面外面的门。见 [status/README.md](status/README.md)。 | |
-| `AppShell/` | `AppShell`、`usePanel`、`useTheme`、`useDensity`、`useFontSize`、`useUiScale`、`useRootFontSize`，换算 `px`/`scalePx`/`scaleStyle`/`scalePath` | 页面外框：左栏、两条可拖分隔、中栏、右栏；主题、宽度、右栏开合、对话的显示档、字号存本机；字号派生的界面比例和页面边界的换算。见 [AppShell/README.md](AppShell/README.md)。 | `variant`（split/plain）、`rail?`、`centre`、`panel`、`panelLabel`、`className?`（`cx`、`gx`） |
+| `AppShell/` | `AppShell`、`usePanel`、`useTheme`、`useDensity`、`useFontSize`、`useUiScale`、`useRootFontSize`，换算 `px`/`scalePx`/`scaleStyle`/`scalePath` | 页面外框：左栏（展开、图标边条、隐藏，`Ctrl+\` 切换）、可拖的分隔（左栏宽、中栏宽，Goals 是右栏宽；有大窗格时再加旁边窗格的宽和叠放时的高）、中栏（拖到 360 以下收进左边条）、右栏；主题、宽度、右栏开合、左栏状态、中栏收起、对话的显示档、字号存本机；字号派生的界面比例和页面边界的换算。见 [AppShell/README.md](AppShell/README.md)。 | `rail?`、`centre`、`panel`、`panelLabel`、`className?`（`cx`、`gx`）、`page?`、`centreTally?`（Main）、`panes?`（右栏是窗格区的五页，带按最近用过排的窗格 `{ recent }`，当前窗格在最前）、`big?`（Main：任务图或架构图做大窗格） |
 | `Button/` | `Button`、`buttonClass` | 按钮一族，类名规则做成 props。见 [Button/README.md](Button/README.md)。 | `size`（md/sm/xs）、`kind`（plain/line/primary/text/icon）、`busy`、`icon?`；其余照原生 `<button>` |
-| `Icon/` | `Icon`、`ICONS` | 按名字取的内联图标，35 个形状。见 [Icon/README.md](Icon/README.md)。 | `name`、`size`（md/sm/xs）、`className?` |
+| `Icon/` | `Icon`、`ICONS` | 按名字取的内联图标，53 个形状（画板的 35 个、左边条的 7 个、窗格区的 11 个）。见 [Icon/README.md](Icon/README.md)。 | `name`、`size`（md/sm/xs）、`className?` |
 | `StateSquare/` | `StateSquare`、`StateDot`、`StateWord` | 状态方块、点、状态字（只用颜色和填充）。见 [StateSquare/README.md](StateSquare/README.md)。 | `state`、`size?`；`tx` |
 | `Menu/` | `Menu`、`MenuItem` | 按钮下的小菜单，Esc 关、焦点回按钮。见 [Menu/README.md](Menu/README.md)。 | `label`、`open`、`onOpenChange`、`trigger`（按钮的样子）、`align?`；行：`checked?`、`disabled?`、`onSelect` |
 | `Seg/` | `Seg` | 一排文字开关（树/大纲/轨道）。见 [Seg/README.md](Seg/README.md)。 | `label`、`value`、`options`、`onChange` |
@@ -18,9 +18,9 @@
 | `ConfirmCard/` | `ConfirmCard`、`useConfirmFocus` | 就地确认卡：打开时焦点到“不取消”，Esc 等于不取消，焦点还给打开者（TaskMap 规则）。见 [ConfirmCard/README.md](ConfirmCard/README.md)。 | `label`、`title?`、`lines?`、`children`、`keep`、`go`、`onKeep`、`onGo`、`focus?` |
 | `LineView/` | `LineView`、`LineViewContainer` | 线视图（只有一个，裁定 13）：页头、事实和控制、记录、问一问/直接干预，或取消确认卡；容器按地址里的线读写。见 [LineView/README.md](LineView/README.md)。 | `row`、`line`、`record`、`back`、`pageTo`、`task?`、`density`、`busy?`、`sending?`、`error?`、`on`；容器：`scope`、`nav`、`lineKey`、`onOpenPath` |
 | `RunBlock/` | `RunBlock`、`RunSteps`、`useRunSteps` | 一次 Run 的步骤块和步骤行；每个块自己读步骤，活的开着时 5 秒重读，已结束的不再重读。见 [RunBlock/README.md](RunBlock/README.md)。 | `head`、`word`、`time`、`live`、`open`、`steps`、`density`、`onOpenPath`、`onStop`、`onMore?`、`rawTo?` |
-| `Rail/` | `Rail`、`RailContainer`、`readNav`、`useNav`、`useNavData`、`railViewOf` | 左栏：项目名、需要你处理、目标、工作线、已归档、设置和主题；导航读（左栏、目标栏、自治档菜单共用）。见 [Rail/README.md](Rail/README.md)。 | `page`、`goalId`、`currentLineId`、`pickGoal?`、`pickLine?`、`openInbox?`、`inboxCurrent?`、`notices?`、`lineHint?`、`archivedSub?`、`keepOrder?` |
+| `Rail/` | `Rail`、`RailContainer`、`readNav`、`useNav`、`useNavData`、`railViewOf` | 左栏：项目名、需要你处理、目标、工作线、已归档、设置和主题，和收成图标边条时的样子；导航读（左栏、目标栏、自治档菜单共用）。见 [Rail/README.md](Rail/README.md)。 | `page`、`goalId`、`currentLineId`、`pickGoal?`、`pickLine?`、`openInbox?`、`inboxCurrent?`、`notices?`、`lineHint?`、`archivedSub?`、`keepOrder?` |
 | `CenterHead/` | `CenterHead` | 中栏页头的壳。见 [CenterHead/README.md](CenterHead/README.md)。 | `title`、`subs?`、`children` |
-| `PageBar/` | `PageBar`、`BackLink` | 没有左栏的页的页条和“返回工作台”。见 [PageBar/README.md](PageBar/README.md)。 | `variant`（tm/ov/gx/st）、`back`、`title`、`sub` |
+| `PageBar/` | `PageBar`、`BackLink` | 没有左栏的页的页条和“返回工作台”；任务图、架构图在大窗格里时是窗格的标题行，放大或整页时是“回到对话”。见 [PageBar/README.md](PageBar/README.md)。 | `variant`（tm/ov/gx/st）、`back`、`title`、`sub` |
 | `ConvTabs/` | `ConvTabs` | 对话 / 轨迹。见 [ConvTabs/README.md](ConvTabs/README.md)。 | `label`、`value`、`onChange` |
 | `DensityMenu/` | `DensityMenu` | 显示档位菜单。见 [DensityMenu/README.md](DensityMenu/README.md)。 | `value`、`onChange`、`hints?` |
 | `ThemeToggle/` | `ThemeToggle` | 主题按钮。见 [ThemeToggle/README.md](ThemeToggle/README.md)。 | 无 |
@@ -33,9 +33,11 @@
 | `ModeSwitch/` | `ModeSwitch` | 盒形切换（问一问 / 直接干预；设置页的自动 / 出卡问我）。见 [ModeSwitch/README.md](ModeSwitch/README.md)。 | `label`、`value`、`options`（`icon?`、`off?`、`hover?`）、`onChange`、`inline?` |
 | `DecisionCard/` | `DecisionCard` 和它的块（`DecisionCardHead`、`DecisionOptions`、`AnswerBox`、`AnnotationBox`、`DecisionFacts`、`DecisionField`、`DecisionFoot`、`NodeReviewBody`）、`nodeReviewFactsOf`、卡的写口 hook | 决定卡：主对话卡位、计划、交付、Decide 中间同一套块；节点审核；答卡、采用候选、标为已读、问秘书、节点审核的写。见 [DecisionCard/README.md](DecisionCard/README.md)。 | `placement`（dock/page）、`head`、`nodeReview?`、`title`、`line`、`options?`、`answer?`、`facts?`、`children`、`foot`；写口：`run`、`busy`、`failed` |
 左栏、页头、目标栏、线视图、右栏、地图由后面的共用组件包加进来，各自登记在这张表里。
-| `AuxPanel/` | `AuxPanel`、`AuxPanelContainer`、`useAuxState`、`AuxTabStrip`、`FilesTab`、`FilePage`、`CommandsTab`/`CommandRow`、`DiffTab`、`useWorkspaceChanges` | 右栏：页签条、文件、文件页（编辑、保存、冲突、引用）、命令、Diff，连上读写的容器。见 [AuxPanel/README.md](AuxPanel/README.md)。 | 容器：`aux`（页面持有的 `useAuxState()`）、`scope`、`panel`、`quotes`、`map?`、`detail?` |
+| `AuxPanel/` | `AuxPanel`、`AuxPanelContainer`、`useAuxState`、`AuxTabStrip`、`FilesTab`、`FilePage`、`CommandsTab`/`CommandRow`、`DiffTab`、`useWorkspaceChanges` | 窗格区（原右栏，决定 121-176）的内容和状态：每个窗格的页签条、文件、文件页（编辑、保存、冲突、引用）、命令、Diff，页签在哪个窗格、当前窗格，连上读写的容器（窗格排进 `Panes/` 的网格，收起的进右边条）。见 [AuxPanel/README.md](AuxPanel/README.md)。 | 容器：`aux`（页面持有的 `useAuxState()`）、`scope`、`panel`、`quotes`、`content?`（页签 → 地图和节点详情） |
+| `Panes/` | `PaneGrid`、`Pane`、`PaneStrip`、`LayoutMenu` | 窗格区的展示层（决定 121-176）：六种布局的网格和窗格之间的分隔（拖到 320 以下收起）、一个窗格、右边条（收起的窗格，图标和待看数）、布局按钮。见 [Panes/README.md](Panes/README.md)。 | `PaneGrid`：`layout`、`splits`、`names`、`scale`、`multi`、`onSplit`、`onFold`；`Pane`：`cell`、`label`、`focused`、`dropping`、`on`；`PaneStrip`：`items`；`LayoutMenu`：`value`、`onPick` |
+| `Strip/` | `StripBadge` | 左右两条图标边条共用的角标和样子（`.strip-sec`、`.strip-btn`、`.strip-n`）。见 [Strip/README.md](Strip/README.md)。 | `text`、`warm` |
 | `NodeDetail/` | `NodeDetail`、`detailFileOf` | 节点详情；详情里一个路径怎么开。见 [NodeDetail/README.md](NodeDetail/README.md)。 | `sq`、`name`、`word`、`why`、`crumbs`、`rel`、`acts`、`pins`、`pinned`、`page?`、`onClose?` |
-| `MapToolbar/` | `MapToolbar` | 地图工具条：树/大纲、查找、语义联系、图例、整页查看。见 [MapToolbar/README.md](MapToolbar/README.md)。 | `view`、`views`、`onView`、`search?`、`semantic?`、`legend`、`fullPageTo?` |
+| `MapToolbar/` | `MapToolbar` | 地图工具条：树/大纲、查找、语义联系、图例、在大窗格里打开。见 [MapToolbar/README.md](MapToolbar/README.md)。 | `view`、`views`、`onView`、`search?`、`semantic?`、`legend`、`fullPageTo?` |
 | `MapSearch/` | `MapSearch`、`MapSearchResults` | 地图查找框和结果。见 [MapSearch/README.md](MapSearch/README.md)。 | `placeholder`、`value`、`note`、`onChange`、`onEnter`、`clearable`、`onClear`；`rows`、`more` |
 | `MapThumb/` | `MapThumb`、`TreeRow`、`usePanZoom` | 右栏的树和大纲，行和坐标来自 `maps/`；拖动和滚轮。见 [MapThumb/README.md](MapThumb/README.md)。 | `rows`、`treeClass`、`view`、`pan?`、`bar?`、`rel?`、`arcs?`、`semOf?`、`card?`、`on` |
 | `MapLegend/` | `MapLegend` | 右栏地图的图例。见 [MapLegend/README.md](MapLegend/README.md)。 | `workScope?` |

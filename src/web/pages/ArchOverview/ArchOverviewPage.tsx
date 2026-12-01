@@ -3,7 +3,8 @@
  * project's explored architecture level by level, the semantic layer, initialization controls and the knowledge
  * commit. Port of ArchOverview.dc.html: the same DOM, classes and words. The page state is this page's own (the
  * board's `state`); the level and the selected node go into the address (replace, ruling 4, lead Q3), `?sem=` only
- * opens the semantic layer on arrival and is never written back (B9-02). The search reads on its own once typing
+ * opens the semantic layer on that link, on arrival or when a new one comes while the page stays open (a link from the
+ * pane beside the big pane), and is never written back (B9-02). The search reads on its own once typing
  * pauses (lead Q2). Reads are `queries.ts`, writes `actions.ts`, the drawing `view.ts` over `maps/arch-layout.ts`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import { MapSearch } from '../../components/MapSearch/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
 import { ThemeToggle } from '../../components/ThemeToggle/index.js';
 import { pageTextOf } from '../../api/error-text.js';
-import { hrefOf } from '../../hrefs.js';
+import { hrefOf, lineQueryOf } from '../../hrefs.js';
 import type { ArchMap } from '../../maps/arch-layout.js';
 import type { ArchDeepenRow, ArchExploreRow } from '../../view-model/arch-overview.js';
 import { useArchActions } from './actions.js';
@@ -54,8 +55,13 @@ function anchorOf(map: ArchMap, id: string | null): string | null {
 export function ArchOverviewPage() {
   const [params, setParams] = useSearchParams();
   const goalId = params.get('goal');
-  const [semPickParam] = useState(() => params.get('sem') || null);
+  const semParam = params.get('sem') || null;
+  const [semPickParam, setSemPickParam] = useState(semParam);
   const [s, setS] = useState<ArchUi>(() => initState(params));
+  if (semParam !== null && semParam !== semPickParam) {
+    setSemPickParam(semParam);
+    setS((p) => ({ ...p, semOn: true, semPick: undefined, semPair: null, semFlow: null, semError: '' }));
+  }
   const set = useCallback((p: Patch) => setS((prev) => ({ ...prev, ...(typeof p === 'function' ? p(prev) : p) })), []);
   const [needle, setNeedle] = useState('');
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -66,7 +72,8 @@ export function ArchOverviewPage() {
   const commitFocus = useConfirmFocus();
   const enterAsked = useRef(false);
   const ready = reads.status === 'ready' ? reads : null;
-  const mainHref = hrefOf('main', { goal: goalId });
+  /* back to the conversation with the line it had open (lead ruling 12-01) */
+  const mainHref = hrefOf('main', { goal: goalId, ...lineQueryOf(params) });
 
   /* the search reads after a pause in typing; clearing it withdraws the read at once (E3A-04) */
   useEffect(() => {

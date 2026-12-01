@@ -1,6 +1,6 @@
 # src/web/pages/TaskMap/：任务图整页
 
-地址 `/workbench/tasks?goal=&view=&task=`（裁定 3、4）。一个目标的完整任务图：DAG（默认，下面停着轨道小坞）、大纲、轨道（加活动日历）；右栏上半是竖条所在时刻在进行的任务，下半是选中节点的详情和插手按钮。搬自 `src/ui/boards/TaskMap.dc.html`：DOM、类名、aria、文字照旧，旧页新页同场景截图逐对一致（`TaskMap` 规格 §9、§13）。
+地址 `/workbench/tasks?goal=&view=&task=`（裁定 3、4）。宽屏时这页是主对话旁边的大窗格（决定 121-176，`../workbench.tsx`），页条是窗格的标题行；窗口太窄时是整页，左上角“回到对话”；“回到对话”“关闭大窗格”和“在工作台里处理”带着地址里开着的线（`lineProject`、`lineSession`，lead 12-01 裁定）；窗格窄于两栏时右栏让到 17.5rem（`taskmap.css` 末尾的 `@container big`）。一个目标的完整任务图：DAG（默认，下面停着轨道小坞）、大纲、轨道（加活动日历）；右栏上半是竖条所在时刻在进行的任务，下半是选中节点的详情和插手按钮。搬自 `src/ui/boards/TaskMap.dc.html`：DOM、类名、aria、文字照旧，旧页新页同场景截图逐对一致（`TaskMap` 规格 §9、§13）。
 
 | 文件 | 负责什么 |
 | --- | --- |
@@ -10,7 +10,7 @@
 | `model.ts` | 页面模型：目标 → 阶段 → 任务的树（`taskModel`、`taskIdOf`、`goalLabel`、`shortPath`）、状态字和方格（`WORDS`、`wordOf`、`sqAt`、`groupSq`）、按时刻的状态（回放，`statesAt`、`lastAt`）、关键路径（`critPath`）、组在 t 的计数和计数行（`groupAt`、`countLine`、`cardCount`）、悬停卡内容（`taskCard`、`dagCard`、`cardHint`、`taskTip`、`taskAgent`、`taskNote`、`runningValue`、`attemptText`、`attemptHow`）、右栏“现在”列表（`nowList`、`nowSum`、`liveWhy`）、“之后加的工作”一行（`pendingWorkText`）。 |
 | `detail.ts` | 节点详情 `detailView`：头、关系各行、架构、参与、更多、确认卡、动作按钮（按 `kind` 描述，页面接线）。 |
 | `track-view.ts` | 轨道的行 `trackRows`：可见单元、冻结的顺序（“顺序已变 · 重新排序”）、组内打包、条/接续线/记号、已归档行、条的悬停卡（条的名字 `barName`）。 |
-| `DagView.tsx`、`OutlineView.tsx`、`Track.tsx`、`NowList.tsx`、`TaskDetail.tsx`、`FindBar.tsx` | 各区块的组件，照旧模板的元素和类名。`TaskDetail` 用共用的 `NodeDetail`，架构、参与、更多、确认卡和动作放进它的位里。 |
+| `DagView.tsx`、`OutlineView.tsx`、`Track.tsx`、`NowList.tsx`、`TaskDetail.tsx`、`FindBar.tsx` | 各区块的组件，照旧模板的元素和类名。`Track` 量轴的宽度（按刻度的字号算整 em，往下取整，差不到一个 em 不重画，`ResizeObserver`），交给 `trackTicks`：窄时刻度的字隔几个留一个（lead 12-01）。`TaskDetail` 用共用的 `NodeDetail`，架构、参与、更多、确认卡和动作放进它的位里。 |
 | `TmCard.tsx` | 这页的悬停卡。共用的 `HoverCard` 把 `left` 夹进地图、空块不画；这页每种卡的 `left/top/bottom` 写法不同，状态行和提示行总是画，所以照旧模板另写一个（样子同，DOM 同旧页）。 |
 | `index.ts` | 对外导出 `TaskMapPage`（`pages/rebuilt.ts` 懒加载它）。 |
 | `taskmap.css` | 旧画板 `<style>` 里这页独有的规则，选择器前缀包成 `:where([data-page="tasks"])`（裁定 14）；`body` 的边距和底色在 `styles/shared.css`。 |

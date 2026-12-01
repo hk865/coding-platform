@@ -21,7 +21,7 @@ function GoalRowContent({ row }: { row: RailGoalRow }): ReactNode {
  * Goal's main conversation) or static (Member); Main adds 调整顺序 to the Goals page. */
 export function RailGoals({ rows, reorderTo }: RailGoalsView) {
   return (
-    <div className="rail-sec">
+    <div className="rail-sec" data-sec="goals">
       <div className="rail-label">
         <span>目标</span>
         {reorderTo !== null ? <Link className="btn-text plink" to={reorderTo} title="目标顺序与冲突：调整先后、看重叠的文件">调整顺序</Link> : null}

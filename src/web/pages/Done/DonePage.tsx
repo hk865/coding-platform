@@ -10,7 +10,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { writeTextOf } from '../../api/error-text.js';
 import { AppShell, useDensity, usePanel } from '../../components/AppShell/index.js';
-import { AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type FileQuote } from '../../components/AuxPanel/index.js';
+import {
+  AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey, type FileQuote,
+} from '../../components/AuxPanel/index.js';
 import { CenterHead } from '../../components/CenterHead/index.js';
 import { Composer } from '../../components/Composer/index.js';
 import { AgentProse, SysLine, UserBubble, useStickToBottom } from '../../components/Conversation/index.js';
@@ -73,7 +75,7 @@ export function DonePage() {
   const pickGoal = (id: string) => setSearch((was) => { const next = new URLSearchParams(was); next.set('goal', id); return next; }, { replace: true });
 
   return (
-    <AppShell variant="split" page="done" panelLabel="辅助区：任务图、架构图、文件、命令与 Diff"
+    <AppShell page="done" panelLabel="辅助区：任务图、架构图、文件、命令与 Diff" panes={{ recent: aux.panes.recent }}
       rail={<RailContainer page="done" goalId={goalParam ?? goal} currentLineId={null} pickGoal={pickGoal} />}
       centre={<DoneCentre read={read} ui={ui} set={set} report={report} onReport={setReport} aux={aux} patchMap={patchMap} />}
       panel={<DonePanel read={read} ui={ui} set={set} aux={aux} map={map} patchMap={patchMap} />} />
@@ -235,10 +237,11 @@ function DonePanel({ read, ui, set, aux, map, patchMap }: PanelProps) {
       arch: (id: string) => { patchMap({ asel: id, aroot: null, hover: null }); aux.pick('arch'); },
       tab: (kind: 'task' | 'arch', id: string, name: string) => aux.openNodePage({ key: 'n:' + kind + ':' + id, name }),
     } };
-  const body = props === null ? null : aux.current === 'arch' ? <DoneArchMap {...props} /> : <DoneTaskMap {...props} />;
-  /* a node page (右键新标签打开): `n:<kind>:<id>` */
-  const node = aux.extra.find((x) => x.key === aux.current)?.key.split(':') ?? null;
-  const detail = props === null || node === null ? null
-    : <DoneNodePage {...props} kind={node[1] === 'arch' ? 'arch' : 'task'} id={node.slice(2).join(':')} />;
-  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} map={body} detail={detail} />;
+  /* each pane's map, or a node page (右键新标签打开): `n:<kind>:<id>` (layout 121-176: both maps can be open side by side) */
+  const content = props === null ? undefined : (key: AuxTabKey): AuxTabContent => {
+    if (key === 'task' || key === 'arch') return { map: key === 'arch' ? <DoneArchMap {...props} /> : <DoneTaskMap {...props} /> };
+    const node = key.split(':');
+    return { detail: <DoneNodePage {...props} kind={node[1] === 'arch' ? 'arch' : 'task'} id={node.slice(2).join(':')} /> };
+  };
+  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} content={content} />;
 }

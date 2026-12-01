@@ -11,8 +11,8 @@ Vite + React 的单页应用，取代 `src/ui/` 的画板运行时（`docs/refac
 | `index.html` | Vite 入口。`<meta name="platform-token" content="__PLATFORM_TOKEN__">` 由 Host 每次回答时替换（`src/app/server.ts`），Google Fonts 外链同各画板。 |
 | `main.tsx` | 浏览器入口：引 `styles/kit.css`；在 React 外面建这个页签唯一的一套接口层（`createBrowserRuntime`），再挂 `App`。 |
 | `App.tsx` | 在 `/workbench` 下建浏览器路由，外面包 `ApiProvider`。 |
-| `routes.tsx` | 路由表，从 `contracts/host-http.ts` 的 `WORKBENCH_PAGES` 生成（裁定 3 的小写路由名）；`/` 和未知地址转到 `main`，保留查询参数和锚点；每个路由懒加载 `pages/rebuilt.ts` 里的新页（等待时 `PageLoading`）；`appRoutes` 把所有页面放在 `HostGate` 后面。 |
-| `hrefs.ts` | 页面地址（共用组件规格 §0 第 5 条：组件只收 `to`，不自己拼）：`hrefOf(路由, 查询)` 空值不带；`linePageHref('member'|'chain', 目标, 线)` 线的整页地址；`routeOfFrom` 认 `from` 的新旧值；`settingsHrefOf` 左栏“设置”带上这一页的全部查询和 `from`；`settingsBackHrefOf` 设置页“返回工作台”回到来的那一页（只认六个有左栏的页，别的回 main）。放在 `routes.tsx` 旁边而不在里面：路由表以后要引页面，页面的组件又引地址，放一起会成环。 |
+| `routes.tsx` | 路由表，从 `contracts/host-http.ts` 的 `WORKBENCH_PAGES` 生成（裁定 3 的小写路由名）；`/` 和未知地址转到 `main`，保留查询参数和锚点；每个路由懒加载 `pages/rebuilt.ts` 里的新页（等待时 `PageLoading`）；`appRoutes` 把所有页面放在 `HostGate` 后面。；共用一个包块的路由（主对话、任务图、架构图，决定 121-176）共用一个懒加载组件，换路由时页面不重挂。 |
+| `hrefs.ts` | 页面地址（共用组件规格 §0 第 5 条：组件只收 `to`，不自己拼）：`hrefOf(路由, 查询)` 空值不带；`linePageHref('member'|'chain', 目标, 线)` 线的整页地址；`lineQueryOf(地址参数)` 取开着的线的两个值，开关大窗格时带上（lead 12-01）；`routeOfFrom` 认 `from` 的新旧值；`settingsHrefOf(pathname, 查询)` 左栏“设置”带上这一页的全部查询和 `from`（这一页的路由）；`settingsBackHrefOf` 设置页“返回工作台”回到来的那一页（只认有左栏的页，含主对话旁大窗格的 `tasks`、`architecture`，别的回 main）。放在 `routes.tsx` 旁边而不在里面：路由表以后要引页面，页面的组件又引地址，放一起会成环。 |
 | `api/` | 和 Host 打交道的一层：客户端、令牌、变化流、ChangeHub、查询缓存、失效表、hook、失败文字。见 [api/README.md](api/README.md)。 |
 | `components/` | 几页共用的组件：页面状态小件（没连上、加载中、读失败、断流横条），页面外框 `AppShell`（主题、宽度、右栏开合存本机），按钮、图标、状态方块、菜单、开关、页签、查找框、整页链接，悬停卡和就地确认卡。见 [components/README.md](components/README.md)。 |
 | `view-model/` | 原 `src/ui/adapters/`：把 Host 的回答变成页面要的数据的纯函数。见 [view-model/README.md](view-model/README.md)。 |

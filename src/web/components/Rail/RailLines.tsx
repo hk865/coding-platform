@@ -17,7 +17,7 @@ export function RailLines({ variant, head, headTip, stale, rows, archived }: Rai
   const chev = <Icon name="chevRight" size="xs" className={'chev' + (archived?.open ? ' is-open' : '')} />;
   if (variant === 'twoLine') {
     return (
-      <div className="rail-sec" aria-label="工作线">
+      <div className="rail-sec" aria-label="工作线" data-sec="lines">
         <div className="rail-label wl-label"><span>工作线</span><span className="rl-n">{head}</span></div>
         {rows.map((line) => row(line, 'twoLine'))}
         {archived !== null ? (
@@ -33,7 +33,7 @@ export function RailLines({ variant, head, headTip, stale, rows, archived }: Rai
     );
   }
   return (
-    <div className="rail-sec">
+    <div className="rail-sec" data-sec="lines">
       <div className="rail-label wl-label">
         <span>工作线</span>
         <span className="rail-head" title={headTip}>{head}</span>

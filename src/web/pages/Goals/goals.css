@@ -44,3 +44,6 @@
   .gx.is-split:where([data-page="goals"]) > .main, .gx.is-split:where([data-page="goals"]) > .panel { grid-column: auto; grid-row: auto; }
   .gx.panel-max:where([data-page="goals"]) > .main { display: flex; }
 }
+/* every pane folded (layout 121-176): the panel is the right strip alone */
+.gx.is-split.panes-off:where([data-page="goals"]) { grid-template-columns: minmax(0, 1fr) 0 2.75rem; }
+@media (max-width: 960px) { .gx.is-split.panes-off:where([data-page="goals"]) { grid-template-columns: minmax(0, 1fr); } }

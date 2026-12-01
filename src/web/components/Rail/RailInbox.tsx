@@ -4,7 +4,7 @@ import { RailRowControl } from './RailTarget.js';
 /** 需要你处理: 需要你决定 and 请知悉 with their counts, or Main's one quiet line when nothing waits. */
 export function RailInbox({ rows, emptyNote }: RailInboxView) {
   return (
-    <div className="rail-sec" role="group" aria-label="需要你处理">
+    <div className="rail-sec" role="group" aria-label="需要你处理" data-sec="inbox">
       {rows.map((row) => (
         <RailRowControl key={row.kind} target={row.target} className={'row' + (row.current ? ' is-on' : '')} title={row.title}
           current={row.current ? 'page' : undefined}>

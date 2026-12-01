@@ -10,9 +10,15 @@ import { HostGate } from './components/status/HostGate.js';
 import { PageLoading } from './components/status/PageStates.js';
 import { REBUILT_PAGES } from './pages/rebuilt.js';
 
-/** One `lazy` per route, made once, so a page's chunk loads on its first visit only. */
+/** One `lazy` per page chunk, made once, so a page's chunk loads on its first visit only; routes that share a chunk
+ * (main, tasks, architecture: layout 121-176) share the component, so moving between them keeps the page mounted. */
+const BY_CHUNK = new Map<(typeof REBUILT_PAGES)[WorkbenchPage['route']], LazyExoticComponent<ComponentType>>();
 const LAZY_PAGES = new Map<WorkbenchPage['route'], LazyExoticComponent<ComponentType>>(
-  WORKBENCH_PAGES.map((page) => [page.route, lazy(REBUILT_PAGES[page.route])]),
+  WORKBENCH_PAGES.map((page) => {
+    const chunk = REBUILT_PAGES[page.route];
+    if (!BY_CHUNK.has(chunk)) BY_CHUNK.set(chunk, lazy(chunk));
+    return [page.route, BY_CHUNK.get(chunk)!];
+  }),
 );
 
 function ToMain() {

@@ -58,20 +58,20 @@
 | `web/`（尺寸） | 尺寸跟着字号走：CSS 写 rem（1rem = 16px 在字号 13），JS 布局按 13px 设计稿算、在页面边界乘除比例（决定 121-176，见 `src/web/styles/README.md`）。 | [web/styles/README.md](web/styles/README.md) |
 | `web/api/` | 和 Host 打交道的一层：带类型的客户端、令牌、变化流和 ChangeHub、查询缓存和失效表、读写 hook、失败文字表（只有这一层碰 `fetch`） | [web/api/README.md](web/api/README.md) |
 | `web/components/` | 几页共用的组件；现在是页面状态小件（没连上、加载中、整页读失败、断流横条）和所有页面外面的 `HostGate` | [web/components/README.md](web/components/README.md) |
-| `web/components/AppShell/` | 页面外框：左栏、两条可拖分隔、中栏、右栏；主题、宽度、右栏开合存本机 | [web/components/AppShell/README.md](web/components/AppShell/README.md) |
+| `web/components/AppShell/` | 页面外框：左栏（展开、图标边条、隐藏）、两条可拖分隔、中栏（拖窄收进左边条）、窗格区或右栏、任务图和架构图的大窗格（并排、叠放、整页）；主题、宽度、左栏状态、窗格布局存本机（决定 121-176） | [web/components/AppShell/README.md](web/components/AppShell/README.md) |
 | `web/components/Button/` | 按钮一族：画板拼的类名改成 props | [web/components/Button/README.md](web/components/Button/README.md) |
-| `web/components/Icon/` | 按名字取的内联图标表（35 个） | [web/components/Icon/README.md](web/components/Icon/README.md) |
+| `web/components/Icon/` | 按名字取的内联图标表（53 个：画板 35、左边条 7、窗格区 11） | [web/components/Icon/README.md](web/components/Icon/README.md) |
 | `web/components/StateSquare/` | 状态方块、点和状态字 | [web/components/StateSquare/README.md](web/components/StateSquare/README.md) |
 | `web/components/Menu/` | 按钮下的小菜单和菜单行 | [web/components/Menu/README.md](web/components/Menu/README.md) |
 | `web/components/Seg/` | 一排文字开关 | [web/components/Seg/README.md](web/components/Seg/README.md) |
 | `web/components/Tabs/` | 文字页签 | [web/components/Tabs/README.md](web/components/Tabs/README.md) |
 | `web/components/SearchField/` | 没有框的查找框（Esc 先清词再离开） | [web/components/SearchField/README.md](web/components/SearchField/README.md) |
-| `web/components/FullPageLink/` | “整页查看”路由链接 | [web/components/FullPageLink/README.md](web/components/FullPageLink/README.md) |
+| `web/components/FullPageLink/` | “在大窗格里打开”路由链接 | [web/components/FullPageLink/README.md](web/components/FullPageLink/README.md) |
 | `web/components/HoverCard/` | 悬停信息卡和开关它的 hook | [web/components/HoverCard/README.md](web/components/HoverCard/README.md) |
 | `web/components/ConfirmCard/` | 就地确认卡和焦点规则 | [web/components/ConfirmCard/README.md](web/components/ConfirmCard/README.md) |
 | `web/components/Rail/` | 左栏和导航读（左栏、目标栏、自治档菜单共用） | [web/components/Rail/README.md](web/components/Rail/README.md) |
 | `web/components/CenterHead/` | 中栏页头的壳 | [web/components/CenterHead/README.md](web/components/CenterHead/README.md) |
-| `web/components/PageBar/` | 没有左栏的页的页条和“返回工作台” | [web/components/PageBar/README.md](web/components/PageBar/README.md) |
+| `web/components/PageBar/` | 没有左栏的页的页条和“返回工作台”；任务图、架构图在大窗格里是窗格的标题行，放大或整页时是“回到对话” | [web/components/PageBar/README.md](web/components/PageBar/README.md) |
 | `web/components/ConvTabs/` | 对话 / 轨迹页签 | [web/components/ConvTabs/README.md](web/components/ConvTabs/README.md) |
 | `web/components/DensityMenu/` | 显示档位菜单 | [web/components/DensityMenu/README.md](web/components/DensityMenu/README.md) |
 | `web/components/ThemeToggle/` | 主题按钮 | [web/components/ThemeToggle/README.md](web/components/ThemeToggle/README.md) |
@@ -84,9 +84,11 @@
 | `web/components/Composer/` | 各页的消息框：发送方式行、发给谁、关于哪张卡、引用到草稿的文件、框和发送；直接问秘书的框的发送 `useSubmitRequest`（主对话、目标页） | [web/components/Composer/README.md](web/components/Composer/README.md) |
 | `web/components/ModeSwitch/` | 盒形切换（问一问 / 直接干预；设置页的自动 / 出卡问我） | [web/components/ModeSwitch/README.md](web/components/ModeSwitch/README.md) |
 | `web/components/DecisionCard/` | 决定卡的各块、节点审核，和卡的写口；主对话和需要你决定页共用的决定队列读（`queue.ts`） | [web/components/DecisionCard/README.md](web/components/DecisionCard/README.md) |
-| `web/components/AuxPanel/` | 右栏：页签条、文件、文件页、命令、Diff，页面持有的右栏状态和连上读写的容器 | [web/components/AuxPanel/README.md](web/components/AuxPanel/README.md) |
+| `web/components/AuxPanel/` | 窗格区（原右栏）的内容和状态：每个窗格的页签条、文件、文件页、命令、Diff，页签在哪个窗格、当前窗格，页面持有的状态和连上读写的容器 | [web/components/AuxPanel/README.md](web/components/AuxPanel/README.md) |
+| `web/components/Panes/` | 窗格区的展示层：六种布局的网格和分隔（拖到 320 以下收起；窗口放不下时外框少画最久没用过的一格）、一个窗格、右边条、布局按钮（决定 121-176） | [web/components/Panes/README.md](web/components/Panes/README.md) |
+| `web/components/Strip/` | 左右两条图标边条共用的角标和样子 | [web/components/Strip/README.md](web/components/Strip/README.md) |
 | `web/components/NodeDetail/` | 节点详情（主对话、需要你决定、任务图、计划、交付共用一份壳）、任务详情的 graph/detail 读 `readNodeDetail`、树上的详情和读回的叠加、右栏地图下和节点页的详情，和详情里一个路径怎么开 | [web/components/NodeDetail/README.md](web/components/NodeDetail/README.md) |
-| `web/components/MapToolbar/` | 地图工具条：树/大纲、查找、语义联系、图例、整页查看 | [web/components/MapToolbar/README.md](web/components/MapToolbar/README.md) |
+| `web/components/MapToolbar/` | 地图工具条：树/大纲、查找、语义联系、图例、在大窗格里打开 | [web/components/MapToolbar/README.md](web/components/MapToolbar/README.md) |
 | `web/components/MapSearch/` | 地图查找框和结果 | [web/components/MapSearch/README.md](web/components/MapSearch/README.md) |
 | `web/components/MapThumb/` | 右栏的树和大纲、行、拖动和滚轮；地图上的字、悬停卡、依赖连线、点和固定、两张图的悬停和层级、graph/hover 的模块名 | [web/components/MapThumb/README.md](web/components/MapThumb/README.md) |
 | `web/components/MapLegend/` | 右栏地图的图例 | [web/components/MapLegend/README.md](web/components/MapLegend/README.md) |

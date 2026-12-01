@@ -27,14 +27,15 @@ export type WorkspaceChanges = {
 
 /**
  * `files/list` once, then `files/uncommitted` for its first 100 paths (READS-7: no call for an empty listing).
- * `checkedFirst` says how many it checked when that is not all of them.
+ * `checkedFirst` says how many it checked when that is not all of them. `peek` reads only what is already read (a
+ * folded pane's count on the right strip, layout 121-176: no read of its own).
  */
-export function useWorkspaceChanges(scope: CoreScope | null): WorkspaceChanges {
-  const list = useCoreQuery<{ paths: string[]; partial: boolean }>(scope, 'files/list', { prefix: '' });
+export function useWorkspaceChanges(scope: CoreScope | null, { peek = false }: { peek?: boolean } = {}): WorkspaceChanges {
+  const list = useCoreQuery<{ paths: string[]; partial: boolean }>(scope, 'files/list', { prefix: '' }, { enabled: !peek });
   const paths = list.data?.paths ?? [];
   const first = paths.slice(0, 100);
   const changed = useCoreQuery<UncommittedFilesV1>(scope, 'files/uncommitted', { workspace: workspaceRefOf(scope), paths: first },
-    { enabled: first.length > 0 });
+    { enabled: !peek && first.length > 0 });
   const failed = list.error ?? changed.error;
   if (failed !== null) return { list: null, diff: null, error: pageTextOf(failed) };
   if (list.data === undefined || (first.length > 0 && changed.data === undefined)) return { list: null, diff: null, error: null };

@@ -21,8 +21,8 @@ function HeadButtons() {
   );
 }
 
-const shell = (variant: 'split' | 'plain', rail = true) => render(
-  <AppShell variant={variant} rail={rail ? <span>左栏</span> : undefined} centre={<HeadButtons />} panel={<span>右栏内容</span>}
+const shell = (rail = true) => render(
+  <AppShell rail={rail ? <span>左栏</span> : undefined} centre={<HeadButtons />} panel={<span>右栏内容</span>}
     panelLabel="辅助区" className={rail ? undefined : 'gx'} />,
 );
 const root = (container: HTMLElement) => container.firstElementChild as HTMLElement;
@@ -35,30 +35,30 @@ beforeEach(() => {
 describe('AppShell', () => {
   it('G40: the theme button adds t-light and flips its label, and the next page opens light too (catches a theme kept per page)', async () => {
     const user = userEvent.setup();
-    const first = shell('split');
+    const first = shell();
     expect(root(first.container)).not.toHaveClass('t-light');
     await user.click(screen.getByRole('button', { name: '切换到浅色' }));
     expect(root(first.container)).toHaveClass('t-light');
     expect(screen.getByRole('button', { name: '切换到深色' })).toBeInTheDocument();
     first.unmount();
-    expect(root(shell('plain').container)).toHaveClass('kit app t-light');
+    expect(root(shell().container)).toHaveClass('kit app t-light');
   });
 
   it('G41: the panel button toggles no-panel and the choice stays for the next page; hiding ends 放大 (catches a class-less toggle)', async () => {
     const user = userEvent.setup();
-    const first = shell('split');
+    const first = shell();
     await user.click(screen.getByRole('button', { name: '放大' }));
     expect(root(first.container)).toHaveClass('panel-max');
     await user.click(screen.getByRole('button', { name: '显示或隐藏右栏' }));
     expect(root(first.container)).toHaveClass('no-panel');
     expect(root(first.container)).not.toHaveClass('panel-max');
     first.unmount();
-    expect(root(shell('split').container)).toHaveClass('no-panel');
+    expect(root(shell().container)).toHaveClass('no-panel');
   });
 
   it('show() opens a hidden panel, as the boards\' `panel: true` did, and leaves a shown one open (catches a show that toggles)', async () => {
     const user = userEvent.setup();
-    const { container } = shell('split');
+    const { container } = shell();
     await user.click(screen.getByRole('button', { name: '显示或隐藏右栏' }));
     await user.click(screen.getByRole('button', { name: '打开右栏' }));
     expect(root(container)).not.toHaveClass('no-panel');
@@ -68,7 +68,7 @@ describe('AppShell', () => {
 
   it('I03/I04: → on the rail divider adds 16, Shift+→ 64, a double click goes back to 232 (catches a wrong step or reset)', async () => {
     const user = userEvent.setup();
-    const { container } = shell('split');
+    const { container } = shell();
     const rail = divider('调整左栏宽度');
     expect(rail).toHaveAttribute('aria-valuenow', '232');
     expect(rail).toHaveAttribute('aria-valuemax', '360');
@@ -85,7 +85,7 @@ describe('AppShell', () => {
 
   it('I05: dragging the rail divider 20px right adds 20 and marks the drag only while it lasts (catches a reversed direction)', async () => {
     const user = userEvent.setup();
-    const { container } = shell('split');
+    const { container } = shell();
     const rail = divider('调整左栏宽度');
     await user.pointer({ keys: '[MouseLeft>]', target: rail, coords: { clientX: 300 } });
     expect(rail).toHaveClass('is-drag');
@@ -97,42 +97,41 @@ describe('AppShell', () => {
     expect(root(container)).not.toHaveClass('is-dragging');
   });
 
-  it('the panel divider moves with the arrow: ← widens the panel 480 → 496, End takes all but the rail and 360, Home goes back (catches the Goals-copy direction)', async () => {
+  it('Goals (no rail): its divider sets the panel, ← widens it 480 → 496, End takes all but 360, Home goes back (catches the Goals-copy direction)', async () => {
     const user = userEvent.setup();
-    shell('split');
+    shell(false);
     const panel = divider('调整右栏宽度');
-    expect(panel).toHaveAttribute('aria-valuemax', '848');
+    expect(panel).toHaveAttribute('aria-valuemax', '1080');
     act(() => panel.focus());
     await user.keyboard('{ArrowLeft}');
     expect(panel).toHaveAttribute('aria-valuenow', '496');
     await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(panel).toHaveAttribute('aria-valuenow', '464');
     await user.keyboard('{End}');
-    expect(panel).toHaveAttribute('aria-valuenow', '848');
+    expect(panel).toHaveAttribute('aria-valuenow', '1080');
     await user.keyboard('{Home}');
     expect(panel).toHaveAttribute('aria-valuenow', '480');
   });
 
-  it('a width set on one page is the width on the next, and a wider rail leaves the panel less room (catches widths kept per page)', async () => {
+  it('a width set on one page is the width on the next, and a wider rail leaves the centre less room (catches widths kept per page)', async () => {
     const user = userEvent.setup();
-    const first = shell('split');
+    const first = shell();
     act(() => divider('调整左栏宽度').focus());
     await user.keyboard('{End}');
     first.unmount();
-    shell('split');
+    shell();
     expect(divider('调整左栏宽度')).toHaveAttribute('aria-valuenow', '360');
-    expect(divider('调整右栏宽度')).toHaveAttribute('aria-valuemax', '720');
+    expect(divider('调整中栏宽度')).toHaveAttribute('aria-valuemax', '720');
   });
 
-  it('without a rail (Goals) there is one divider and the panel may take all but 360; plain shells (Member, Chain) have none', () => {
-    const goals = shell('split', false);
+  it('without a rail (Goals) there is one divider; every shell with a rail (Member and Chain too, layout 121-176) has the rail’s and the centre’s', () => {
+    const goals = shell(false);
     expect(root(goals.container)).toHaveClass('kit gx is-split');
     expect(root(goals.container)).not.toHaveClass('app');
     expect(screen.getAllByRole('separator')).toHaveLength(1);
-    expect(divider('调整右栏宽度')).toHaveAttribute('aria-valuemax', '1080');
     goals.unmount();
-    shell('plain');
-    expect(screen.queryByRole('separator')).toBeNull();
+    shell();
+    expect(screen.getAllByRole('separator').map((each) => each.getAttribute('aria-label'))).toEqual(['调整左栏宽度', '调整中栏宽度']);
     expect(screen.getByRole('navigation', { name: '项目、目标与工作线' })).toHaveTextContent('左栏');
     expect(screen.getByRole('complementary', { name: '辅助区' })).toHaveTextContent('右栏内容');
   });
@@ -142,7 +141,7 @@ describe('AppShell', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
     const user = userEvent.setup();
-    const { container } = shell('split');
+    const { container } = shell();
     await user.click(screen.getByRole('button', { name: '切换到浅色' }));
     expect(root(container)).toHaveClass('t-light');
     vi.restoreAllMocks();

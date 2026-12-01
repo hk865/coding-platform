@@ -89,7 +89,7 @@ export function MemberPage() {
         : <MemberCentre key={lineId} scope={scope} nav={nav} row={row} pane={pane} onPane={setPane} ui={ui} setUi={setUi} />;
   return (
     <>
-      <AppShell variant="plain" page="member" panelLabel="工作记录与改动"
+      <AppShell page="member" panelLabel="工作记录与改动"
         rail={<RailContainer page="member" goalId={goal} currentLineId={row?.id ?? null} pickLine={pickLine}
           lineHint={() => '点一下在中间打开这条工作线'} lineName={railNameOf}
           cardRows={(line) => creatorRowsOf(creators?.get(line.id), nav?.lines ?? [], nav?.archived ?? [])} />}

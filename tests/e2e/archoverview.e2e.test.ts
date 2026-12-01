@@ -31,14 +31,17 @@ describe('the architecture page on a real Host', () => {
     const response = await page.goto(`${host.base}/workbench/architecture`);
     expect(response?.status()).toBe(200);
     await page.locator('[data-page="architecture"] .ov-bar').waitFor();
-    await page.getByRole('main', { name: '分层架构图' }).waitFor();
+    await page.getByRole('region', { name: '分层架构图' }).waitFor();
     await page.getByRole('complementary', { name: '查找、图例与详情' }).waitFor();
     await page.locator('.ov-cap-main:not(:empty), .ov-canvas .ov-intro-t:not(:empty)').first().waitFor();
     const text = await page.locator('#root').innerText();
     expect(text).toContain('完整架构图');
     expect(text).not.toMatch(/没有连上 Host|undefined|NaN|\{\{/);
-    await page.getByRole('button', { name: '图例' }).click();
-    await page.getByLabel('图例', { exact: true }).locator('text=本目标未改动').waitFor();
+    /* layout 121-176: at Chromium's 1280 the architecture is the big pane beside the conversation (whose map has a 图例 too) */
+    expect(await page.locator('.kit.app.has-big > .big-pane [data-page="architecture"]').count()).toBe(1);
+    const own = page.locator('[data-page="architecture"]');
+    await own.getByRole('button', { name: '图例' }).click();
+    await own.getByLabel('图例', { exact: true }).locator('text=本目标未改动').waitFor();
     expect(problems).toEqual([]);
     await page.close();
   });

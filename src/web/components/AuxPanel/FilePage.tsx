@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type SyntheticEvent } from 'react';
+import { useId, useState, type MouseEvent, type SyntheticEvent } from 'react';
 import type { AuxFilePage } from '../../view-model/aux-panel.js';
 
 /** A quote for the draft: a line range (`a`/`b`) or the whole file (null); a dirty page quotes its draft. */
@@ -37,6 +37,8 @@ const selectedText = (a: number, b: number) => (a === b ? '已选第 ' + a + ' �
  */
 export function FilePage({ path, file, readNote, draft, after, write, quoted, on }: FilePageProps) {
   const [editing, setEditing] = useState(false);
+  /* one per page: two panes can edit a file each */
+  const editId = useId();
   const [sel, setSel] = useState<Sel | null>(null);
   const known = file !== null;
   const dirty = draft !== undefined;
@@ -107,8 +109,8 @@ export function FilePage({ path, file, readNote, draft, after, write, quoted, on
       ) : null}
       {isEditing ? (
         <div className="fcode is-edit">
-          <label className="sr-only" htmlFor="ax-fedit">编辑 {path.split('/').pop()}</label>
-          <textarea id="ax-fedit" className="fedit" spellCheck={false} value={lines.join('\n')}
+          <label className="sr-only" htmlFor={editId}>编辑 {path.split('/').pop()}</label>
+          <textarea id={editId} className="fedit" spellCheck={false} value={lines.join('\n')}
             onChange={(event) => on.edit(event.target.value)} onSelect={onSelect} />
         </div>
       ) : (

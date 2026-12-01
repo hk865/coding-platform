@@ -45,7 +45,7 @@ describe('thumbLayout', () => {
       'S0 s-satisfied [s-satisfied+ s-satisfied+ s-satisfied+] tr-lb tp-more | 18/18', 'S1 s-done-1 [s-failed+ s-running+ s-decide+] tr-lb tp-more | 2/18',
       'S2 s-done-1 [s-running+ s-decide+ s-running+] tr-lb tp-more | 4/18', 'S3 s-done-2 [s-satisfied+ s-satisfied+ s-decide+] tr-lb tp-more | 12/18']);
     expect(t.at).toEqual({ x: 0, y: 0, canPan: false, cls: 'tp-view is-task is-pan' });
-    expect(t.bar).toMatchObject({ show: true, cls: 'tp-hint', canBack: false, text: '树只按阶段分组，不画依赖；依赖在整页查看' });
+    expect(t.bar).toMatchObject({ show: true, cls: 'tp-hint', canBack: false, text: '树只按阶段分组，不画依赖；依赖在大窗格里看' });
     expect(thumbBar(t.layout, { x: 0, y: -10, canPan: false }, null, {}, t.rows.tree).canBack).toBe(true);
     expect(thumbCardPlace(t.layout, 'S1B0', t.at, t.vp.h)).toEqual({ x: 38, top: '107px', bottom: 'auto', hint: '点一下展开 · 双击固定 · 右键新标签打开' });
   });
@@ -54,7 +54,7 @@ describe('thumbLayout', () => {
     const t = thumb(400, { S1: true, S2: true, S3: true }, 'T40');
     expect([t.layout.mode, t.layout.width, t.layout.height]).toEqual(['tree', 253, 484]);
     expect(t.at).toEqual({ x: 0, y: -30, canPan: true, cls: 'tp-view is-task is-pan can-pan' });
-    expect(t.bar).toMatchObject({ canBack: true, text: '树只按阶段分组，依赖在整页查看；拖动看其余部分' });
+    expect(t.bar).toMatchObject({ canBack: true, text: '树只按阶段分组，依赖在大窗格里看；拖动看其余部分' });
     expect(thumbCardPlace(t.layout, 'S2', t.at, t.vp.h)).toEqual({ x: 22, top: 'auto', bottom: 'calc(100% - 172px)', hint: null });
     /* a selection below the visible part (S3B2 at 448) is scrolled into view, once */
     expect(thumbOffset(t.layout, null, 'T70', t.vp).y).toBe(-100);
@@ -73,7 +73,7 @@ describe('thumbLayout', () => {
     /* the 484px tree falls back once it is more than 1.5 panels tall */
     expect([thumb(322, { S1: true, S2: true, S3: true }, null).layout.mode, thumb(323, { S1: true, S2: true, S3: true }, null).layout.mode]).toEqual(['focus', 'tree']);
     expect(t.bar).toEqual({ show: true, cls: 'tp-note', isNote: true, canBack: true, text: '树放不下：只画到选中的和最紧要的 2 个任务，其余在小格子里',
-      tip: '共 21 个任务在进行或要处理；分支上的小格子是其余的节点，悬停看名字和状态；整棵树在整页查看' });
+      tip: '共 21 个任务在进行或要处理；分支上的小格子是其余的节点，悬停看名字和状态；整棵树在大窗格里看' });
   });
 
   it('the architecture map passes through: no pan, no card place, no hollow hit squares', () => {

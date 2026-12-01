@@ -136,7 +136,7 @@ export function DecidePage() {
   );
 
   return (
-    <AppShell variant="split" page="decide" panelLabel="辅助区"
+    <AppShell page="decide" panelLabel="辅助区" panes={{ recent: aux.panes.recent }}
       rail={<RailContainer page="decide" goalId={goal} linkGoalId={nav?.selectedGoalId ?? goal} currentLineId={line?.id ?? null}
         inboxCurrent={tab === 'open' && goal === null && line === null}
         pickGoal={(id) => (id === goal ? leaveCard({ goal: null }) : leaveCard({ goal: id, tab: null }))}

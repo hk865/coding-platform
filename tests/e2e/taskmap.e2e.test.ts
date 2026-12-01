@@ -36,8 +36,11 @@ describe('the task map on a real Host', () => {
     const text = await page.locator('#root').innerText();
     expect(text).toContain('任务图');
     expect(text).not.toMatch(/没有连上 Host|undefined|NaN|\{\{/);
-    if (await page.getByRole('button', { name: '大纲', pressed: false }).isEnabled()) {
-      await page.getByRole('button', { name: '大纲' }).click();
+    /* layout 121-176: at Chromium's 1280 the task map is the big pane beside the conversation (whose own map has a 大纲 too) */
+    expect(await page.locator('.kit.app.has-big > .big-pane [data-page="tasks"]').count()).toBe(1);
+    const own = page.locator('[data-page="tasks"]');
+    if (await own.getByRole('button', { name: '大纲', pressed: false }).isEnabled()) {
+      await own.getByRole('button', { name: '大纲' }).click();
       if (await page.locator('.tm-canvas .tree').count()) expect(page.url()).toContain('view=outline');
     }
     expect(problems).toEqual([]);

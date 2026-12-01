@@ -3,7 +3,7 @@ import type { CoreScope } from '../../../contracts/host-http.js';
 import { pageTextOf } from '../../api/error-text.js';
 import { useCoreQueries, useCoreQuery } from '../../api/hooks.js';
 import { usePanel } from '../../components/AppShell/index.js';
-import { AuxPanelContainer, type AuxState } from '../../components/AuxPanel/index.js';
+import { AuxPanelContainer, type AuxState, type AuxTabContent, type AuxTabKey } from '../../components/AuxPanel/index.js';
 import { Crumbs } from '../../components/Crumbs/index.js';
 import { HoverCard, type HoverCardProps } from '../../components/HoverCard/index.js';
 import { MapLegend } from '../../components/MapLegend/index.js';
@@ -53,15 +53,13 @@ export type DecidePanelProps = {
 export function DecidePanel(props: DecidePanelProps) {
   const panel = usePanel();
   const { aux, scope } = props;
-  const tab = aux.current === 'arch' ? 'arch' : 'task';
-  const isMap = aux.current === 'task' || aux.current === 'arch';
-  const reading = panel.shown && isMap && scope !== null;
-  const node = /^n:(task|arch):(.+)$/.exec(aux.extra.some((x) => x.key === aux.current) ? aux.current : '');
-  return (
-    <AuxPanelContainer aux={aux} scope={panel.shown ? scope : null} panel={panel} quotes={null}
-      map={reading ? (tab === 'task' ? <TaskTab {...props} scope={scope} /> : <ArchTab {...props} scope={scope} />) : null}
-      detail={panel.shown && scope !== null && node !== null ? <NodePage {...props} scope={scope} kind={node[1] as Kind} id={node[2]!} /> : null} />
-  );
+  /* each pane's map, or a node page (layout 121-176: both maps can be open side by side) */
+  const content = !panel.shown || scope === null ? undefined : (key: AuxTabKey): AuxTabContent => {
+    if (key === 'task' || key === 'arch') return { map: key === 'task' ? <TaskTab {...props} scope={scope} /> : <ArchTab {...props} scope={scope} /> };
+    const node = /^n:(task|arch):(.+)$/.exec(key);
+    return node === null ? {} : { detail: <NodePage {...props} scope={scope} kind={node[1] as Kind} id={node[2]!} /> };
+  };
+  return <AuxPanelContainer aux={aux} scope={panel.shown ? scope : null} panel={panel} quotes={null} content={content} />;
 }
 
 /** The selected Goal's graph: the navigation's or the queue's when they have it, else its own read. */

@@ -4,14 +4,17 @@
  * the maps, files, commands and Diff. What is on screen is in the address (ruling 4, replaced, not pushed): the Goal
  * and the open line. A line the rail no longer lists falls back to the conversation. Two one-time entries: `?review=1`
  * opens the Goal's node review card once and leaves the address; `#flow=<noteId>` opens the architecture map with its
- * semantic layer on that flow. The page state of the Goal on screen is `useGoalLocal` (local.ts); the draft, its
- * quotes and the node review receipts outlive a Goal switch and live here.
+ * semantic layer on that flow, on each arrival (also while Main stays mounted beside the big pane). The page state of
+ * the Goal on screen is `useGoalLocal` (local.ts); the draft, its quotes and the node review receipts outlive a Goal
+ * switch and live here.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useCoreQuery } from '../../api/hooks.js';
-import { AppShell, useDensity, usePanel } from '../../components/AppShell/index.js';
-import { AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState } from '../../components/AuxPanel/index.js';
+import { AppShell, useDensity, usePanel, type BigPaneSlot } from '../../components/AppShell/index.js';
+import {
+  AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey,
+} from '../../components/AuxPanel/index.js';
 import type { Density } from '../../components/DensityMenu/index.js';
 import { LineViewContainer } from '../../components/LineView/index.js';
 import { useMapNodes } from '../../components/MapThumb/index.js';
@@ -32,6 +35,7 @@ import { MainThread } from './MainThread.js';
 import { SnapshotReader, useMainRead, type MainRead } from './queries.js';
 
 const PANEL_LABEL = '辅助区：任务图、架构图、文件、命令与 Diff';
+const NO_ASK: MapAsk = { task: null, conf: null, sem: false, flow: null };
 
 const lineKeyOf = (params: URLSearchParams): LineKey | null => {
   const projectId = params.get('lineProject') ?? '';
@@ -57,25 +61,28 @@ function useMainDraft(): MainDraft & { add(quote: Omit<MainQuote, 'id'>): void }
   }), [text, quotes, held, focus]);
 }
 
-export function MainPage() {
+/** Main; `big` is the task map's or the architecture's page beside the conversation (`pages/workbench.tsx`). */
+export function MainPage({ big }: { big?: BigPaneSlot | undefined } = {}) {
   const [params, setParams] = useSearchParams();
-  const { search, hash } = useLocation();
+  const { pathname, search, hash, key: arrival } = useLocation();
   const goalParam = params.get('goal') || null;
   const lineKey = lineKeyOf(params);
   const [density, setDensity] = useDensity();
   const [snapshot, setSnapshot] = useState<{ value: unknown; failed: boolean } | null>(null);
   const [nodeGoal, setNodeGoal] = useState<string | null>(null);
   const [reports, setReports] = useState<Readonly<Record<string, readonly string[]>>>({});
-  const [ask, setAskState] = useState<MapAsk>(() => {
-    const flow = new URLSearchParams(hash.replace(/^#/, '')).get('flow');
-    return { task: null, conf: null, sem: flow !== null && flow !== '', flow: flow || null };
-  });
+  const [ask, setAskState] = useState<MapAsk>(NO_ASK);
   const setAsk = useCallback((change: Partial<MapAsk>) => setAskState((was) => ({ ...was, ...change })), []);
+  /* `#flow=` (B9-M3): each arrival on it (the navigation's key) turns the semantic layer on with that flow; the panel
+     shows its architecture tab (MainPanel) */
+  const flow = new URLSearchParams(hash.replace(/^#/, '')).get('flow') || null;
+  const flowArrival = flow === null ? null : arrival;
+  useEffect(() => { if (flow !== null) setAsk({ sem: true, flow }); }, [flowArrival, flow, setAsk]);
   const chosen = useNav('main', goalParam).data?.selectedGoalId ?? null;
   const shownGoal = goalParam ?? chosen;
   const [local, patch] = useGoalLocal(shownGoal);
   const read = useMainRead({ goalParam, wantedPages: local.pages, foldOpen: local.foldOpen, lineKey, snapshot, nodeGoal,
-    settingsHref: settingsHrefOf('main', search) });
+    settingsHref: settingsHrefOf(pathname, search) });
   const aux = useAuxState();
   const draft = useMainDraft();
   const navigate = useNavigate();
@@ -91,8 +98,10 @@ export function MainPage() {
   const closeLine = useCallback(() => goTo({ lineProject: null, lineSession: null }), [goTo]);
   const openLine = useCallback((line: NavLine) => goTo(line.synth ? { lineProject: null, lineSession: null }
     : { lineProject: line.key.projectId, lineSession: line.key.sessionId }), [goTo]);
-  /* §2.9: a Goal pick keeps the draft, leaves the line and shows that Goal. */
-  const pickGoal = useCallback((goalId: string) => goTo({ goal: goalId, lineProject: null, lineSession: null }), [goTo]);
+  /* §2.9: a Goal pick keeps the draft, leaves the line and shows that Goal; the big pane opens fresh on it, so the
+     last Goal's task, node, level and link leave the address (the view stays) */
+  const pickGoal = useCallback((goalId: string) => goTo({ goal: goalId, lineProject: null, lineSession: null,
+    task: null, node: null, level: null, sem: null }), [goTo]);
   /* `MainData.goals` are `MainGoal`s: the rail rows with this Goal's folded notice lines from `main/read`. */
   const notices = useMemo(() => Object.fromEntries(((read.data?.goals ?? []) as MainGoal[]).map((goal) => [goal.goalId, goal.notices])),
     [read.data]);
@@ -124,6 +133,11 @@ export function MainPage() {
     closeLine();
     patch({ card: row.key, facts: false });
   };
+  /* The strip's 对话 count while the conversation is folded away (layout 121-176): its new rows and the cards waiting
+     for you here, the Goal bar's 需要你决定 (this Goal's 要决定 cards, MainDock A06); none before the first read. */
+  const shownGoalId = read.nav?.selectedGoalId ?? null;
+  const tally = read.data === null ? undefined : { messages: read.data.conversation.length,
+    waiting: rows.filter((entry) => entry.level === 'decide' && entry.goalId === shownGoalId).length };
 
   const report = useMemo(() => ({
     add: (goalId: string, text: string) => setReports((was) => ({ ...was, [goalId]: [...(was[goalId] ?? []), text] })),
@@ -137,8 +151,8 @@ export function MainPage() {
 
   return (
     <>
-      <AppShell variant="split" page="main" panelLabel={PANEL_LABEL}
-        panel={<MainPanel aux={aux} nav={read.nav} ask={ask} setAsk={setAsk} draft={draft} lineOpen={lineKey !== null}
+      <AppShell page="main" panelLabel={PANEL_LABEL} centreTally={tally} panes={{ recent: aux.panes.recent }} big={big}
+        panel={<MainPanel aux={aux} nav={read.nav} ask={ask} setAsk={setAsk} draft={draft} lineOpen={lineKey !== null} flowArrival={flowArrival}
           askAbout={(label, square) => {
             closeLine();
             patch({ ask: { cardKey: null, label, square }, card: null, facts: false, editingRound: null });
@@ -158,22 +172,22 @@ export function MainPage() {
 
 /** The right panel (Main:1376-2029): only the open tab reads, and nothing while the panel is hidden. The maps share
  * their hovers, pins and levels; a node page (新标签打开) shows that node's detail. */
-function MainPanel({ aux, nav, ask, setAsk, draft, lineOpen, askAbout }: {
+function MainPanel({ aux, nav, ask, setAsk, draft, lineOpen, askAbout, flowArrival }: {
   aux: AuxState; nav: NavData | null; ask: MapAsk; setAsk(change: Partial<MapAsk>): void; draft: ReturnType<typeof useMainDraft>;
-  lineOpen: boolean; askAbout(label: string, square: string): void;
+  lineOpen: boolean; askAbout(label: string, square: string): void; flowArrival: string | null;
 }) {
   const panel = usePanel();
   const nodes = useMapNodes();
-  const flowOnce = useRef(ask.flow !== null);
+  const flowSeen = useRef<string | null>(null);
   const { pick } = aux;
   const { show } = panel;
-  /* `#flow=` (B9-M3): the architecture tab with the semantic layer, once */
+  /* `#flow=` (B9-M3): the architecture tab with the semantic layer, once per arrival */
   useEffect(() => {
-    if (!flowOnce.current) return;
-    flowOnce.current = false;
+    if (flowArrival === null || flowArrival === flowSeen.current) return;
+    flowSeen.current = flowArrival;
     pick('arch');
     show();
-  }, [pick, show]);
+  }, [flowArrival, pick, show]);
   const quotes: AuxQuotes = {
     total: draft.quotes.length, ofFile: (path) => draft.quotes.filter((quote) => quote.path === path).length, add: draft.add,
   };
@@ -190,13 +204,16 @@ function MainPanel({ aux, nav, ask, setAsk, draft, lineOpen, askAbout }: {
       task: (id) => { aux.pick('task'); setAsk({ task: id }); },
     },
   };
-  const map = aux.current === 'task'
-    ? <TaskMapTab nav={nav} ask={ask} onSelect={(task) => setAsk({ task })} wire={wire} />
-    : <ArchMapTab nav={nav} scope={scope} ask={ask} setAsk={setAsk} wire={wire} />;
-  const node = /^n:(task|arch):(.+)$/.exec(aux.extra.some((x) => x.key === aux.current) ? aux.current : '');
-  const detail = node === null ? null : <MainNodePage nav={nav} wire={wire} kind={node[1] as 'task' | 'arch'} id={node[2]!}
-    onArch={(id) => { aux.pick('arch'); nodes.setAsel(id); }} />;
-  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} map={map} detail={detail} />;
+  /* each pane's map or node page (layout 121-176: both maps can be open side by side) */
+  const content = (key: AuxTabKey): AuxTabContent => {
+    if (key === 'task') return { map: <TaskMapTab nav={nav} ask={ask} onSelect={(task) => setAsk({ task })} wire={wire} /> };
+    if (key === 'arch') return { map: <ArchMapTab nav={nav} scope={scope} ask={ask} setAsk={setAsk} wire={wire} /> };
+    const node = /^n:(task|arch):(.+)$/.exec(key);
+    return node === null ? {} : {
+      detail: <MainNodePage nav={nav} wire={wire} kind={node[1] as 'task' | 'arch'} id={node[2]!} onArch={(id) => { aux.pick('arch'); nodes.setAsel(id); }} />,
+    };
+  };
+  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} content={content} />;
 }
 
 /** A node page (新标签打开): the node's detail from its tree, without the map's actions or pins (READS-4: its own

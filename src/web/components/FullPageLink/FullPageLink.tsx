@@ -6,6 +6,9 @@ export type FullPageLinkProps = Omit<LinkProps, 'className' | 'title'> & {
   title: string;
 };
 
+/** What the task map's 在大窗格里打开 (was 整页查看) opens: layout 121-176 made its whole page a big pane. */
+export const TASK_MAP_BIG_TITLE = '在对话旁边的大窗格里打开任务图：依赖图（DAG）、大纲和轨道；窗口不够宽时是整页';
+
 /** The quiet “整页查看 ↗” link to a page of its own (`a.btn-text.plink` + the external icon); `to` comes from `hrefOf`. */
 export function FullPageLink({ title, children, ...rest }: FullPageLinkProps) {
   return (

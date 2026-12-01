@@ -84,7 +84,7 @@ export function ChainPage() {
   const inspect = record !== null && ui.pane === 'trace';
   const shown = read.key;
   return (
-    <AppShell variant="plain" page="chain" className={'cx' + (inspect ? '' : ' no-panel')} panelLabel="原始记录"
+    <AppShell page="chain" className={'cx' + (inspect ? '' : ' no-panel')} panelLabel="原始记录"
       rail={<RailContainer page="chain" goalId={goalParam} currentLineId={shown === null ? null : shown.projectId + '/' + shown.sessionId}
         pickLine={pickLine} lineHint={(line) => (line.synth || line.duty === 'secretary' ? '点一下回到主对话' : '点一下把中间换成这条工作线的执行链')} />}
       centre={<ChainCentre read={read} ui={ui} set={set} density={density} ownKey={ownKey}

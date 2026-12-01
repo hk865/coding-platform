@@ -2,13 +2,14 @@
  * The task map's own layouts (src/web/maps/dag.ts, calendar.ts, track.ts, time.ts), moved from TaskMap.dc.html. The
  * expected values are the board's rules: E34-2 (no invented edge, the band apart), E34-3 (layers follow the longest
  * dependency chain, an implied edge is only a drawing hint), E34-7 (a DST day has the hours it really has, two cells
- * of unknown counts say 未知 alone) and decision 49·03 (the 未知 sentence). A break here moves nodes or rewords cells.
+ * of unknown counts say 未知 alone), decision 49·03 (the 未知 sentence) and lead ruling 12-01 (axis labels that do not
+ * fit give way). A break here moves nodes or rewords cells.
  */
 import { describe, expect, it } from 'vitest';
 import { dagGraph, dagLayout, pathOf, textWidth } from '../../../src/web/maps/dag.js';
-import { unknownText, type ActCell } from '../../../src/web/maps/calendar.js';
+import { trackTicks, unknownText, type ActCell } from '../../../src/web/maps/calendar.js';
 import { dur, hourSlots } from '../../../src/web/maps/time.js';
-import { concurrency, resultKeyOf } from '../../../src/web/maps/track.js';
+import { concurrency, resultKeyOf, type TrackModel, type TrackWindow } from '../../../src/web/maps/track.js';
 
 const edge = (taskId: string, dependsOnId: string) => ({ taskId, dependsOnId, requires: null });
 
@@ -74,5 +75,25 @@ describe('the calendar and the track', () => {
     const C = concurrency([{ bars: [bar(10, 30)] }, { bars: [bar(20, 40)] }, { bars: [bar(50, 60)] }], Wn);
     expect(C.k).toBe(2);
     expect(C.segs.map((s) => s.cls)).toEqual(['wl-c wl-c1', 'wl-c wl-c2', 'wl-c wl-c1', 'wl-c wl-c1']);
+  });
+});
+
+describe('the track axis on a narrow canvas (lead ruling 12-01)', () => {
+  /* 今天 0:00–10:00: a tick an hour at x = 0, 10 … 90; a label is 5 × 0.6 = 3em wide and keeps 0.5em from the last one kept */
+  const Wn = { mode: 'span', w0: 0, w1: 600, X: (t: number) => t / 6, inWin: () => false } as unknown as TrackWindow;
+  const kept = (em: number | null) => {
+    const { ticks } = trackTicks({ now: 0, events: [] } as unknown as TrackModel, Wn, { long: false, full: false, cell: null, em });
+    expect(ticks).toHaveLength(10);
+    return ticks.flatMap((k, i) => (k.label === '' ? [] : [i]));
+  };
+  it.each([
+    ['a wide axis keeps every label', 100, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]],
+    ['ticks 3em apart keep every other label', 30, [0, 2, 4, 6, 8]],
+    ['ticks 1em apart keep every fourth', 10, [0, 4, 8]],
+    ['a very narrow axis keeps the first and the last', 4, [0, 9]],
+    ['narrower still keeps one', 3, [0]],
+    ['an axis not laid out yet keeps every label', null, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]],
+  ] as const)('%s (catches labels drawn over each other, or dropped with room to spare)', (_, em, want) => {
+    expect(kept(em)).toEqual(want);
   });
 });

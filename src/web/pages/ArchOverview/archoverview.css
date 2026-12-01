@@ -95,3 +95,8 @@
   :where([data-page="architecture"]) .ov-canvas { min-height: 70vh; }
   :where([data-page="architecture"]) .ov-side { width: auto; border-left: 0; border-top: 1px solid var(--line); }
 }
+/* In a big pane narrower than the page's canvas and side (layout 121-176; the pane is the `big` container): the side
+   column gives way. */
+@container big (max-width: 56rem) {
+  :where([data-page="architecture"]) .ov-side { width: 17.5rem; }
+}

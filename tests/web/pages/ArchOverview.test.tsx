@@ -7,7 +7,7 @@
  * The scene keeps its write state per file (stop/continue, deepen, commit), so the writing tests come last.
  */
 import { describe, expect, it } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 import { scene } from '../scenes/ArchOverview.scene.mjs';
@@ -45,7 +45,7 @@ describe('reads and page states (E3A-1, E3A-2, E3A-6, rulings 10, 11)', () => {
     expect(document.querySelector('.ov-goal')).toHaveTextContent('目标 1 · 状态机可靠性改造');
     expect(caption()).toHaveTextContent('coding-platform · 2,709 个文件 · 10 个模块 · 8 个支撑目录');
     for (const name of ['UI', 'Composition', 'Workflow', 'AgentRuntime', 'WorkGraph']) expect(headOf(name)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /返回工作台/ })).toHaveAttribute('href', '/main?goal=arch-goal');
+    expect(screen.getByRole('link', { name: /回到对话/ })).toHaveAttribute('href', '/main?goal=arch-goal');
     for (const r of ['goals/read', 'architecture/read', 'architecture/observation-state', 'architecture/query', 'files/list', 'lines/list',
       'tasks/query', 'architecture/change-scope', 'role-lines/operations', 'knowledge/status']) expect(count(r)).toBe(1);
     for (const r of ['architecture/find', 'architecture/work-scope', 'architecture/semantic-links', 'notes/list']) expect(count(r)).toBe(0);
@@ -64,7 +64,7 @@ describe('reads and page states (E3A-1, E3A-2, E3A-6, rulings 10, 11)', () => {
     const top = await head('coding-platform');
     expect(top).toHaveTextContent('2,709 个文件 · 还没接通');
     expect(document.querySelector('.ov-goal')).toHaveTextContent('');
-    expect(screen.getByRole('link', { name: /返回工作台/ })).toHaveAttribute('href', '/main');
+    expect(screen.getByRole('link', { name: /回到对话/ })).toHaveAttribute('href', '/main');
     for (const r of ['goals/read', 'tasks/query', 'architecture/change-scope']) expect(count(r)).toBe(0);
     expect(document.querySelector('.ov-canvas .s-claimable')).toBeNull();
   });
@@ -257,6 +257,13 @@ describe('semantic layer (E3A-12, B9)', () => {
     await user.click(within(d).getByRole('button', { name: '重新核对' }));
     await waitFor(() => expect(sent('architecture/semantic-links/check')).toEqual([{ items: [{ noteId: 'sem-2', version: 1 }] }]));
     await waitFor(() => expect(count('architecture/semantic-links')).toBe(2));
+  });
+
+  it('a new ?sem= while the page stays open opens the layer on that link (route/F2; catches ?sem= read only on arrival)', async () => {
+    const { router } = open(G + '&sem=sem-2');
+    await screen.findByRole('region', { name: '联系详情' });
+    await act(() => router.navigate(G + '&sem=sem-1'));
+    await waitFor(() => expect(screen.getByRole('region', { name: '联系详情' }).querySelector('.d-title')).toHaveTextContent('调用 · Host → WorkGraph'));
   });
 });
 

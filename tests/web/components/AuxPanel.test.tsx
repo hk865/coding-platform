@@ -43,7 +43,8 @@ function hostOf(w: World) {
 
 function Panel({ quotes }: { quotes: AuxQuotes | null }) {
   const aux = useAuxState();
-  return <AuxPanelContainer aux={aux} scope={scope} panel={{ max: false, toggleMax: () => {}, hide: () => {} }} quotes={quotes} map={<p>任务图内容</p>} />;
+  return <AuxPanelContainer aux={aux} scope={scope} panel={{ max: false, toggleMax: () => {}, hide: () => {} }} quotes={quotes}
+    content={(key) => (key === 'task' ? { map: <p>任务图内容</p> } : {})} />;
 }
 
 function mount(w: World = {}, quoting = true) {

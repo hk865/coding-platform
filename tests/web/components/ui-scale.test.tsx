@@ -34,7 +34,7 @@ describe('at 字号 10', () => {
 
   it('the shell puts 16 × 10 / 13 px on <html>, and a 20px drag of the rail divider is 26 design px (catches a drag not divided by the scale)', async () => {
     const user = userEvent.setup();
-    const { container } = render(<AppShell variant="split" rail={<span>左栏</span>} centre={<span>中栏</span>} panel={<span>右栏</span>} panelLabel="辅助区" />);
+    const { container } = render(<AppShell rail={<span>左栏</span>} centre={<span>中栏</span>} panel={<span>右栏</span>} panelLabel="辅助区" />);
     expect(parseFloat(document.documentElement.style.fontSize)).toBeCloseTo(16 * 10 / 13, 3);
     const rail = screen.getByRole('separator', { name: '调整左栏宽度' });
     await user.pointer({ keys: '[MouseLeft>]', target: rail, coords: { clientX: 300 } });

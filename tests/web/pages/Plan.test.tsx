@@ -80,10 +80,10 @@ describe('Plan page: shell and conversation', () => {
     expect(writes(host)).toEqual([]);
   });
 
-  it('P16-6 整页查看 takes the read Goal when the address has none; N51 完整架构图 keeps the Goal', async () => {
+  it('P16-6 在大窗格里打开 (was 整页查看, layout 121-176) takes the read Goal when the address has none; N51 完整架构图 keeps the Goal', async () => {
     const { router, user } = await open('/plan');
     await waitFor(() => expect(router.state.location.search).toBe('?goal=scene-goal'));
-    expect(screen.getByRole('link', { name: /整页查看/ })).toHaveAttribute('href', '/tasks?goal=scene-goal');
+    expect(screen.getByRole('link', { name: /在大窗格里打开/ })).toHaveAttribute('href', '/tasks?goal=scene-goal');
     await user.click(screen.getByRole('tab', { name: '架构图' }));
     expect(await screen.findByRole('link', { name: /完整架构图/ })).toHaveAttribute('href', '/architecture?goal=scene-goal');
   });

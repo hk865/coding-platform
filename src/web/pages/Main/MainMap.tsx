@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import { RouteError } from '../../api/client.js';
 import { pageTextOf } from '../../api/error-text.js';
@@ -17,7 +17,7 @@ import { MapToolbar } from '../../components/MapToolbar/index.js';
 import { MapNodeDetail, type MapNodeDetailProps } from '../../components/NodeDetail/index.js';
 import { ScopeSwitch } from '../../components/ScopeSwitch/index.js';
 import type { SegOption } from '../../components/Seg/index.js';
-import { hrefOf } from '../../hrefs.js';
+import { hrefOf, lineQueryOf } from '../../hrefs.js';
 import { flatOutline } from '../../maps/flat-outline.js';
 import { flatTree } from '../../maps/flat-tree.js';
 import { focusOutline, focusTree } from '../../maps/focus-tree.js';
@@ -103,6 +103,12 @@ function detailOn(wire: MapWire, kind: Kind, select: (id: string | null) => void
   };
 }
 
+/** The big pane's address from the conversation: this Goal, and the line open in it (lead ruling 12-01). */
+function useBigTo(route: 'tasks' | 'architecture', goalId: string | null | undefined): string {
+  const [params] = useSearchParams();
+  return hrefOf(route, { goal: goalId, ...lineQueryOf(params) });
+}
+
 /** The 任务图 tab (Main:1420-1852, `taskView`): the Goal's adopted plan as a tree or an outline, the search and 整页查看,
  * the hover card, 固定, 新标签打开, 进入这一层, a relation's line and the node detail. */
 export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: MapAsk; onSelect(taskId: string | null): void; wire: MapWire }) {
@@ -114,12 +120,13 @@ export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: Ma
   const [legend, setLegend] = useState(false);
   const tree = useTaskTree(nav);
   const moduleOf = useTaskModules('Main', wire.scope, goal?.goalId ?? null, tree !== null);
+  const bigTo = useBigTo('tasks', nav.selectedGoalId);
   if (tree === null) {
     /* §7: with no Goal at all the search says 还没有目标, as the head does */
     return (
       <>
         <MapToolbar<View> view={view} views={VIEWS} onView={setView} legend={{ on: legend, onToggle: () => setLegend(!legend) }}
-          fullPageTo={hrefOf('tasks', { goal: nav.selectedGoalId })}
+          fullPageTo={bigTo}
           search={<MapSearch placeholder="查找任务" value={q} note={nav.goals.length === 0 ? '还没有目标' : null} onChange={setQ}
             clearable={false} onClear={() => setQ('')} onEnter={() => undefined} />} />
         <div className="pbody">{legend ? <MapLegend /> : null}</div>
@@ -157,7 +164,7 @@ export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: Ma
   return (
     <>
       <MapToolbar<View> view={view} views={VIEWS} onView={setView} legend={{ on: legend, onToggle: () => setLegend(!legend) }}
-        fullPageTo={hrefOf('tasks', { goal: nav.selectedGoalId })}
+        fullPageTo={bigTo}
         search={<MapSearch placeholder="查找任务" value={q} note={note} onChange={setQ} clearable={query !== ''} onClear={() => setQ('')}
           onEnter={() => { if (hits[0] !== undefined) select(hits[0]); }} />} />
       <MapSearchResults more={hits.length > 6 ? '其余 ' + String(hits.length - 6) + ' 个在图里保持高亮' : ''}
@@ -231,7 +238,7 @@ export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; sc
     <MapToolbar<View> view={view} views={VIEWS} onView={setView} search={search} legend={{ on: legend, onToggle: () => setLegend(!legend) }}
       semantic={{ on: ask.sem, onToggle: () => setAsk(ask.sem ? { sem: false, flow: null } : { sem: true }) }} />
   );
-  const archTo = hrefOf('architecture', { goal: nav.selectedGoalId });
+  const archTo = useBigTo('architecture', nav.selectedGoalId);
   const semantic = (notes: readonly string[]) => (ask.sem ? <SemanticPanel data={sem.data} flow={flow} work={workOnly ? workSet : null} retry={sem.retry}
     archTo={archTo} notes={notes} onFlow={(noteId) => setAsk({ flow: noteId })} /> : null);
   if (tree === null) {
