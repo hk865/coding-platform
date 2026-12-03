@@ -3,7 +3,7 @@
  * (Main:272-299, Chain:182-203, TaskMap:93, ArchOverview:123, Settings:107), E3G-5-shell G40 (theme), E3ST S-1
  * (返回工作台 keeps the query) and lead ruling 3 (an old `from` value is read by the address table).
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,9 @@ describe('head pieces', () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
     await user.click(screen.getByRole('button', { name: '切换到浅色' }));
-    expect(screen.getByRole('button', { name: '切换到深色' })).toHaveAttribute('title', '切换到深色');
+    const dark = screen.getByRole('button', { name: '切换到深色' });
+    act(() => { dark.blur(); dark.focus(); });
+    expect(screen.getByRole('tooltip')).toHaveTextContent('切换到深色');
     await user.click(screen.getByRole('button', { name: '切换到深色' }));
   });
 

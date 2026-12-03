@@ -1,20 +1,23 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import type { ArchitectureWorkScopeV1 } from '../../../contracts/architecture-search.js';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import { pageTextOf } from '../../api/error-text.js';
 import { useCoreQueries, useCoreQuery } from '../../api/hooks.js';
 import { usePanel } from '../../components/AppShell/index.js';
 import { AuxPanelContainer, type AuxState, type AuxTabContent, type AuxTabKey } from '../../components/AuxPanel/index.js';
 import { Crumbs } from '../../components/Crumbs/index.js';
+import { CARD_DETAIL_TAB } from '../../components/DecisionCard/index.js';
 import { HoverCard, type HoverCardProps } from '../../components/HoverCard/index.js';
-import { MapLegend } from '../../components/MapLegend/index.js';
-import { MapSearch, MapSearchResults } from '../../components/MapSearch/index.js';
+import { DetailUnder } from '../../components/MapFrame/index.js';
+import { thumbLegendOf } from '../../components/MapLegend/index.js';
+import { conflictRows, MapSearch, MapSearchResults } from '../../components/MapSearch/index.js';
 import {
   archCardOf, detailIdOf, mapCardOf, MapThumb, pickNode, pinOpens, relLineOf, taskCardOf, usePanZoom, useTaskModules, withoutPin, withPin,
   type MapLook, type MapPick, type MapPin,
 } from '../../components/MapThumb/index.js';
 import { MapToolbar } from '../../components/MapToolbar/index.js';
 import { MapNodeDetail, type MapNodeDetailProps } from '../../components/NodeDetail/index.js';
-import { ScopeSwitch } from '../../components/ScopeSwitch/index.js';
+import { ScopeSwitch, workNoteOf } from '../../components/ScopeSwitch/index.js';
 import { hrefOf } from '../../hrefs.js';
 import { flatOutline } from '../../maps/flat-outline.js';
 import { flatTree } from '../../maps/flat-tree.js';
@@ -43,12 +46,14 @@ export type DecidePanelProps = {
   /** The open queue's card on a task of the map's Goal (Decide `itemOfTask`): a click on the task opens it, and the
    * detail offers 打开决定卡. Null when there is none, on 已处理, or with a line open. */
   cardFor(goalId: string | null, taskId: string): (() => void) | null;
+  /** The open card's 详情, its tab's page (polish 121-178 第 4 包); null with no card or nothing to show. */
+  detail: ReactNode;
 };
 
 /**
  * The right panel (Decide:861-1249): the shared tab strip and tool tabs, with this page's 任务图 and 架构图. The map
  * follows the open card (its Goal and Task, or the files a conflict lit); a hidden panel reads nothing (D16). A node
- * page (新标签打开) shows that node's detail.
+ * page (新标签打开) shows that node's detail; the 详情 tab, the open card's 详情.
  */
 export function DecidePanel(props: DecidePanelProps) {
   const panel = usePanel();
@@ -56,6 +61,7 @@ export function DecidePanel(props: DecidePanelProps) {
   /* each pane's map, or a node page (layout 121-176: both maps can be open side by side) */
   const content = !panel.shown || scope === null ? undefined : (key: AuxTabKey): AuxTabContent => {
     if (key === 'task' || key === 'arch') return { map: key === 'task' ? <TaskTab {...props} scope={scope} /> : <ArchTab {...props} scope={scope} /> };
+    if (key === CARD_DETAIL_TAB.key) return { detail: props.detail };
     const node = /^n:(task|arch):(.+)$/.exec(key);
     return node === null ? {} : { detail: <NodePage {...props} scope={scope} kind={node[1] as Kind} id={node[2]!} /> };
   };
@@ -79,7 +85,7 @@ function useTaskTree(props: DecidePanelProps & { scope: CoreScope }) {
   const goal = props.nav?.goals.find((row) => row.goalId === goalId) ?? null;
   const graph = useGraph(props, goalId);
   const tree = useMemo(() => {
-    const raw = goal === null || graph.graph === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title }, graph.graph);
+    const raw = goal === null || graph.graph === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title, ordinal: goal.ordinal }, graph.graph);
     return raw === null ? null : finishTree(raw, 'task') as MapTree;
   }, [goal, graph.graph]);
   const look: MapLook = { st: goal?.st ?? 'pending', word: goal?.word ?? '状态未读' };
@@ -89,8 +95,8 @@ function useTaskTree(props: DecidePanelProps & { scope: CoreScope }) {
 type Shown<S extends MapSource> = { tree: MapTree<S>; rows: MapRow<S>[]; outline: boolean; focus: boolean; pans: boolean; layout: ReturnType<typeof thumbLayout<S>> | null };
 type Overlay = (layout: ThumbLayout<MapSource>, at: { x: number; y: number }) => { card: HoverCardProps | null; rel: { d: string; head: string } | null };
 
-function MapBody<S extends MapSource>({ shown, on, sel, open, note, legend, crumbs, overlay }: {
-  shown: Shown<S> | null; sel: string | null; open: Readonly<Record<string, boolean>>; note: string | null; legend: ReactNode; crumbs: ReactNode;
+function MapBody<S extends MapSource>({ shown, on, sel, open, note, crumbs, overlay }: {
+  shown: Shown<S> | null; sel: string | null; open: Readonly<Record<string, boolean>>; note: string | null; crumbs: ReactNode;
   overlay: Overlay;
   on: { pick(row: MapRow, square?: Parameters<ReturnType<typeof pickNode>>[1]): void; back(): void; pin(id: string, opens: string[]): void;
     tab(id: string, name: string): void; hover(id: string | null): void };
@@ -113,7 +119,6 @@ function MapBody<S extends MapSource>({ shown, on, sel, open, note, legend, crum
         card={shownOver?.card ? <HoverCard {...shownOver.card} /> : null}
         on={{ pick: on.pick, pin: (id) => on.pin(id, pinOpens(rows, id)), tab: on.tab, hover: on.hover }} />
       {note !== null ? <p className="pnote">{note}</p> : null}
-      {legend}
     </div>
   );
 }
@@ -195,12 +200,13 @@ function TaskTab(props: DecidePanelProps & { scope: CoreScope }) {
       <MapToolbar view={map.view} views={VIEWS} onView={(view) => setMap({ view })}
         search={<MapSearch placeholder="查找任务" value={map.q} note={note} onChange={(q) => setMap({ q })}
           onEnter={() => { if (hits[0] !== undefined) moves.select(hits[0]); }} clearable={map.q.trim() !== ''} onClear={() => setMap({ q: '' })} />}
-        legend={{ on: map.legend, onToggle: () => setMap((was) => ({ legend: !was.legend })) }} fullPageTo={hrefOf('tasks', { goal: goalId })} />
+        legend={{ on: map.legend, onToggle: () => setMap((was) => ({ legend: !was.legend })), body: thumbLegendOf('task') }}
+        fullPageTo={hrefOf('tasks', { goal: goalId })} />
       {shown !== null && tree !== null && shown.built.q !== '' ? (
         <MapSearchResults rows={qrowsOf(tree, hits, (n) => (n.kids.length > 0 ? 's-' + n.worstAll : sqClassOf(n.st)), moves.select)}
           more={hits.length > 6 ? '其余 ' + String(hits.length - 6) + ' 个在图里保持高亮' : ''} />
       ) : null}
-      <MapBody shown={shown?.shown ?? null} sel={sel} open={map.open} note={null} legend={map.legend ? <MapLegend /> : null}
+      <MapBody shown={shown?.shown ?? null} sel={sel} open={map.open} note={null}
         crumbs={tree !== null && root !== null ? <LevelCrumbs tree={tree} root={root} onGo={moves.enter} /> : null}
         overlay={(layout, at) => (tree === null ? { card: null, rel: null } : {
           card: mapCardOf({ layout, at, tree, hover: map.hover, sel, body: (n) => taskCardOf(tree, n, look, moduleOf), opensCard: (id) => cardOf(id) !== null }),
@@ -208,9 +214,11 @@ function TaskTab(props: DecidePanelProps & { scope: CoreScope }) {
         on={{ pick: pickNode(sel, map.open, pickAndOpen, (key) => setMap((was) => ({ fold: { ...was.fold, [key]: true } }))),
           back: () => setMap({ open: {} }), pin: moves.pin, tab: moves.tab, hover: moves.hover }} />
       {detId !== null && tree !== null && root !== null && goal !== null ? (
-        <MapNodeDetail page="Decide" scope={props.scope} kind="task" id={detId} tasks={tree} goal={{ id: goal.goalId, look, graph: graph.graph }}
-          map={{ root: root.id, pins: map.pins, selected: detId === sel }} lead={leadOf(props, 'task', detId)}
-          on={moves.detail(() => setMap((was) => ({ sel: null, relHover: null, pins: withoutPin(was.pins, 'task', detId) })))} />
+        <DetailUnder page="decide">{(fold) => (
+          <MapNodeDetail page="Decide" scope={props.scope} kind="task" id={detId} tasks={tree} goal={{ id: goal.goalId, look, graph: graph.graph, objective: goal.objective }}
+            map={{ root: root.id, pins: map.pins, selected: detId === sel }} lead={leadOf(props, 'task', detId)} fold={fold}
+            on={moves.detail(() => setMap((was) => ({ sel: null, relHover: null, pins: withoutPin(was.pins, 'task', detId) })))} />
+        )}</DetailUnder>
       ) : null}
     </>
   );
@@ -223,13 +231,13 @@ function useArchTree(props: DecidePanelProps & { scope: CoreScope }, graph: Task
   const { scope } = props;
   const arch = useCoreQueries<ArchRead>('architecture/read', on ? [{ scope, input: { selection: { kind: 'current' } } }] : [], { orNull: true })[0]
     ?? { data: undefined, error: null };
-  const work = useCoreQuery<{ files: Array<{ path: string }> }>(scope, 'architecture/work-scope', {}, { enabled: on && workOnly });
+  const work = useCoreQuery<ArchitectureWorkScopeV1>(scope, 'architecture/work-scope', {}, { enabled: on && workOnly });
   const workSet = useMemo(() => (workOnly && work.data !== undefined ? new Set(work.data.files.map((file) => file.path)) : null), [workOnly, work.data]);
   const tree = useMemo(() => {
     if (arch.data === undefined || (workOnly && work.data === undefined)) return null;
-    const raw = catalogArchTree(arch.data, scope.projectId, graph, workSet);
+    const raw = catalogArchTree(arch.data, props.nav?.projectName ?? '', graph, workSet);
     return raw === null ? null : finishTree(raw, 'file') as MapTree;
-  }, [arch.data, work.data, workOnly, workSet, graph, scope.projectId]);
+  }, [arch.data, work.data, workOnly, workSet, graph, props.nav?.projectName]);
   return { arch, work, workSet, tree };
 }
 
@@ -255,8 +263,9 @@ function ArchTab(props: DecidePanelProps & { scope: CoreScope }) {
   const built = shown?.built ?? null;
   const root = built?.options.root ?? null;
   const sel = built?.options.sel ?? null;
+  const conf = lit && tree !== null ? conflictRows(map.conf!.files, (path) => tree.byId.has(path)) : null;
   const note = failed !== null && arch.data === undefined ? pageTextOf(failed)
-    : lit ? '两个目标都要改：' + String(hits.length) + ' 个文件'
+    : conf !== null ? conf.note
       : arch.data === null ? '还没有采纳的架构'
         : built?.q ? (hits.length > 0 ? String(hits.length) + ' 个' : root !== tree?.root ? '本层没有匹配' : '没有匹配') : null;
   const empty = built !== null && built.focus && built.nWork === 0 && sel === null && hits.length === 0;
@@ -266,25 +275,27 @@ function ArchTab(props: DecidePanelProps & { scope: CoreScope }) {
       <MapToolbar view={map.aview} views={VIEWS} onView={(aview) => setMap({ aview })}
         search={<MapSearch placeholder="查找模块或文件" value={map.aq} note={note} onChange={(aq) => setMap({ aq, conf: null })}
           onEnter={() => { if (hits[0] !== undefined) moves.select(hits[0]); }} clearable={map.aq.trim() !== '' || lit} onClear={() => setMap({ aq: '', conf: null })} />}
-        legend={{ on: map.legend, onToggle: () => setMap((was) => ({ legend: !was.legend })) }} />
+        legend={{ on: map.legend, onToggle: () => setMap((was) => ({ legend: !was.legend })), body: thumbLegendOf('arch', built?.focus === true) }} />
       {shown !== null && tree !== null && (built?.q !== '' || lit) ? (
-        <MapSearchResults rows={qrowsOf(tree, hits, (n) => (n.kids.length > 0 ? 's-' + n.worstAll : sqClassOf(n.st)), moves.select)}
+        <MapSearchResults rows={[...qrowsOf(tree, hits, (n) => (n.kids.length > 0 ? 's-' + n.worstAll : sqClassOf(n.st)), moves.select),
+          ...conf?.off ?? []]}
           more={hits.length > 6 ? '其余 ' + String(hits.length - 6) + ' 个在图里保持高亮' : ''} />
       ) : null}
       <ScopeSwitch value={map.scope} onChange={(value) => setMap({ scope: value, ...(value === 'work' ? { conf: null } : {}) })}
-        note={built !== null && built.focus && !lit && built.nWork > 0 ? '正在处理 ' + String(built.nWork) + ' 个文件，在 ' + String(built.nWorkMods) + ' 个模块' : null}
+        note={built !== null && tree !== null && built.focus && !lit && work.data !== undefined && work.data.counts.files > 0 ? workNoteOf(work.data, (path) => tree.byId.has(path)) : null}
         archTo={hrefOf('architecture', { goal: nav?.selectedGoalId ?? null })} />
-      <MapBody shown={shown?.shown ?? null} sel={sel} open={map.aopen}
-        legend={map.legend ? <MapLegend workScope={built?.focus === true} /> : null} note={empty ? '现在没有执行中、需要你决定或失败的任务在改文件。切到“全部”看整棵树。' : null}
+      <MapBody shown={shown?.shown ?? null} sel={sel} open={map.aopen} note={empty ? '现在没有执行中、需要你决定或失败的任务在改文件。切到“全部”看整棵树。' : null}
         crumbs={tree !== null && root !== null ? <LevelCrumbs tree={tree} root={root} onGo={moves.enter} /> : null}
         overlay={(layout, at) => (tree === null ? { card: null, rel: null }
           : { card: mapCardOf({ layout, at, tree, hover: map.hover, sel, body: (n) => archCardOf(tree, tasks, n) }), rel: null })}
         on={{ pick: pickNode(sel, map.aopen, moves.write, (key) => setMap((was) => ({ fold: { ...was.fold, [key]: true } }))),
           back: () => setMap({ aopen: {} }), pin: moves.pin, tab: moves.tab, hover: moves.hover }} />
       {detId !== null && tree !== null && root !== null ? (
-        <MapNodeDetail page="Decide" scope={props.scope} kind="arch" id={detId} tasks={tasks} arch={tree} goal={null}
-          map={{ root: root.id, pins: map.pins, selected: detId === sel }} lead={leadOf(props, 'arch', detId)}
-          on={moves.detail(() => setMap((was) => ({ asel: null, relHover: null, pins: withoutPin(was.pins, 'arch', detId) })))} />
+        <DetailUnder page="decide">{(fold) => (
+          <MapNodeDetail page="Decide" scope={props.scope} kind="arch" id={detId} tasks={tasks} arch={tree} goal={null}
+            map={{ root: root.id, pins: map.pins, selected: detId === sel }} lead={leadOf(props, 'arch', detId)} fold={fold}
+            on={moves.detail(() => setMap((was) => ({ asel: null, relHover: null, pins: withoutPin(was.pins, 'arch', detId) })))} />
+        )}</DetailUnder>
       ) : null}
     </>
   );

@@ -9,14 +9,16 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import { AppShell, usePanel } from '../../components/AppShell/index.js';
 import { useAuxState, type AuxState } from '../../components/AuxPanel/index.js';
+import { CARD_DETAIL_TAB, CardDetailPane, useCardDetailTab } from '../../components/DecisionCard/index.js';
 import { LineViewContainer } from '../../components/LineView/index.js';
 import { RailContainer, useNav } from '../../components/Rail/index.js';
+import { TextParts } from '../../components/Text/index.js';
 import { decideAddressOf, hrefOf } from '../../hrefs.js';
-import type { DecideRow } from '../../view-model/decide.js';
+import { rowDetailOf, rowOfKey, type DecideRow } from '../../view-model/decide.js';
 import { adaptNav, type LineKey, type NavData, type NavLine } from '../../view-model/nav.js';
 import { goalLabelOf, goalNameOf } from '../../view-model/text.js';
 import './decide.css';
-import { DecideDock } from './DecideDock.js';
+import { DecideDock, focusOpenCard, squareOf } from './DecideDock.js';
 import { DecidePanel } from './DecidePanel.js';
 import { useDecideRead, type DecideTab } from './queries.js';
 import { QueueView, type QueueViewProps } from './QueueView.js';
@@ -57,7 +59,7 @@ export function DecidePage() {
   const aux = useAuxState('task');
 
   const list = useMemo(() => data?.sections.flatMap((section) => section.rows) ?? [], [data]);
-  const cur = list.find((row) => row.key === cardParam) ?? (ui.cardClosed ? null : list[0] ?? null);
+  const cur = rowOfKey(list, cardParam) ?? (ui.cardClosed ? null : list[0] ?? null);
   const curKey = useRef<string | null>(null);
   curKey.current = cur?.key ?? null;
   const line = lineKey === null || nav === null ? null
@@ -71,7 +73,15 @@ export function DecidePage() {
     set((u) => ({ map: { ...u.map, ...(typeof patch === 'function' ? patch(u.map) : patch) } }));
   const dropConflict = () => setMap({ conf: null });
 
-  /** The right panel follows the opened card: its Task on 任务图, or the files a conflict card names on 架构图. */
+  /* polish 121-178 第 4 包: the open card's 详情 is the pane's 详情 tab while the panes are beside the page; a card
+     opened from the map leaves the map in front (`quiet`) */
+  const cardDetailFor = (row: DecideRow | null) => (row === null || data === null ? null : rowDetailOf(row, data));
+  const shownDetail = line === null ? cardDetailFor(cur) : null;
+  const quiet = useRef(false);
+  const { beside, reopen } = useCardDetailTab(aux, shownDetail === null ? null : cur!.key, quiet);
+
+  /** The maps follow the opened card: its Task on 任务图, or the files a conflict card names on 架构图; with the panes
+   * beside the page that map's tab comes up, then the card's 详情 over it. */
   const mapCardFor = (row: DecideRow) => {
     const view = row.view;
     const files = (view?.facts.find((fact) => fact.k === '重叠文件')?.files ?? []).map((file) => file.path);
@@ -81,21 +91,28 @@ export function DecidePage() {
     if (view?.taskRef) {
       const ref = view.taskRef;
       setMap((was) => ({ ...fresh(ref.goalId)(was), goal: ref.goalId, sel: ref.taskId, conf: null }));
-      aux.pick('task');
+      if (beside) aux.pick('task');
     } else if (view !== null && files.length > 0) {
       const goalId = row.goalId ?? (view.goalId || null);
       setMap((was) => ({ ...fresh(goalId)(was), goal: goalId, sel: null, conf: { for: row.key, files }, scope: 'work' }));
-      aux.pick('arch');
+      if (beside) aux.pick('arch');
     } else dropConflict();
+    if (beside && cardDetailFor(row) !== null) aux.keepPage(CARD_DETAIL_TAB, true, true);
   };
-  const openRow = (row: DecideRow) => {
+  /* 3a-9: a card opened from the keyboard or by 下一条, or the next one after a write, takes the focus when it shows;
+     leaving the card for another tab, filter or Goal, a card the map opens, or an answer handed to 已处理 drops that
+     (wave-2 B10; a closed card leaves an empty dock, which spends it on nothing) */
+  const focusCard = useRef(false);
+  const openRow = (row: DecideRow, focus = false) => {
     /* 121-45: a node review card is the main conversation's card. */
     if (row.reviewHref !== undefined) { navigate(hrefOf('main', { goal: row.goalId, review: '1' })); return; }
+    if (focus && row.key === cur?.key) focusOpenCard(); else focusCard.current = focus;
     setQuery({ card: row.key });
     set({ cardClosed: false, ...LEAVE });
     mapCardFor(row);
   };
   const leaveCard = (patch: Readonly<Record<string, string | null>>) => {
+    focusCard.current = false;
     setQuery({ card: null, ...patch });
     set((u) => ({ cardClosed: false, ...LEAVE, map: { ...u.map, conf: null } }));
   };
@@ -140,10 +157,13 @@ export function DecidePage() {
         <DecideDock key={cur?.key ?? ''} data={data} scope={scope} list={list} cur={cur} tab={tab} store={store}
           ordOf={ordOf} nameOf={nameOf} openRow={openRow} showOpenTab={showOpenTab} mainHref={hrefOf('main', { goal: nav?.selectedGoalId ?? null })}
           closeCard={closeCard}
-          toDone={(cardKey) => setQuery({ tab: 'done', card: cardKey })} isCurrent={(key) => curKey.current === key}
-          showMap={(panelTab, patch) => { setMap(patch); aux.pick(panelTab); }} lineOpen={line !== null} />
+          toDone={(cardKey) => { focusCard.current = false; setQuery({ tab: 'done', card: cardKey }); }} isCurrent={(key) => curKey.current === key}
+          showMap={(panelTab, patch) => { setMap(patch); aux.pick(panelTab); }} lineOpen={line !== null}
+          detail={{ inPane: beside, goal: shownDetail?.goal ?? '', reopen }} focus={focusCard} />
       )} />
   );
+  const openRecover = (item: { itemNo: number; path: string; source: string }) =>
+    set({ step: { key: 'recover', for: cur!.key, form: {}, recover: { itemNo: item.itemNo, path: item.path, source: item.source } }, facts: false });
 
   return (
     <AppShell page="decide" panelLabel="辅助区" panes={{ recent: aux.panes.recent }}
@@ -156,12 +176,19 @@ export function DecidePage() {
         ? <DecideLine nav={nav} scope={scope} lineKey={line.key} aux={aux} onBack={closeLine} />
         : queue}
       panel={<DecidePanel aux={aux} scope={scope} nav={nav} graphs={data?.plans ?? {}} map={ui.map} setMap={setMap}
+        detail={shownDetail === null || cur === null ? null : (
+          <CardDetailPane key={cur.key} sq={'sq z8 s-' + squareOf(cur.state)} tip={cur.view?.title ?? cur.label}
+            title={cur.view === null && cur.parts !== undefined ? <TextParts parts={cur.parts} /> : cur.view?.title ?? cur.label}
+            rows={shownDetail.rows} goal={shownDetail.goal} onRecover={openRecover} />
+        )}
         cardFor={(goalId, taskId) => {
           /* Decide `itemOfTask`/`withItem`: the open queue's card on this task of the map's Goal; opening it leaves the map
              as it is (a node review card is Main's, so it is not offered here) */
           const row = tab !== 'open' || line !== null ? undefined
             : list.find((entry) => entry.reviewHref === undefined && entry.view?.taskRef?.taskId === taskId && entry.view.taskRef.goalId === goalId);
           return row === undefined ? null : () => {
+            quiet.current = row.key !== cur?.key;
+            focusCard.current = false;
             setQuery({ card: row.key });
             set((u) => ({ cardClosed: false, ...LEAVE, map: { ...u.map, conf: null } }));
           };

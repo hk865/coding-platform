@@ -337,7 +337,7 @@ function PlanCentre(p: CentreProps) {
           }}>
           {p.read.state === 'loading' ? <PageLoading /> : null}
           {cfRow !== null ? (
-            <ConflictCard row={cfRow} picked={ui.cfPick} onPick={(id) => set({ cfPick: id })} onAsk={() => askAbout(cfRow, cfRow.askRef)}
+            <ConflictCard row={cfRow} picked={ui.cfPick} onPick={(id) => set({ cfPick: id })} onAsk={() => askAbout(cfRow, cfRow.label)}
               onLocate={() => locateConflict(cfRow)} onGo={() => { if (ui.cfPick !== null) void answerRow(cfRow, ui.cfPick, false); }} />
           ) : null}
           {gc.confirmed.map((line, index) => <PlanLine key={'gc' + String(index)} text={line.text} />)}
@@ -401,7 +401,7 @@ function DecisionDock({ row, view, count, ui, set, busy, mapTaskIds, onAsk, onAn
         hasNext: count > 1, onNext: () => set((was) => ({ dcAt: (was.dcAt + 1) % count, picked: null, facts: false })),
         onClose: () => set({ dc: false, picked: null, facts: false }), busy }}
       title={row.label} line={view.line}
-      options={choice ? { items: view.options.map((o) => ({ id: o.id, title: o.label, how: '' })), picked: ui.picked, onPick: (id) => set({ picked: id }) } : null}
+      options={choice ? { items: view.options.map((o) => ({ id: o.id, title: o.label, how: '' })), picked: ui.picked, onPick: (id) => set({ picked: id }), conflict } : null}
       facts={{ rows: view.facts, open: ui.facts && view.facts.length > 0, onToggle: () => set((was) => ({ facts: !was.facts })) }}
       foot={{
         ask: { onAsk },

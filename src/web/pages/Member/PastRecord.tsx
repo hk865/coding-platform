@@ -5,6 +5,7 @@
  */
 import { Fragment, useState } from 'react';
 import type { MemberItem, MemberRecordGroup } from '../../view-model/member.js';
+import { ReadColumn } from '../../components/AppShell/index.js';
 import { AgentProse } from '../../components/Conversation/index.js';
 import { Icon } from '../../components/Icon/index.js';
 import { RunBlock, densityFlags, type Density } from '../../components/RunBlock/index.js';
@@ -50,7 +51,7 @@ export function PastRecord({ group, id, density, onBack, onOpenPath }: {
     : picked.kind === 'ask' ? picked.question : picked.kind === 'brief' ? '接续说明' : 'text' in picked ? picked.text : '';
   return (
     <div className="thread">
-      <div className="col">
+      <ReadColumn>
         <div className="sys-line">
           <Icon name="history" size="sm" /><span>{name}</span>
           <button className="btn-text t" type="button" onClick={onBack}>回到这条工作线</button>
@@ -109,7 +110,7 @@ export function PastRecord({ group, id, density, onBack, onOpenPath }: {
             default: return <div className="sys-line" key={key}><span>{item.text}</span><span className="t">{item.at}</span></div>;
           }
         })}
-      </div>
+      </ReadColumn>
     </div>
   );
 }

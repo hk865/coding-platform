@@ -3,7 +3,7 @@
  * Goal → Stage → Task, the state words, every Task's state at the cursor (`statesAt`), the critical path, a group's
  * counts at t, the hover cards' contents and the right column's list of the moment. Pure: no React, no DOM.
  */
-import { finishTree, crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
+import { finishTree, crumbNameOf, crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import { taskSquare } from '../../maps/squares.js';
 import { isActiveState, stateRank } from '../../maps/state.js';
 import type { Bar, TrackModel, TrackTask, TrackTime } from '../../maps/track.js';
@@ -30,6 +30,8 @@ type Running = TaskMapData['running'][string];
 /** A node of the page's tree: the Task's own facts ride on the source. */
 export type TmSource = MapSource & {
   kind: 'goal' | 'stage' | 'task'; kids: TmSource[]; sem: string;
+  /** The Goal's number (the root only): a path names it 目标 n (`crumbNameOf`). */
+  ordinal?: number | null;
   gate?: boolean; optional?: boolean; att?: number | null; stageId?: string | null; statusNote?: string;
   running?: Running | null; gaps?: string; anchors?: number; rework?: TextPart[][]; reworkCap?: number | null; deps?: string[];
 };
@@ -45,7 +47,7 @@ export type TmTree = MapTree<TmSource> & {
 
 /** The one tree the whole page reads, all identities from `data`; no sample node. */
 export function taskModel(data: TaskMapData): TmTree {
-  const root: TmSource = { id: 'goal:' + data.goal.id, name: data.goal.name || '', kind: 'goal', sem: '', kids: [] };
+  const root: TmSource = { id: 'goal:' + data.goal.id, name: data.goal.name || '', kind: 'goal', sem: '', kids: [], ordinal: data.goal.ordinal ?? null };
   const stages = new Map<string, TmSource>();
   for (const x of data.stages) {
     const n: TmSource = { id: 'stage:' + x.id, name: x.name, kind: 'stage', sem: x.description || '', kids: [] };
@@ -96,7 +98,7 @@ export function taskTip(n: TmNode): string {
   return n.name + '，' + wordOf(n.st) + (n.source.gate ? '（验收）' : '') + (n.source.optional ? '（可选）' : '') + (n.why ? '：' + n.why : '');
 }
 
-/** The Goal as the bar and 目标验收's 归属 name it (`goalLabelOf`: 目标 n · <name> when the Host numbered it, the name
+/** The Goal as the bar names it (`goalLabelOf`: 目标 n · <name> when the Host numbered it, the name
  * without its inline marks; `name` is the Goal's title, which is its own title). */
 export function goalLabel(goal: TaskMapData['goal']): string {
   return goalLabelOf({ ordinal: goal.ordinal ?? null, objective: goal.name });
@@ -107,11 +109,12 @@ export function groupSq(n: TmNode, mode: 'root' | 'expanded' | 'collapsed', goal
   return taskSquare(n, mode, goalSt);
 }
 
-export function shortPath(tree: TmTree, n: TmNode, goal: TaskMapData['goal']): string {
+/** A card's 归属: the levels between the Goal and the node, else its parent; the Goal named short (`crumbNameOf`). */
+export function shortPath(tree: TmTree, n: TmNode): string {
   const up = crumbsOf(tree, n.id).slice(1, -1).map((c) => c.name);
   if (up.length) return up.join(' / ');
   const p = n.parent === null ? undefined : tree.byId.get(n.parent);
-  return !p ? '' : n.kind === 'task' && p.kind === 'goal' ? goalLabel(goal) : p.name;
+  return !p ? '' : crumbNameOf(p);
 }
 
 export function taskAgent(data: TaskMapData, n: TmNode | undefined): string {
@@ -299,7 +302,7 @@ type CardCtx = { tree: TmTree; data: TaskMapData; M: TrackModel; N: StatesAt };
 
 /** A node's card facts: name, state and reason, 归属, 负责, 语义. */
 export function taskCard(c: CardCtx, n: TmNode): { sq: string; word: string; tx: string; why: string; path: string; agent: string; sem: string } {
-  const path = shortPath(c.tree, n, c.data.goal);
+  const path = shortPath(c.tree, n);
   const sem = n.source.sem || '';
   if (n.kind === 'task') {
     const why = liveWhy(c.tree, c.M, c.N, n.id, n.why);

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from '../Button/index.js';
 import { AnswerBox, type AnswerBoxProps } from './AnswerBox.js';
 import { DecisionCardHead, type DecisionCardHeadProps } from './DecisionCardHead.js';
 import { DecisionFacts, type DecisionFactsProps } from './DecisionFacts.js';
@@ -9,8 +10,8 @@ import { NodeReviewBody, type NodeReviewBodyProps } from './NodeReviewBody.js';
 export type DecisionCardProps = {
   /**
    * `dock`: the card above a page's composer (Main, Plan, Done); `page`: the Decide page's centre card. They differ in
-   * three places, each the way its board draws it: on the page the options come before the answer box (Decide:330-367;
-   * Main has the box first, Main:937-957), the facts list is named 详情, and the foot groups its acts (`.dc-acts`).
+   * two places, each the way its board draws it: on the page the options come before the answer box (Decide:330-367;
+   * Main has the box first, Main:937-957), and the foot groups its acts (`.dc-acts`).
    */
   placement: 'dock' | 'page';
   head: DecisionCardHeadProps;
@@ -24,7 +25,9 @@ export type DecisionCardProps = {
   answer?: AnswerBoxProps | null | undefined;
   /** Main: the answer's failure, right under the box. */
   replyFailed?: string | null | undefined;
-  facts?: Omit<DecisionFactsProps, 'named'> | null | undefined;
+  facts?: DecisionFactsProps | null | undefined;
+  /** The pane's 详情 tab was closed: a quiet 详情 in the facts' place opens it again (wave-2 W5). */
+  reopenDetail?: (() => void) | null | undefined;
   /** Drawn after the facts: Decide's step form (in place of the answer box and facts), Done's picks. */
   children?: ReactNode;
   /** Decide: the sentence of an answer whose application is not recorded yet. */
@@ -44,8 +47,9 @@ export function DecisionCard(props: DecisionCardProps) {
   const page = placement === 'page';
   const optionBlock = options ? <DecisionOptions {...options} /> : null;
   const answerBlock = answer ? <AnswerBox {...answer} /> : null;
+  /* the card can take the focus (not a Tab stop): 需要你决定 puts it there when a card opens from the keyboard, 3a-9 */
   return (
-    <section className="decision" aria-label={head.level}>
+    <section className="decision" aria-label={head.level} tabIndex={-1}>
       <DecisionCardHead {...head} />
       {nodeReview ? <NodeReviewBody {...nodeReview} /> : (
         <>
@@ -55,7 +59,8 @@ export function DecisionCard(props: DecisionCardProps) {
             {page ? optionBlock : answerBlock}
             {props.replyFailed ? <p className="dc-line"><span className="tx-failed">{props.replyFailed}</span></p> : null}
             {page ? answerBlock : optionBlock}
-            {facts ? <DecisionFacts {...facts} named={page} /> : null}
+            {facts ? <DecisionFacts {...facts} /> : null}
+            {props.reopenDetail ? <Button kind="text" className="dc-more" onClick={props.reopenDetail}>详情</Button> : null}
             {props.children}
             {props.application ? <p className="dc-line">{props.application}</p> : null}
             {props.failed ? <p className="dc-line"><span className="tx-failed">{props.failed}</span></p> : null}

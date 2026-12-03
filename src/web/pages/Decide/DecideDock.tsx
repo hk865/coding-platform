@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import type { WriteResult } from '../../api/hooks.js';
@@ -22,6 +23,9 @@ const NO_TASK_TIP = '这一条在图上没有对应的任务';
 /** A row's square: a not-started item is hollow (decision 27). */
 export const squareOf = (state: string): StateKey => (state === 'pending' ? 'notyet' : state) as StateKey;
 
+/** 3a-9: the open card takes the focus. */
+export const focusOpenCard = () => document.querySelector<HTMLElement>('[data-page="decide"] .dock section.decision')?.focus();
+
 export type DockProps = {
   data: DecideData;
   scope: CoreScope;
@@ -32,7 +36,8 @@ export type DockProps = {
   store: UiStore;
   ordOf(goalId: string | null): string;
   nameOf(goalId: string | null): string;
-  openRow(row: DecideRow): void;
+  /** `focus`: the card that opens takes the focus (下一条, 3a-9). */
+  openRow(row: DecideRow, focus?: boolean): void;
   closeCard(): void;
   /** The card switched to 已处理 (an answer waiting for its application, or for the rule offer). */
   toDone(cardKey: string): void;
@@ -44,6 +49,11 @@ export type DockProps = {
   lineOpen: boolean;
   /** The card is the one shown now (a write may end after the person moved on). */
   isCurrent(key: string): boolean;
+  /** polish 121-178 第 4 包: the 详情 is the pane's tab (the card keeps none of its own), else the card opens it in place,
+   * closed by the card's Goal's whole text; `reopen`: the tab was closed, the card's quiet 详情 opens it again (wave-2 W5). */
+  detail: { inPane: boolean; goal: string; reopen: (() => void) | null };
+  /** 3a-9: the next card to show takes the focus (set by Enter on a row, 下一条, a write that moves the card on). */
+  focus: { current: boolean };
 };
 
 /**
@@ -65,6 +75,12 @@ export function DecideDock(props: DockProps) {
   const recover = useRecoverKnowledge();
   const step = useStepWrites();
   const asking = ui.ask !== null && list.some((row) => row.key === ui.ask) ? list.find((row) => row.key === ui.ask)! : null;
+  /* 3a-9: the card shown after Enter on its row, 下一条 or a write that moved the last one on takes the focus */
+  useEffect(() => {
+    if (!props.focus.current) return;
+    props.focus.current = false;
+    focusOpenCard();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once per card: the dock is keyed by it
 
   /** One card write: the card's own busy and failure; an answer may hand the card to 已处理. */
   const cardRun = async (key: string, work: () => Promise<WriteResult<unknown>>, consumes = false) => {
@@ -79,6 +95,7 @@ export function DecideDock(props: DockProps) {
     /* An answered card leaves the queue; a conflict it lit goes with it (the map reads 当前工作 again). */
     const lit = consumes && was.map.conf?.for === key;
     set((u) => ({ ...withBusy(u, key, false), ...(consumes ? withoutEdit(u, key) : {}), ...(lit ? { map: { ...u.map, conf: null } } : {}) }));
+    if (props.isCurrent(key)) props.focus.current = true;
     const pending = (result.value ?? null) as AnswerPending;
     if (pending !== null || was.ruleAsk === key) {
       if (props.isCurrent(key) && !was.cardClosed && !props.lineOpen) {
@@ -129,7 +146,7 @@ export function DecideDock(props: DockProps) {
   const head: DecisionCardProps['head'] = {
     square: 'waiting', level: '请知悉', path: '', pos: String(peers.indexOf(cur) + 1) + ' / ' + String(peers.length),
     locate: { off: true, tip: NO_TASK_TIP, onLocate: () => undefined },
-    hasNext: list.length > 1, onNext: () => { if (nextRow !== null) props.openRow(nextRow); }, onClose: props.closeCard,
+    hasNext: list.length > 1, onNext: () => { if (nextRow !== null) props.openRow(nextRow, true); }, onClose: props.closeCard,
   };
   const openAsk = (draft: string) => set({ ask: cur.key, draft, step: null });
   const openStep = (key: StepKey, form: StepForm, recoverItem: OpenStep['recover'] = null) =>
@@ -147,6 +164,9 @@ export function DecideDock(props: DockProps) {
   const stepOpen = ui.step !== null && ui.step.for === cur.key ? ui.step : null;
   const setForm = (patch: Partial<StepForm>) => set((u) => (u.step === null ? {} : { step: { ...u.step, form: { ...u.step.form, ...patch } } }));
   const noticeRows = cur.card === null ? data.noticeFacts[cur.key] ?? [] : [];
+  const { inPane, goal, reopen } = props.detail;
+  /** The card's own 详情 toggle: only with the panes away, and only with something to show. */
+  const ownFacts = (rows: number) => !inPane && (rows > 0 || goal !== '');
 
   let card: Omit<DecisionCardProps, 'placement'>;
   let stepActs: ReadonlyArray<DecideAct | null> = [];
@@ -156,10 +176,11 @@ export function DecideDock(props: DockProps) {
        the 请知悉 head (polish 121-178: the Host marks up to a position, never one notice). */
     card = {
       head: { ...head, path: nameOf(cur.goalId) }, title: cur.parts === undefined ? cur.label : <TextParts parts={cur.parts} />, line: cur.sub,
-      facts: noticeRows.length > 0 ? {
-        rows: noticeRows, open: ui.facts, onToggle: () => set((u) => ({ facts: !u.facts })),
+      facts: ownFacts(noticeRows.length) ? {
+        rows: noticeRows, goal, open: ui.facts, onToggle: () => set((u) => ({ facts: !u.facts })),
         onRecover: (item) => openStep('recover', {}, { itemNo: item.itemNo, path: item.path, source: item.source }),
       } : null,
+      reopenDetail: reopen,
       failed: failText || null,
       foot: { ask: { onAsk: () => openAsk('') }, primary: null },
     };
@@ -250,8 +271,8 @@ export function DecideDock(props: DockProps) {
       title: view.title, line: view.line,
       options: isChoice ? {
         items: view.options.map((option) => ({ id: option.id, title: option.label,
-          how: option.id === 'repropose' ? REPROPOSE_HOW : option.id === 'approve' && view.stale ? STALE_HOW : option.label })),
-        picked: picks, onPick: (id) => set((u) => withEdit(u, cur.key, { pick: id })),
+          how: option.id === 'repropose' ? REPROPOSE_HOW : option.id === 'approve' && view.stale ? STALE_HOW : option.how })),
+        picked: picks, onPick: (id) => set((u) => withEdit(u, cur.key, { pick: id })), conflict: view.source.kind === 'goal_conflict',
       } : null,
       answer: isBox || noteBox ? {
         label: '你的话（可选）', value: text, onChange: (note) => set((u) => withEdit(u, cur.key, { note })),
@@ -263,7 +284,9 @@ export function DecideDock(props: DockProps) {
           fold: { open: edit.annotOpen === true, onToggle: () => set((u) => withEdit(u, cur.key, { annotOpen: !editOf(u, cur.key).annotOpen })) },
         } : null,
       } : null,
-      facts: view.facts.length > 0 || view.answer !== null ? { rows: view.facts, open: ui.facts, onToggle: () => set((u) => ({ facts: !u.facts })) } : null,
+      facts: ownFacts(view.facts.length + (view.answer === null ? 0 : 1))
+        ? { rows: view.facts, goal, open: ui.facts, onToggle: () => set((u) => ({ facts: !u.facts })) } : null,
+      reopenDetail: reopen,
       application: !pending ? null : retry?.state === 'awaiting_resume' ? '已答复。目标暂停中，继续目标后再点‘重试落实’。' : '已答复，落实没记上。',
       failed: failText || null,
       foot: {
@@ -320,7 +343,7 @@ export function DecideDock(props: DockProps) {
       card = {
         ...card,
         head: rule ? { ...card.head, level: '待落实', pos: '', hasNext: false, onClose: dismiss } : card.head,
-        options: null, answer: null, facts: null,
+        options: null, answer: null, facts: null, reopenDetail: null,
         children: <CardStep view={stepView} form={form} onForm={setForm} />,
         foot: { ...card.foot, acts: [], primary: null, step: {
           back: { label: stepView.backLabel, off: form.busy === true, onBack: rule ? dismiss : () => { if (!ref.current.step?.form.busy) set({ step: null }); } },

@@ -1,6 +1,6 @@
 /**
  * NR-U U9、U10（`nru-work.md` §7 U9–U10；`w2-lead-rulings.md` “NR-U” 第 8 条）：目标行按目标数
- * `node_review` 卡（有来源读不到时是下限），Decide 页的卡名用现有拼法“〈目标说明〉 · 节点审核”。
+ * `node_review` 卡（有来源读不到时是下限），Decide 页的卡名是种类词“节点审核”，目标只在行的小标签“目标 n”里（决定 121-178 第 4 包，3a-3）。
  * 纯表用生产导出的 `adaptNav`/`adaptDecide`，输入是手算的队列/目标行，期望值来自说明的字面量。
  *
  * 今天的红：`adaptNav` 的 `n`/`hasN` 仍写死 0（`src/web/view-model/nav.ts:493-495`），也没有 `nAtLeast`；
@@ -55,10 +55,9 @@ describe('NR-U U9 adaptNav counts this Goal’s node_review cards', () => {
   });
 });
 
-describe('NR-U U10 Decide names the node_review card with the existing spelling', () => {
-  it('U10 the row label is S6A goal one · 节点审核', () => {
-    /* 今天红：`KIND_WORD` 没有 `node_review`，标签落回“S6A goal one · 需要你决定”，本格红。
-       具名变异：删掉 `KIND_WORD` 的 `node_review` 项，卡名落回“需要你决定”，本格红。 */
+describe('NR-U U10 Decide names the node_review card by its kind', () => {
+  it('U10 the row label is 节点审核, its Goal the row’s 目标 1 tag (3a-3)', () => {
+    /* 具名变异：删掉 `KIND_WORD` 的 `node_review` 项，卡名落回“需要你决定”，本格红。 */
     const nav = adaptNav({
       goals: { goals: [goalRow('g', 1, 'S6A goal one')] },
       lines: { rows: [], counts: {} }, queue: null,
@@ -76,7 +75,7 @@ describe('NR-U U10 Decide names the node_review card with the existing spelling'
     const ui: DecideUi = { tab: 'open', goalFilter: null, selectedCardKey: null, factsOpen: false,
       step: null, form: {}, lineKey: null };
     const data = adaptDecide(source, ui);
-    expect(data.sections[0]!.rows[0]!.label).toBe('S6A goal one · 节点审核');
+    expect([data.sections[0]!.rows[0]!.label, data.sections[0]!.rows[0]!.tag?.text]).toEqual(['节点审核', '目标 1']);
     expect(data.sections[0]!.rows[0]!.card?.source.kind).toBe('node_review');
   });
 });

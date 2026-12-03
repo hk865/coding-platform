@@ -18,7 +18,7 @@ export function RailLines({ variant, head, headTip, stale, rows, archived }: Rai
   if (variant === 'twoLine') {
     return (
       <div className="rail-sec" aria-label="工作线" data-sec="lines">
-        <div className="rail-label wl-label"><span>工作线</span><span className="rl-n">{head}</span></div>
+        <div className="rail-label wl-label"><span><Icon name="lines" size="xs" />工作线</span><span className="rl-n">{head}</span></div>
         {rows.map((line) => row(line, 'twoLine'))}
         {archived !== null ? (
           <>
@@ -35,7 +35,7 @@ export function RailLines({ variant, head, headTip, stale, rows, archived }: Rai
   return (
     <div className="rail-sec" data-sec="lines">
       <div className="rail-label wl-label">
-        <span>工作线</span>
+        <span><Icon name="lines" size="xs" />工作线</span>
         <span className="rail-head" title={headTip}>{head}</span>
         {stale !== null ? <button className="btn-text wl-stale" type="button" onClick={stale.onResort} title={stale.tip}>顺序已变 · 重新排序</button> : null}
       </div>

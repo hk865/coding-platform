@@ -10,6 +10,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scene } from '../scenes/Main.scene.mjs';
+import { scene as ARCH } from '../scenes/ArchOverview.scene.mjs';
+import { scene as TASKS } from '../scenes/TaskMap.scene.mjs';
 import { renderRoute } from '../helpers/render.js';
 import { sceneHost } from '../helpers/scene-host.js';
 
@@ -25,6 +27,10 @@ const setWidth = (width: number) => act(() => {
   window.dispatchEvent(new Event('resize'));
 });
 const open = (path: string) => renderRoute(path, sceneHost(scene).runtime());
+/* the big pane's own reads the conversation's scene leaves out (the track, the architecture's observation and
+   operations) as their pages' scenes answer them, so both maps draw */
+const WIDE = { reply: (route: string, input?: unknown, body?: unknown) => scene.reply(route, input, body)
+  ?? (route.startsWith('activity/') || route === 'tasks/timeline' ? TASKS : ARCH).reply(route, input, body) };
 const shell = () => document.querySelector('.kit.app') as HTMLElement | null;
 /* the big pane, once its page (a chunk of its own) has drawn its bar */
 const big = async (name = '大窗格：任务图') => {
@@ -238,6 +244,68 @@ describe('the big pane (layout 121-176)', () => {
     await act(() => router.navigate('/main?goal=scene-goal#flow=f-flow-1')); // the big pane's 在工作台右栏看这条流程
     await waitFor(() => expect(screen.getByRole('tab', { name: '架构图' })).toHaveAttribute('aria-selected', 'true'));
     expect(await screen.findByRole('button', { name: '取消选中流程' })).toBeInTheDocument();
+  });
+
+  it('the big pane’s map gives way in the pane area: its next tab shows, with no 在大窗格里打开; its own tab brings it back (polish 121-178 package 3)', async () => {
+    setWidth(1920);
+    const { user, router } = open('/tasks?goal=scene-goal');
+    await big();
+    /* broken: the pane beside the big pane draws the same task tree again, with its 在大窗格里打开 */
+    await waitFor(() => expect(screen.getByRole('tab', { name: '架构图' })).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tab', { name: '任务图' })).toHaveAttribute('aria-selected', 'false');
+    await user.click(screen.getByRole('tab', { name: '任务图' }));
+    expect(screen.getByRole('tab', { name: '任务图' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('link', { name: /在大窗格里打开/ })).toBeNull();
+    await act(() => router.navigate('/main?goal=scene-goal'));
+    expect(await screen.findByRole('link', { name: /在大窗格里打开/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['任务图', '/tasks?goal=scene-goal', '大窗格：任务图', '改重叠文件二'],
+    ['架构图', '/architecture?goal=scene-goal-2', '大窗格：完整架构图', 'views.ts'],
+  ])('the card head’s jump to the %s the big pane shows selects there; the pane stays on 详情 (P3b ①; catches the jump swallowed by the pane that gave way)', async (_, path, name, node) => {
+    setWidth(1920);
+    const { user } = renderRoute(path, sceneHost(WIDE).runtime());
+    const pane = within(await big(name));
+    await user.click(await screen.findByTitle('打开第一条要决定的事', {}, { timeout: 5000 }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: '详情' })).toHaveAttribute('aria-selected', 'true'));
+    await user.click(screen.getByTitle(/ · 在(任务图里看|架构图里看重叠的文件)$/));
+    expect(await pane.findByText(node, { selector: '.d-title' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '详情' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('the pane’s other ways in select in the big pane and leave the pane: a file’s task, a node page’s path, #flow= (P3b ①)', async () => {
+    setWidth(1920);
+    const { user, router } = renderRoute('/tasks?goal=scene-goal', sceneHost(WIDE).runtime());
+    const tasks = within(await big());
+    /* the file's row in the pane's tree (its detail's path names it too, after the tree) */
+    const file = async () => (await within(document.querySelector<HTMLElement>('aside.panel')!).findAllByRole('button', { name: 'core-routes.ts' }, { timeout: 5000 }))[0]!;
+    const detail = () => within(document.querySelector<HTMLElement>('aside.panel section.detail')!);
+    await user.click(await file());
+    await user.click(await detail().findByRole('button', { name: '改重叠文件二' }));
+    expect(await tasks.findByText('改重叠文件二', { selector: '.d-title' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '架构图' })).toHaveAttribute('aria-selected', 'true');
+    await act(() => router.navigate('/architecture?goal=scene-goal'));
+    const arch = within(await big('大窗格：完整架构图'));
+    await user.click(screen.getByRole('tab', { name: '架构图' }));
+    fireEvent.contextMenu(await file());
+    const page = await screen.findByRole('tab', { name: 'core-routes.ts' });
+    await user.click(detail().getByRole('button', { name: 'core-routes' }));
+    expect(await arch.findByText('core-routes', { selector: '.d-title' }, { timeout: 5000 })).toBeInTheDocument();
+    await act(() => router.navigate('/architecture?goal=scene-goal#flow=f-flow-1'));
+    expect(await arch.findByText('流程 · 启动时核对没结束的执行', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(page).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('the pane under the task map, folded into the right strip, is named and drawn by what it showed: 架构图 (review A8, D3; catches the strip showing the task map the big pane has)', async () => {
+    setWidth(1440);
+    const { user } = open('/tasks?goal=scene-goal');
+    await big();
+    const icon = (await screen.findByRole('tab', { name: '架构图', selected: true })).querySelector('svg')!.innerHTML;
+    act(() => screen.getByRole('separator', { name: '调整大窗格和下面窗格的高度' }).focus());
+    await user.keyboard('{End}{ArrowDown}');
+    const folded = within(screen.getByRole('navigation', { name: '收起的窗格' })).getByRole('button', { name: /^窗格 1：/ });
+    expect([folded.getAttribute('aria-label'), folded.querySelector('svg')!.innerHTML]).toEqual(['窗格 1：架构图', icon]);
   });
 
   it('a wider window or a drag of the rail redraws the frame, not the conversation (route/F5; catches all of Main redrawn every frame)', async () => {

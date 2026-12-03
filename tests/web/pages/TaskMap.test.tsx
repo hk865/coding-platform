@@ -42,7 +42,7 @@ describe('reads and states (E32-1, E34-9, ruling 4)', () => {
     expect(document.body.textContent).not.toContain('未排期');
     await user.click(screen.getByRole('button', { name: '大纲' }));
     expect(screen.getByRole('button', { name: '大纲' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByText('大纲按语义分组（目标、阶段、任务），状态是现在的。')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '任务大纲' })).toBeInTheDocument();
     expect(router.state.location.search).toBe('?goal=g1&view=outline');
   });
 
@@ -90,6 +90,62 @@ describe('selecting, finding and going elsewhere (E34-1, E35-7, E35-A, E3N-1)', 
     const card = await screen.findByRole('tooltip');
     expect(card).toHaveTextContent('归属服务拆分');
     expect(routes()).toHaveLength(before);
+  });
+
+  it('how to read the map is the 图例 popover: the side says one line, the tool row no rule; 怎么读 opens on demand (polish 121-178 package 3, M8, M9)', async () => {
+    const { user } = open();
+    await node('启动核对');
+    /* broken: the side keeps its three paragraphs, or the tool row its 连线：… sentence, or the legend pushes the DAG down */
+    expect(screen.getByRole('complementary', { name: '竖条所在时刻与详情' })).toHaveTextContent('点一个任务看详情');
+    for (const words of ['连线：下面的任务需要上面任务的产出', '悬停或用键盘聚焦任意节点']) expect(document.body.textContent).not.toContain(words);
+    /* A9: the track says where its bar is, not how to drag it (the legend does) */
+    expect(document.querySelector('.wl-at')).toHaveTextContent(/^竖条在现在 \d\d:\d\d$/);
+    await user.click(screen.getByRole('button', { name: '图例' }));
+    const legend = screen.getByRole('dialog', { name: '图例' });
+    expect(legend).toHaveTextContent('还没开始：空心');
+    expect(legend).not.toHaveTextContent('一条线 = 下面的任务需要上面任务的产出');
+    await user.click(within(legend).getByRole('button', { name: '怎么读' }));
+    expect(legend).toHaveTextContent('一条线 = 下面的任务需要上面任务的产出');
+    await user.click(await node('启动核对'));
+    expect(await detail()).toHaveTextContent('启动核对');
+    await user.click(screen.getByRole('button', { name: '大纲' }));
+    expect(screen.getByRole('dialog', { name: '图例' })).toHaveTextContent('一组：满足了多少');
+  });
+
+  it('the detail puts its summary first: the Goal as 目标 n in paths and cards, its whole objective as Markdown, the parts folding (polish 121-178 package 3, M10)', async () => {
+    const { user } = open('/tasks?goal=g1&view=outline', (route, input) => {
+      if (route !== 'goals/read') return undefined;
+      const out = structuredClone(scene.reply(route, input)) as { value: { goal: { objective: string } } };
+      out.value.goal.objective = '状态机 `可靠性` 改造\n\n完成标准：\n- 第一条 `x`\n- 第二条';
+      return out;
+    });
+    /* the outline's root draws the inline code, never the backticks (first batch's tail) */
+    await waitFor(() => expect(document.querySelector('.tr.root .tr-name')).not.toBeNull());
+    const root = document.querySelector('.tr.root .tr-name')!;
+    expect(root.textContent).toBe('状态机 可靠性 改造');
+    expect(root.querySelector('code')).toHaveTextContent('可靠性');
+    await user.hover(within(document.querySelector('.tm-canvas .tree') as HTMLElement).getByText('服务拆分'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('归属目标 1');
+    await user.click(root);
+    const d = await detail();
+    expect(within(d).getByRole('button', { name: '目标 1' })).toHaveAttribute('title', '状态机 `可靠性` 改造');
+    expect([...d.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['路径/归属', '目标原文']);
+    expect([...d.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['第一条 x', '第二条']);
+    expect(d.querySelector('summary')).toHaveTextContent(/^关系\d+$/);
+    const rw = [...d.querySelectorAll('details')].find((p) => p.querySelector('summary')!.textContent!.startsWith('返工'))!;
+    expect(rw.querySelector('summary .num')!.textContent).toBe(String(rw.querySelectorAll('.d-item').length)); // a Goal's 返工 counts the tasks it lists
+    await user.click(await screen.findByRole('button', { name: /^DAG$/ }));
+    await user.click(await node('启动核对'));
+    const parts = [...(await detail()).querySelectorAll('details')].map((p) => [p.querySelector('summary')!.textContent!.replace(/\d+$/, ''), p.open]);
+    expect(parts).toEqual([['关系', true], ['返工', false], ['参与', false]]);
+    /* A2: 关系 counts what the summary line counts; “无”, “改动未知” and the sentence on what a line means are not */
+    for (const [name, sum, rel] of [['前端拆分', '依赖 1 · 后续 1', /^关系2$/], ['状态机规格对齐', '后续 2', /^关系2$/],
+      ['重新入队与失败类别', '依赖 2 · 后续 3', /^关系5$/]] as const) { // F4: a running task, its 正在跑 line not counted
+      await user.click(await node(name));
+      const d2 = await detail();
+      expect(within(d2).getByText(sum)).toHaveClass('d-facts');
+      expect(d2.querySelector('summary')).toHaveTextContent(rel);
+    }
   });
 
   it('查找 counts the hits by stage, Enter picks the first and Esc clears (E35-7, ruling 12)', async () => {

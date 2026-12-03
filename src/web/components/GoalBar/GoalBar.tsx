@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../Button/index.js';
 import { Icon, type IconName } from '../Icon/index.js';
+import { Tip } from '../Tip/index.js';
 import type { GoalBarState } from './goal-bar-view.js';
 import './goal-bar.css';
 
@@ -60,7 +61,8 @@ function ControlButton({ control, label, icon, className }: {
  * flight is `is-off` with `aria-disabled` and ignores clicks.
  */
 export function GoalBar({ variant, state, decide, item, jumpLive = false, controls, failText }: GoalBarProps) {
-  const decideBody = decide ? <><span className="sq z8 s-decide" aria-hidden="true"></span>需要你决定 {decide.count}</> : null;
+  /* the one 需要你决定 icon, warm, as on the rail and in the conversation (wave-2 C3) */
+  const decideBody = decide ? <><Icon name="decide" size="sm" className="tx-decide" />需要你决定 {decide.count}</> : null;
   const view = controls.view;
   return (
     <div className="goalbar" role="group" aria-label={variant === 'task' ? '任务状态' : '目标状态'}>
@@ -74,7 +76,9 @@ export function GoalBar({ variant, state, decide, item, jumpLive = false, contro
       <span className="gb-item">{item}</span>
       <span className="gb-acts">
         {jumpLive ? (
-          <a className="btn btn-icon btn-sm" href="#live" aria-label="跳到最新" title="跳到正在进行的那一行"><Icon name="arrowDown" size="sm" /></a>
+          <Tip text="跳到正在进行的那一行">
+            <a className="btn btn-icon btn-sm" href="#live" aria-label="跳到最新"><Icon name="arrowDown" size="sm" /></a>
+          </Tip>
         ) : null}
         {view ? (view.to.startsWith('#')
           ? <a className="btn btn-sm" href={view.to} title={view.title}>查看交付</a>

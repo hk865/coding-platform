@@ -43,13 +43,15 @@ describe('R3: a Goal is named by its title', () => {
     ['Plan', '/plan?goal=scene-goal', [[RAIL, '场景目标'], [HEAD, '场景目标'], [ROOT, '场景目标']]],
     ['Goals', '/goals?goal=scene-goal', [['.gx-name .row-name', '场景目标一']]],
     ['Done', '/done?goal=ag2b-goal', [[RAIL, 'S6A goal one'], [HEAD, 'S6A goal one'], [ROOT, 'S6A goal one']]],
-    ['Decide', '/decide', [['.rail .row-name', 'S6A goal one'], ['.dq .row-name', 'S6A goal one · 节点审核'], [ROOT, 'S6A goal one']]],
+    ['Decide', '/decide', [['.rail .row-name', 'S6A goal one'], ['.dq-goal', '目标 1 · S6A goal one'], [ROOT, 'S6A goal one']]],
     ['TaskMap', '/tasks?goal=g1', [['.tm-gname', '目标 1 · 状态机可靠性改造']]],
     ['Chain', '/chain?goal=s7c-goal&' + LINE, [[RAIL, 'S7C member world'], ['.head-sub', '目标 3 · S7C member world']]],
     ['Member', '/member?goal=s7c-goal&' + LINE, [[RAIL, 'S7C member world'], ['.head-sub', '目标 3 · S7C member world']]],
     ['ArchOverview', '/architecture?goal=arch-goal', [['.ov-goal', '目标 1 · 状态机可靠性改造']]],
   ] as const)('%s: the rail, the head, cards and maps write the title, never the 完成标准 list', async (name, path, places) => {
-    await openScene(name, path, (_, answer) => withCriteria(answer));
+    const { user } = await openScene(name, path, (_, answer) => withCriteria(answer));
+    /* polish 121-178 第 4 包: Decide opens on its first card with the pane on that card's 详情; the map is a tab away */
+    if (name === 'Decide') await user.click(await screen.findByRole('tab', { name: '任务图' }, { timeout: 5000 }));
     const texts = (selector: string) => [...document.querySelectorAll(selector)].map((element) => element.textContent);
     await waitFor(() => { for (const [place, title] of places) expect(texts(place)).toContain(title); }, { timeout: 6000 });
   });
@@ -75,17 +77,18 @@ describe('R3: a Goal is named by its title', () => {
   /* review rt-1: where only words fit (a native hover, aria, quiet words, the filter, queue rows, a note) the name reads
      without its inline marks */
   it.each([
-    ['Main', '/main?goal=scene-goal', ['.head-title@title', '.tr.root button.nc@aria-label', '.plan-line > span']],
+    ['Main', '/main?goal=scene-goal', ['.head-title@title', '.tr.root button.nc@aria-label']],
     ['Plan', '/plan?goal=scene-goal', ['.head-title@title', '.tr.root button.nc@aria-label', '.plan-foot .note']],
     ['Goals', '/goals?goal=scene-goal', ['.head-sub', '.head-sub@title', '.gx-name@title']],
     ['Done', '/done?goal=ag2b-goal', ['.head-title@title', '.tr.root button.nc@aria-label']],
-    ['Decide', '/decide', ['.tr.root button.nc@aria-label', '.dq .row-name', '.dq .row-sub']],
+    ['Decide', '/decide', ['.tr.root button.nc@aria-label', '.dq .row-tag@title', '.dq-goal']],
     ['Decide', '/decide?goal=ag2b-goal', ['.head-sub', '.head-sub@title', '.dq-filter span', '.dq-filter span@title']],
     ['TaskMap', '/tasks?goal=g1', ['.tm-gname', '.tm-gname@title']],
     ['Chain', '/chain?goal=s7c-goal&' + LINE, ['.head-sub', '.head-sub@title']],
     ['Member', '/member?goal=s7c-goal&' + LINE, ['.head-sub']],
   ] as const)('%s %s: a place that holds only words names the Goal without backticks or **', async (name, path, places) => {
-    await openScene(name, path, (_, answer) => JSON.parse(JSON.stringify(answer).replaceAll('"objective":"', '"objective":"改 `README.md` 的 **末尾** ')));
+    const { user } = await openScene(name, path, (_, answer) => JSON.parse(JSON.stringify(answer).replaceAll('"objective":"', '"objective":"改 `README.md` 的 **末尾** ')));
+    if (name === 'Decide') await user.click(await screen.findByRole('tab', { name: '任务图' }, { timeout: 5000 }));
     const words = (place: string) => {
       const [selector, attr] = place.split('@') as [string, string | undefined];
       return [...document.querySelectorAll(selector)].map((el) => (attr === undefined ? el.textContent : el.getAttribute(attr)) ?? '')
@@ -109,9 +112,8 @@ describe('R6: commands and checks in Code, never “id：command” in one sente
   it('decide: a candidate’s check to install is its id and its command apart', async () => {
     const { user } = await openDecide();
     await screen.findByRole('group', { name: '要决定' }, { timeout: 5000 });
-    await user.click([...document.querySelectorAll<HTMLElement>('.dq .row')].find((row) => row.textContent?.includes('计划候选'))!);
-    await user.click(within(document.querySelector('section.decision') as HTMLElement).getByRole('button', { name: '详情' }));
-    const facts = within(await screen.findByLabelText('详情'));
+    await user.click([...document.querySelectorAll<HTMLElement>('.dq .row')].find((row) => row.textContent?.includes('改计划'))!);
+    const facts = within(await screen.findByRole('group', { name: '详情' }));
     const row = facts.getByText('会装上的检查').nextElementSibling as HTMLElement;
     expect(row.firstChild?.textContent).toBe('report-check');
     expect(within(row).getByText('npm run check:reports').tagName).toBe('CODE');
@@ -199,11 +201,11 @@ describe('R4: ids, paths and times in the page’s words, each whole value in th
     await screen.findByRole('group', { name: '要决定' }, { timeout: 5000 });
     const details = async (name: string) => {
       await user.click([...document.querySelectorAll<HTMLElement>('.dq .row')].find((row) => row.textContent?.includes(name))!);
-      await user.click(within(document.querySelector('section.decision') as HTMLElement).getByRole('button', { name: '详情' }));
-      return within(await screen.findByLabelText('详情'));
+      return within(await screen.findByRole('group', { name: '详情' }));
     };
     const cell = (facts: ReturnType<typeof within>, k: string) => facts.getAllByText(k, { selector: 'dt' })[0]!.nextElementSibling as HTMLElement;
-    const reason = cell(await details('计划候选'), '理由');
+    /* wave-2 B13: 理由's one row is named as its section, so its value has no label of its own */
+    const reason = (await details('改计划')).getByRole('region', { name: '理由' }).querySelector('dd') as HTMLElement;
     expect(reason.textContent).toBe('问过 Session abababababab 之后再改');
     expect(hovers(reason)).toEqual(['session-' + HEX]);
     const stop = await details('ag2b-work');
@@ -212,7 +214,7 @@ describe('R4: ids, paths and times in the page’s words, each whole value in th
     expect(cell(stop, '执行').textContent).toContain('预算 400,000K');
   });
 
-  it('tasks: a node’s rework line names this page’s Goal with the whole id in the hover; a person’s path keeps its whole too (review rt-2)', async () => {
+  it('tasks: a node’s rework line names this page’s Goal 目标 n alone (its long name would fold the cell, polish 121-178 package 3), with the whole id in the hover; a person’s path keeps its whole too (review rt-2)', async () => {
     const goal = 'goal-confirm:goal.confirmDraft:' + HEX;
     const reasons: Record<string, string> = { T13: 'goal ' + goal + ' resumed at epoch 4', T08: '把 /home/u/w/src/rules.js 第 9 行改成 254' };
     const { user } = await openScene('TaskMap', '/tasks?goal=' + encodeURIComponent(goal), (route, answer) => {
@@ -225,7 +227,7 @@ describe('R4: ids, paths and times in the page’s words, each whole value in th
     const lines = () => [...screen.getByRole('region', { name: '节点详情' }).querySelectorAll('.d-line')].filter((line) => line.textContent!.startsWith('第 1 次'));
     await openNode('重新入队与失败类别');
     await waitFor(() => expect(lines().map((line) => [line.textContent, hovers(line)]))
-      .toEqual([[expect.stringContaining(' · goal 目标 1「状态机可靠性改造」 resumed at epoch 4 · '), [goal]]]));
+      .toEqual([[expect.stringContaining(' · goal 目标 1 resumed at epoch 4 · '), [goal]]]));
     await openNode('执行事实读取迁移');
     await waitFor(() => expect(lines().map(hovers)).toEqual([['/home/u/w/src/rules.js']]));
   });
@@ -241,9 +243,8 @@ describe('R8: several entries are a list, not one cell joined with “；”', (
       return out;
     } });
     await screen.findByRole('group', { name: '要决定' }, { timeout: 5000 });
-    await user.click([...document.querySelectorAll<HTMLElement>('.dq .row')].find((row) => row.textContent?.includes('计划候选'))!);
-    await user.click(within(document.querySelector('section.decision') as HTMLElement).getByRole('button', { name: '详情' }));
-    const facts = within(await screen.findByLabelText('详情'));
+    await user.click([...document.querySelectorAll<HTMLElement>('.dq .row')].find((row) => row.textContent?.includes('改计划'))!);
+    const facts = within(await screen.findByRole('group', { name: '详情' }));
     const items = (k: string) => [...(facts.getByText(k).nextElementSibling as HTMLElement).querySelectorAll('li')];
     expect(items('检查缺口').map((li) => li.textContent)).toEqual(['检查 a 覆盖不到 b', '检查 c 缺少基线']);
     const review = items('审阅');

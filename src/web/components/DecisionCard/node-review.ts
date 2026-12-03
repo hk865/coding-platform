@@ -4,7 +4,7 @@
  * and the secretary's draft. Pure: the page passes the card's view, the Goals it knows and the files it last sent.
  */
 import type { TaskTriple } from '../../../contracts/dispatch.js';
-import type { DecideCard } from '../../view-model/decide.js';
+import { nodeDoneTitleOf, type DecideCard } from '../../view-model/decide.js';
 
 export type NodeReviewFile = { path: string; name: string; dir: string; lines: string; changed: boolean; note: string };
 
@@ -65,7 +65,7 @@ export function nodeReviewFactsOf(
   const count = String(files.length);
   const name = row === null ? '' : row.task.title || row.task.taskId;
   return {
-    title: row !== null ? '「' + name + '」做完了，等你审'
+    title: row !== null ? nodeDoneTitleOf(row.task)
       : goal && goal.ordinal !== null ? '目标 ' + String(goal.ordinal) + ' 有一步做完了，等你审' : '有一步做完了，等你审',
     line: loading ? '正在读这一步的改动…' : row === null ? ''
       : read!.reducedAtText + ' 做完，改动 ' + count + ' 个文件；平台只提交下面这 ' + count + ' 个文件，不推送',

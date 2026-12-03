@@ -61,9 +61,9 @@ export function unknownText(cells: ReadonlyArray<ActCell | null | undefined>): s
   return '未知' + (why ? '：' + why : '');
 }
 
-/** A calendar cell's hover card (`.hcard` inside `.cal`). */
+/** A calendar cell's hover card (`.hcard`, placed at the hovered cell by the page). */
 export type CalCard = {
-  x: number; top: string; sq: string; name: string; word: string;
+  sq: string; name: string; word: string;
   tasks: Array<{ name: string; sq: string }>; more: string; mem: string; hint: string;
 };
 export type CalCellView = { key: string; cls: string; tip: string; pickable: boolean; on: boolean };
@@ -108,10 +108,10 @@ export function hourCalendar(A: Acts, Cal: TrackWindow, now: number, o: {
 }): HourCalendar {
   const hourTitle = (c: ActCell) => dateLabel(dayOf(c.startMinute)) + ' ' + weekday(dayOf(c.startMinute)) + ' ' + hm(c.startMinute) + '–' + hm(c.endMinute);
   let card: CalCard | null = null;
-  const rows = Cal.slots.map((sl, ri) => ({ label: dayName(sl.i), cells: slotHours(A, sl).map((c): CalCellView => {
+  const rows = Cal.slots.map((sl) => ({ label: dayName(sl.i), cells: slotHours(A, sl).map((c): CalCellView => {
     const n = tot(c); const on = o.cell === c.key; const future = c.future || c.startMinute >= now;
     if (o.hover === 'cell:' + c.key) {
-      card = { x: 88 + 2 + (c.startMinute - (sl.start || c.startMinute)) / 60 * 14 - 8, top: (18 + (ri + 1) * 14 + 4) + 'px', sq: 'sq z10 cal-l' + lvl(n),
+      card = { sq: 'sq z10 cal-l' + lvl(n),
         name: hourTitle(c), word: future ? '还没到这个时间' : !c.complete ? unknownText([c]) : n ? words(c) : '这一小时没有活动',
         tasks: c.tasks.filter((id) => o.tasks.has(id)).slice(0, 3).map((id) => o.tasks.get(id)!),
         more: c.moreTasks > 0 ? '另有 ' + c.moreTasks + ' 个任务' : '', mem: memText(linesIn(o.WL, c.startMinute, c.endMinute)),
@@ -177,7 +177,7 @@ export function yearCalendar(A: Acts, time: TaskMapTimeData | null | undefined, 
       if (mo !== lastMo) { label = mo + ' 月'; lastMo = mo; }
       const c = A.days.get(d); const n = tot(c); const picked = pickedDay === d; const complete = c?.complete === true;
       if (hovDay === key) {
-        card = { x: Math.max(0, 30 + w * 14 - 8), top: (18 + (i + 1) * 14 + 4) + 'px', sq: 'sq z10 cal-l' + dlvl(n), name: dayName(d) + (d === today ? '（今天）' : ''),
+        card = { sq: 'sq z10 cal-l' + dlvl(n), name: dayName(d) + (d === today ? '（今天）' : ''),
           word: !complete ? unknownText([c]) : n ? words(c!) : '这一天没有活动',
           hint: !complete || !n ? '' : picked ? '再点一次回到全部' : '点一下看这一天：它的 ' + Math.round((dayEnd(d) - dayStart(d)) / 60) + ' 小时和那天的轨道',
           ...taskRows(c ? c.tasks : [], o.tasks), mem: memText(lineNames(c ? c.lines : [])) };
@@ -195,7 +195,7 @@ export function yearCalendar(A: Acts, time: TaskMapTimeData | null | undefined, 
       const n = tot(c); const future = c.future || c.startMinute >= now; const on = o.cell === c.key;
       const name = dayName(pickedDay) + ' ' + p2(c.localHour) + ':00–' + hm(c.endMinute);
       if (hovCell === c.key) {
-        dayCard = { x: 90 + c.localHour * 14 - 8, top: (18 + 14 + 4) + 'px', sq: 'sq z10 cal-l' + lvl(n), name,
+        dayCard = { sq: 'sq z10 cal-l' + lvl(n), name,
           word: future ? '还没到这个时间' : !c.complete ? unknownText([c]) : n ? words(c) : '这一小时没有活动',
           hint: future || !c.complete || !n ? '' : on ? '再点一次取消，回到这一天' : '点一下只看这一小时',
           ...taskRows(c.tasks, o.tasks), mem: memText(lineNames(c.lines)) };

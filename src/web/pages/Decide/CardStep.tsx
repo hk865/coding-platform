@@ -1,4 +1,5 @@
-import { DecisionField } from '../../components/DecisionCard/index.js';
+import { DecisionField, FactValue } from '../../components/DecisionCard/index.js';
+import { Code } from '../../components/Text/index.js';
 import type { StepForm, StepView } from './step-view.js';
 
 export type CardStepProps = {
@@ -43,7 +44,7 @@ export function CardStep({ view, form, onForm }: CardStepProps) {
       {view.evidence ? (
         <>
           <dl className="dc-facts" aria-label="已知的事实">
-            {view.evidence.map((row, index) => [<dt key={'k' + String(index)}>{row.k}</dt>, <dd key={'v' + String(index)}>{row.v}</dd>])}
+            {view.evidence.map((row, index) => [<dt key={'k' + String(index)}>{row.k}</dt>, <dd key={'v' + String(index)}><FactValue row={row} /></dd>])}
           </dl>
           <p className="dc-line">{view.text2}</p>
         </>
@@ -56,12 +57,17 @@ export function CardStep({ view, form, onForm }: CardStepProps) {
           <div className="dc-field">
             <span>失败的检查（已预填，取消勾选的不修）</span>
             <div className="dc-checks">
+              {/* polish 121-178 第 4 包: the command in `Code` under its box, the range as words beside it; the box is
+                  named by its command and the range it shows (wave-2 B9), `Code`'s own buttons stay outside the label */}
               {view.checks.map((check, index) => (
-                <label className="dc-check" key={index}>
-                  <input type="checkbox" checked={check.on} onChange={() => onForm({
-                    checks: view.checks!.map((row, at) => (at === index ? !row.on : row.on)) })} />
-                  <span>{check.text}</span>
-                </label>
+                <div className="dc-check-row" key={index}>
+                  <label className="dc-check">
+                    <input type="checkbox" checked={check.on} aria-label={[check.command, check.range].filter(Boolean).join(' · ')} onChange={() => onForm({
+                      checks: view.checks!.map((row, at) => (at === index ? !row.on : row.on)) })} />
+                    <span>{check.range}</span>
+                  </label>
+                  {check.command !== null ? <Code text={check.command} /> : null}
+                </div>
               ))}
             </div>
           </div>

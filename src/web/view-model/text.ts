@@ -85,6 +85,13 @@ export function goalLabelOf(goal: GoalNaming, sep = ' · '): string {
   return (goal.ordinal === null ? '' : '目标 ' + String(goal.ordinal) + sep) + goalNameOf(goal.objective);
 }
 
+/** 3a-8: a conflict's title, the later Goal first (as `goals/list.order` puts them), a Goal without an ordinal by its
+ * name: the decision card and the Goals page's conflict say the same (wave-2 E7). */
+export function conflictTitleOf(later: GoalNaming, earlier: GoalNaming): string {
+  const word = (goal: GoalNaming) => (goal.ordinal === null ? goalNameOf(goal.objective) : String(goal.ordinal));
+  return '目标 ' + word(later) + ' 与目标 ' + word(earlier) + ' 冲突';
+}
+
 /** A Goal named inside a sentence: “目标 N「名字」”, “目标「名字」” when it has no ordinal. */
 export function goalQuoteOf(goal: GoalNaming): string {
   return '目标' + (goal.ordinal === null ? '' : ' ' + String(goal.ordinal)) + '「' + goalNameOf(goal.objective) + '」';
@@ -102,11 +109,15 @@ export function shortCommitOf(sha: string): string {
 
 /** The names the page already read, for ids met in text; `taskShape` is built once with them (`taskShapeOf`). */
 export type IdNames = {
-  goals: readonly ({ goalId: string } & GoalNaming)[];
+  /** `own`: the page's own Goal (the task map), named “目标 n” alone when it has a number (polish 121-178 package 3). */
+  goals: readonly ({ goalId: string; own?: boolean } & GoalNaming)[];
   lines: readonly { sessionId: string; name: string }[];
   projects: readonly { projectId: string; name: string }[];
   tasks: readonly { taskId: string; title: string }[];
   taskShape: RegExp | null;
+  /** The ids the names know (Goals, lines, projects) as written, standing alone, then `ID_SHAPE` (wave-2 D6: a Goal id
+   * of any shape is named). */
+  idShape: RegExp;
 };
 
 /** One piece of text; `full` (the whole id or path) goes into the hover when the piece was shortened. */
@@ -116,7 +127,7 @@ export type TextPart = { text: string; full?: string };
  * its name, a task as its title; an id nobody named as `unnamedIdOf` writes it. */
 export function idTextOf(id: string, names: IdNames): TextPart {
   const goal = names.goals.find((row) => row.goalId === id);
-  if (goal !== undefined) return { text: goalQuoteOf(goal), full: id };
+  if (goal !== undefined) return { text: goal.own === true && goal.ordinal !== null ? '目标 ' + String(goal.ordinal) : goalQuoteOf(goal), full: id };
   const known = names.lines.find((row) => row.sessionId === id)?.name ?? names.projects.find((row) => row.projectId === id)?.name
     ?? names.tasks.find((row) => row.taskId === id)?.title;
   if (known !== undefined) return { text: known, full: id };
@@ -141,7 +152,7 @@ const ID_SHAPE = /goal-confirm:[\w.]+:[0-9a-f]{64}|session-message-(?:forward-|t
 
 /** A platform sentence with its ids in the page's words (`idTextOf`); the words between them stay as they are. */
 export function idPartsOf(text: string, names: IdNames): TextPart[] {
-  return splitBy(text, ID_SHAPE, (id) => idTextOf(id, names));
+  return splitBy(text, names.idShape, (id) => idTextOf(id, names));
 }
 
 /** `text` cut at each match of `shape` (a global pattern): a match as `named` writes it, the words between as they are. */
@@ -157,19 +168,22 @@ function splitBy(text: string, shape: RegExp, named: (match: string) => TextPart
   return parts;
 }
 
-/** The page's task ids, each standing alone in a sentence (`t-rules-254`, never inside `xt-rules-254`, a path
- * `src/rules.js` or a file name `rules.md`; a sentence's closing period is not a file name); a task id has no fixed
- * shape, so only the ones the page read are named. Null without tasks. */
-function taskShapeOf(tasks: IdNames['tasks']): RegExp | null {
-  const ids = tasks.map((task) => task.taskId).filter((id) => id !== '').sort((a, b) => b.length - a.length);
-  return ids.length === 0 ? null
-    : new RegExp('(?<![\\w./:@\\\\-])(?:' + ids.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-      + ')(?![\\w/:@\\\\-]|\\.\\w)', 'g');
+/** The ids the page read, each standing alone in a sentence (`t-rules-254`, never inside `xt-rules-254`, a path
+ * `src/rules.js` or a file name `rules.md`; a sentence's closing period is not a file name), the longest first; a task
+ * id or a Goal id has no fixed shape, so only the ones the page read are named. Null without ids. */
+function standaloneOf(ids: readonly string[]): string | null {
+  const sorted = ids.filter((id) => id !== '').sort((a, b) => b.length - a.length);
+  return sorted.length === 0 ? null : '(?<![\\w./:@\\\\-])(?:' + sorted.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+    + ')(?![\\w/:@\\\\-]|\\.\\w)';
 }
 
-/** The names with their task shape built once, for every sentence of one read. */
-export function idNamesFrom(names: Omit<IdNames, 'taskShape'>): IdNames {
-  return { ...names, taskShape: taskShapeOf(names.tasks) };
+/** The names with their task and id shapes built once, for every sentence of one read. */
+export function idNamesFrom(names: Omit<IdNames, 'taskShape' | 'idShape'>): IdNames {
+  const tasks = standaloneOf(names.tasks.map((task) => task.taskId));
+  const known = standaloneOf([...names.goals.map((goal) => goal.goalId), ...names.lines.map((line) => line.sessionId),
+    ...names.projects.map((project) => project.projectId)]);
+  return { ...names, taskShape: tasks === null ? null : new RegExp(tasks, 'g'),
+    idShape: new RegExp((known === null ? '' : known + '|') + ID_SHAPE.source, 'g') };
 }
 
 /** A run of hex in a file name (an id the platform wrote into it): cut to 12, never named (a name inside a name). */

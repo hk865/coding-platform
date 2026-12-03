@@ -4,30 +4,33 @@
  * the maps, files, commands and Diff. What is on screen is in the address (ruling 4, replaced, not pushed): the Goal
  * and the open line. A line the rail no longer lists falls back to the conversation. Two one-time entries: `?review=1`
  * opens the Goal's node review card once and leaves the address; `#flow=<noteId>` opens the architecture map with its
- * semantic layer on that flow, on each arrival (also while Main stays mounted beside the big pane). The page state of
+ * semantic layer on that flow, on each arrival (also while Main stays mounted beside the big pane; the big pane's own
+ * architecture opens it there). A jump to a map the big pane shows selects in the big pane (`Jump`). The page state of
  * the Goal on screen is `useGoalLocal` (local.ts); the draft, its quotes and the node review receipts outlive a Goal
  * switch and live here.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useCoreQuery } from '../../api/hooks.js';
-import { AppShell, useDensity, usePanel, type BigPaneSlot } from '../../components/AppShell/index.js';
+import { AppShell, useDensity, usePanel, type BigPaneSlot, type PanelState } from '../../components/AppShell/index.js';
 import {
   AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey,
 } from '../../components/AuxPanel/index.js';
+import { CARD_DETAIL_TAB, CardDetailPane, useCardDetailTab } from '../../components/DecisionCard/index.js';
 import type { Density } from '../../components/DensityMenu/index.js';
 import { LineViewContainer } from '../../components/LineView/index.js';
 import { useMapNodes } from '../../components/MapThumb/index.js';
 import { MapNodeDetail } from '../../components/NodeDetail/index.js';
 import { RailContainer, useNav } from '../../components/Rail/index.js';
 import { useArchivedLines } from '../../components/Rail/queries.js';
+import { TextParts } from '../../components/Text/index.js';
 import { decideHrefOf, settingsHrefOf } from '../../hrefs.js';
 import { finishTree, type MapSource } from '../../maps/tree.js';
+import { cardCountOf, rowDetailOf } from '../../view-model/decide.js';
 import { catalogArchTree } from '../../view-model/goals.js';
-import type { MainGoal } from '../../view-model/main.js';
 import { adaptNav, type LineKey, type NavData, type NavLine } from '../../view-model/nav.js';
 import { useGoalLocal, type GoalLocal, type GoalLocalPatch } from './local.js';
-import { cardRowsOf, type CardSlotPage } from './MainCardSlot.js';
+import { cardRowsOf, cardSquareOf, slotRowOf, type CardSlotPage } from './MainCardSlot.js';
 import { MainDock, type MainDraft, type MainQuote } from './MainDock.js';
 import { MainHead } from './MainHead.js';
 import { ArchMapTab, TaskMapTab, useTaskTree, type MapAsk, type MapWire } from './MainMap.js';
@@ -43,6 +46,11 @@ const lineKeyOf = (params: URLSearchParams): LineKey | null => {
   return projectId === '' || sessionId === '' ? null : { projectId, sessionId };
 };
 const sameKey = (line: NavLine, key: LineKey) => line.key.projectId === key.projectId && line.key.sessionId === key.sessionId;
+
+/** A jump to a map (P3b ①, polish 121-178 第 3 包): while the big pane shows that map the jump selects there through its
+ * address (`there`; null when the big pane reads the arrival itself, as `#flow=`) and the panes stay as they are; else
+ * the panel shows that map's tab and `here` selects in it. */
+type Jump = (map: 'task' | 'arch', panel: PanelState, there: Record<string, string | null> | null, here: () => void) => void;
 
 /** The draft of the main conversation and its quotes (§5: kept across a Goal switch and an open line). */
 function useMainDraft(): MainDraft & { add(quote: Omit<MainQuote, 'id'>): void } {
@@ -102,10 +110,17 @@ export function MainPage({ big }: { big?: BigPaneSlot | undefined } = {}) {
      last Goal's task, node, level and link leave the address (the view stays) */
   const pickGoal = useCallback((goalId: string) => goTo({ goal: goalId, lineProject: null, lineSession: null,
     task: null, node: null, level: null, sem: null }), [goTo]);
-  /* `MainData.goals` are `MainGoal`s: the rail rows with this Goal's folded notice lines from `main/read`. */
-  const notices = useMemo(() => Object.fromEntries(((read.data?.goals ?? []) as MainGoal[]).map((goal) => [goal.goalId, goal.notices])),
-    [read.data]);
-
+  const bigMap = big?.map ?? null;
+  const { pick } = aux;
+  const jump = useCallback<Jump>((map, panel, there, here) => {
+    if (bigMap === map) {
+      if (there !== null) goTo(there);
+      return;
+    }
+    panel.show();
+    pick(map);
+    here();
+  }, [bigMap, goTo, pick]);
   /* `?review=1` (Decide's node review row, Main:2111-2134): the first read leaves the address without it; the first
      queue that answers opens this Goal's node review card, once. A Goal without one opens nothing. */
   const review = useRef(params.get('review') === '1');
@@ -137,7 +152,12 @@ export function MainPage({ big }: { big?: BigPaneSlot | undefined } = {}) {
      for you here, the Goal bar's 需要你决定 (this Goal's 要决定 cards, MainDock A06); none before the first read. */
   const shownGoalId = read.nav?.selectedGoalId ?? null;
   const tally = read.data === null ? undefined : { messages: read.data.conversation.length,
-    waiting: rows.filter((entry) => entry.level === 'decide' && entry.goalId === shownGoalId).length };
+    waiting: cardCountOf(rows.filter((entry) => entry.level === 'decide' && entry.goalId === shownGoalId)) };
+  /* polish 121-178 第 4 包 (decision 37: Decide's card, another way in): the slot's card's 详情 is the pane's 详情 tab while
+     the panes are beside the page; else the card opens it in place */
+  const slotRow = lineKey !== null ? null : slotRowOf(rows, local);
+  const slotDetail = slotRow === null || decisions === null ? null : rowDetailOf(slotRow, decisions);
+  const { reopen } = useCardDetailTab(aux, slotDetail === null ? null : slotRow!.key);
 
   const report = useMemo(() => ({
     add: (goalId: string, text: string) => setReports((was) => ({ ...was, [goalId]: [...(was[goalId] ?? []), text] })),
@@ -152,19 +172,24 @@ export function MainPage({ big }: { big?: BigPaneSlot | undefined } = {}) {
   return (
     <>
       <AppShell page="main" panelLabel={PANEL_LABEL} centreTally={tally} panes={{ recent: aux.panes.recent }} big={big}
-        panel={<MainPanel aux={aux} nav={read.nav} ask={ask} setAsk={setAsk} draft={draft} lineOpen={lineKey !== null} flowArrival={flowArrival}
+        panel={<MainPanel aux={aux} nav={read.nav} bigMap={bigMap} jump={jump} ask={ask} setAsk={setAsk} draft={draft} lineOpen={lineKey !== null} flowArrival={flowArrival}
+          detail={slotRow === null || slotDetail === null ? null : (
+            <CardDetailPane key={slotRow.key} sq={cardSquareOf(slotRow)} tip={slotRow.view?.title ?? slotRow.label}
+              title={slotRow.view === null && slotRow.parts !== undefined ? <TextParts parts={slotRow.parts} /> : slotRow.view?.title ?? slotRow.label}
+              rows={slotDetail.rows} goal={slotDetail.goal} />
+          )}
           askAbout={(label, square) => {
             closeLine();
             patch({ ask: { cardKey: null, label, square }, card: null, facts: false, editingRound: null });
             draft.focus();
           }} />}
-        rail={<RailContainer page="main" goalId={goalParam} keepOrder pickGoal={pickGoal} pickLine={openLine} notices={notices}
+        rail={<RailContainer page="main" goalId={goalParam} keepOrder pickGoal={pickGoal} pickLine={openLine}
           openInbox={{ decide: openKind('decide'), notice: openKind('notice') }}
           currentLineId={lineKey === null ? null : lineKey.projectId + '/' + lineKey.sessionId} />}
         centre={<MainCentre read={read} local={local} patch={patch} goalParam={goalParam} lineKey={lineKey}
           density={density} onDensity={(level) => { setDensity(level); patch({ runOpen: {} }); }}
           openLine={openLine} closeLine={closeLine} aux={aux} draft={draft} reports={reports[shownGoal ?? ''] ?? []}
-          report={report} setAsk={setAsk} setNodeGoal={setNodeGoal} />} />
+          report={report} setAsk={setAsk} jump={jump} setNodeGoal={setNodeGoal} reopenDetail={reopen} />} />
       {read.wantsSnapshot ? <SnapshotReader onRead={setSnapshot} /> : null}
     </>
   );
@@ -172,22 +197,22 @@ export function MainPage({ big }: { big?: BigPaneSlot | undefined } = {}) {
 
 /** The right panel (Main:1376-2029): only the open tab reads, and nothing while the panel is hidden. The maps share
  * their hovers, pins and levels; a node page (新标签打开) shows that node's detail. */
-function MainPanel({ aux, nav, ask, setAsk, draft, lineOpen, askAbout, flowArrival }: {
-  aux: AuxState; nav: NavData | null; ask: MapAsk; setAsk(change: Partial<MapAsk>): void; draft: ReturnType<typeof useMainDraft>;
-  lineOpen: boolean; askAbout(label: string, square: string): void; flowArrival: string | null;
+function MainPanel({ aux, nav, bigMap, jump, ask, setAsk, draft, lineOpen, askAbout, flowArrival, detail }: {
+  aux: AuxState; nav: NavData | null; bigMap: 'task' | 'arch' | null; jump: Jump; ask: MapAsk; setAsk(change: Partial<MapAsk>): void;
+  draft: ReturnType<typeof useMainDraft>; lineOpen: boolean; askAbout(label: string, square: string): void; flowArrival: string | null;
+  /** The slot's card's 详情, its tab's page (polish 121-178 第 4 包). */
+  detail: ReactNode;
 }) {
   const panel = usePanel();
   const nodes = useMapNodes();
   const flowSeen = useRef<string | null>(null);
-  const { pick } = aux;
-  const { show } = panel;
-  /* `#flow=` (B9-M3): the architecture tab with the semantic layer, once per arrival */
+  /* `#flow=` (B9-M3): the architecture tab with the semantic layer, once per arrival; the big pane's architecture
+     opens the flow itself */
   useEffect(() => {
     if (flowArrival === null || flowArrival === flowSeen.current) return;
     flowSeen.current = flowArrival;
-    pick('arch');
-    show();
-  }, [flowArrival, pick, show]);
+    jump('arch', panel, null, () => undefined);
+  }, [flowArrival, jump, panel]);
   const quotes: AuxQuotes = {
     total: draft.quotes.length, ofFile: (path) => draft.quotes.filter((quote) => quote.path === path).length, add: draft.add,
   };
@@ -201,19 +226,22 @@ function MainPanel({ aux, nav, ask, setAsk, draft, lineOpen, askAbout, flowArriv
     lead: (det) => [{ label: lineOpen ? '在主对话里问' : '在对话里问', onGo: () => askAbout(det.name + '，' + det.word + det.why, 'sq z8 ' + (det.sq.split(' ').pop() ?? '')) }],
     open: {
       file: aux.openFile, dir: aux.revealDir, diff: aux.openDiff, tab: (kind, id, name) => aux.openNodePage({ key: 'n:' + kind + ':' + id, name }),
-      task: (id) => { aux.pick('task'); setAsk({ task: id }); },
+      task: (id) => jump('task', panel, { task: id }, () => setAsk({ task: id })),
     },
   };
   /* each pane's map or node page (layout 121-176: both maps can be open side by side) */
   const content = (key: AuxTabKey): AuxTabContent => {
-    if (key === 'task') return { map: <TaskMapTab nav={nav} ask={ask} onSelect={(task) => setAsk({ task })} wire={wire} /> };
-    if (key === 'arch') return { map: <ArchMapTab nav={nav} scope={scope} ask={ask} setAsk={setAsk} wire={wire} /> };
+    if (key === 'task') return { map: <TaskMapTab nav={nav} ask={ask} onSelect={(task) => setAsk({ task })} wire={wire} big={bigMap === 'task'} /> };
+    if (key === 'arch') return { map: <ArchMapTab nav={nav} scope={scope} ask={ask} setAsk={setAsk} wire={wire} big={bigMap === 'arch'} /> };
+    if (key === CARD_DETAIL_TAB.key) return { detail };
     const node = /^n:(task|arch):(.+)$/.exec(key);
     return node === null ? {} : {
-      detail: <MainNodePage nav={nav} wire={wire} kind={node[1] as 'task' | 'arch'} id={node[2]!} onArch={(id) => { aux.pick('arch'); nodes.setAsel(id); }} />,
+      detail: <MainNodePage nav={nav} wire={wire} kind={node[1] as 'task' | 'arch'} id={node[2]!}
+        onArch={(id) => jump('arch', panel, { node: id, level: null }, () => nodes.setAsel(id))} />,
     };
   };
-  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} content={content} />;
+  /* the map the big pane shows is not shown again in a pane by default (polish 121-178 package 3) */
+  return <AuxPanelContainer aux={aux} scope={scope} panel={panel} quotes={quotes} content={content} yieldTo={bigMap} />;
 }
 
 /** A node page (新标签打开): the node's detail from its tree, without the map's actions or pins (READS-4: its own
@@ -222,15 +250,15 @@ function MainNodePage({ nav, wire, kind, id, onArch }: { nav: NavData; wire: Map
   const tasks = useTaskTree(nav);
   const read = useCoreQuery<unknown>(kind === 'arch' ? wire.scope : null, 'architecture/read', { selection: { kind: 'current' } });
   const arch = useMemo(() => {
-    const raw = read.data === undefined ? null : catalogArchTree(read.data, wire.scope.projectId, nav.tasks as Parameters<typeof catalogArchTree>[2], null);
+    const raw = read.data === undefined ? null : catalogArchTree(read.data, nav.projectName, nav.tasks as Parameters<typeof catalogArchTree>[2], null);
     return raw === null ? null : finishTree<MapSource>(raw, 'file');
-  }, [read.data, wire.scope.projectId, nav.tasks]);
+  }, [read.data, nav.projectName, nav.tasks]);
   const goal = nav.selectedGoalId;
   const look = { st: nav.selectedDisplay?.st ?? 'pending', word: nav.selectedDisplay?.word ?? '状态未读' };
   const none = () => undefined;
   return (
     <MapNodeDetail page="Main" scope={wire.scope} kind={kind} id={id} tasks={tasks} arch={arch} map={null} lead={wire.lead}
-      goal={goal === null ? null : { id: goal, look, graph: nav.tasks }}
+      goal={goal === null ? null : { id: goal, look, graph: nav.tasks, objective: nav.goals.find((g) => g.goalId === goal)?.objective }}
       on={{ select: (k, to) => (k === 'task' ? wire.open.task(to) : onArch(to)), relOver: none, openFile: wire.open.file, openDir: wire.open.dir,
         openDiff: wire.open.diff, enter: none, tab: none, pin: none, unpin: none, close: none }} />
   );
@@ -251,7 +279,9 @@ type CentreProps = {
   reports: readonly string[];
   report: CardSlotPage['report'];
   setAsk(change: Partial<MapAsk>): void;
+  jump: Jump;
   setNodeGoal(goalId: string | null): void;
+  reopenDetail: (() => void) | null;
 };
 
 /** The centre: the open line's view when the rail lists that line (open or archived), else the conversation. */
@@ -286,11 +316,12 @@ function ArchivedLine({ fallback, goalParam, ...props }: LineProps & { goalParam
   return nav !== null && nav.archived.some((line) => sameKey(line, props.lineKey)) ? <MainLine {...props} nav={nav} /> : fallback;
 }
 
-function MainConversation({ read, local, patch, goalParam, density, onDensity, openLine, aux, draft, reports, report, setAsk, setNodeGoal }: CentreProps) {
+function MainConversation({ read, local, patch, goalParam, density, onDensity, openLine, aux, draft, reports, report, setAsk, jump, setNodeGoal, reopenDetail }: CentreProps) {
   const panel = usePanel();
-  /* the card slot's effects keep these callbacks: the panel and the right panel's state are read when they run */
-  const live = useRef({ panel, aux });
-  live.current = { panel, aux };
+  /* the card slot's effects keep these callbacks: the panel, the right panel's state and the big pane are read when
+     they run */
+  const live = useRef({ panel, aux, jump });
+  live.current = { panel, aux, jump };
   const page = useMemo<CardSlotPage>(() => ({
     prefill: (text) => {
       patch({ card: null, facts: false, ask: null, editingRound: null });
@@ -300,8 +331,8 @@ function MainConversation({ read, local, patch, goalParam, density, onDensity, o
     report,
     openDiff: (path) => { live.current.panel.show(); live.current.aux.openDiff(path); },
     diffOnly: (paths) => { live.current.aux.diffOnly(paths); if (paths !== null) live.current.panel.show(); },
-    locateTask: (taskId) => { live.current.panel.show(); live.current.aux.pick('task'); setAsk({ task: taskId, conf: null }); },
-    locateFiles: (paths) => { live.current.panel.show(); live.current.aux.pick('arch'); setAsk({ conf: paths }); },
+    locateTask: (taskId) => live.current.jump('task', live.current.panel, { task: taskId }, () => setAsk({ task: taskId, conf: null })),
+    locateFiles: (paths) => live.current.jump('arch', live.current.panel, { node: paths[0] ?? null, level: null }, () => setAsk({ conf: paths })),
     onNodeGoal: setNodeGoal,
   }), [patch, draft.setText, draft.focus, report, setAsk, setNodeGoal]);
   const openPath = (path: string) => { panel.show(); aux.openFile(path); };
@@ -311,8 +342,9 @@ function MainConversation({ read, local, patch, goalParam, density, onDensity, o
   return (
     <>
       <MainHead title={title} goalParam={goalParam} lock={read.lock} density={density} onDensity={onDensity} />
-      <MainThread read={read} local={local} patch={patch} density={density} openLine={openLine} onOpenPath={openPath} reports={reports} />
-      <MainDock read={read} local={local} patch={patch} goalParam={goalParam} draft={draft} page={page} />
+      <MainThread read={read} local={local} patch={patch} density={density} openLine={openLine} onOpenPath={openPath} reports={reports}
+        onExample={(put) => { draft.setText(put); draft.focus(); }} />
+      <MainDock read={read} local={local} patch={patch} goalParam={goalParam} draft={draft} page={page} reopenDetail={reopenDetail} />
     </>
   );
 }

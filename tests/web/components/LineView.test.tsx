@@ -165,6 +165,14 @@ describe('LineView: 问一问（只读） and 直接干预', () => {
     expect(writes(host, 'queries/ask')).toEqual([{ sessionRef: LINE, question: '现在做到哪了', commandId: expect.any(String) }]);
   });
 
+  it('Ctrl+Enter in the line’s box sends it as its button does (polish 121-178 第 5 包)', async () => {
+    const { host, user } = openLine(LINE, { reply: (route) => (route === 'queries/ask' ? { status: 'queued', value: {} } : undefined) });
+    await within(controls()).findByRole('button', { name: '暂停' });
+    await user.type(screen.getByRole('textbox', { name: '问一问 Independent work s7c-m1（只读副本回答）' }), '还剩几步');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(writes(host, 'queries/ask')).toEqual([{ sessionRef: LINE, question: '还剩几步', commandId: expect.any(String) }]));
+  });
+
   it('直接干预 sends a person_intervention toward the line\'s Goal; a failed send keeps the words and says why', async () => {
     const { host, user } = openLine(LINE, { reply: (route) => (route === 'messages/send'
       ? { status: 'rejected', code: 'unavailable', reason: 'host busy' } : undefined) });

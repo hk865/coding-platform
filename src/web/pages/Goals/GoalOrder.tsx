@@ -1,5 +1,6 @@
 import { Fragment, useRef } from 'react';
-import { Icon } from '../../components/Icon/index.js';
+import { Button } from '../../components/Button/index.js';
+import { Hint } from '../../components/Help/index.js';
 import { InlineText } from '../../components/Text/index.js';
 import type { GoalsGoal } from '../../view-model/goals.js';
 
@@ -38,7 +39,7 @@ export function GoalOrder({ goals, open, onToggle, onMove }: GoalOrderProps) {
   const dom = useStableOrder(goals);
   return (
     <section className="gx-sec" aria-label="目标顺序">
-      <div className="rail-label gx-label"><span>顺序</span><span className="gx-hint">排在前面的先改共享的文件、先开工；悬停一行可以调整</span></div>
+      <div className="rail-label gx-label"><span>顺序</span><Hint id="goal-order" className="gx-hint" /></div>
       <div className="gx-list" role="list" aria-label="目标，按顺序排列">
         {dom.map((g) => {
           const isOpen = open === g.id;
@@ -53,10 +54,8 @@ export function GoalOrder({ goals, open, onToggle, onMove }: GoalOrderProps) {
                   <span className="gx-line" title={g.line}>{g.line}</span>
                 </button>
                 <span className="order-acts">
-                  <button className={g.upCls} type="button" onClick={() => { if (!g.upOff) onMove(g.id, 'up'); }} aria-disabled={g.upOff}
-                    aria-label={g.upLabel} title={g.upLabel}><Icon name="send" size="sm" /></button>
-                  <button className={g.downCls} type="button" onClick={() => { if (!g.downOff) onMove(g.id, 'down'); }} aria-disabled={g.downOff}
-                    aria-label={g.downLabel} title={g.downLabel}><Icon name="down" size="sm" /></button>
+                  <Button kind="icon" size="sm" icon="send" busy={g.upOff} onClick={() => onMove(g.id, 'up')} aria-label={g.upLabel} />
+                  <Button kind="icon" size="sm" icon="down" busy={g.downOff} onClick={() => onMove(g.id, 'down')} aria-label={g.downLabel} />
                 </span>
                 {g.hasN ? <span className="row-meta" title="需要你决定">{g.n}</span> : null}
                 <span className={g.sq} aria-hidden="true"></span>

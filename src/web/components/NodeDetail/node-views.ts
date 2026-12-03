@@ -7,7 +7,7 @@
 import { archSemOf, archSourceOf, countLine, depsOf, STATE_WORDS, type MapLook } from '../MapThumb/map-card.js';
 import { archSquare, taskSquare } from '../../maps/squares.js';
 import { isActiveState, sqClassOf } from '../../maps/state.js';
-import { crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
+import { crumbNameOf, crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import type { NodeDetailFile, NodeDetailItem, NodeDetailProps, NodeDetailRelation } from './NodeDetail.js';
 
 export type DetailBase = Pick<NodeDetailProps, 'sq' | 'name' | 'tx' | 'word' | 'why' | 'crumbs' | 'sem' | 'rel'> & { group: boolean };
@@ -19,8 +19,10 @@ const grp = (k: string, items: NodeDetailItem[], text: string | null): NodeDetai
 const TASK_LISTS = ['依赖', '后续', '任务', '重叠'];
 const hollow = (rel: NodeDetailRelation[]) => rel.map((g) => (TASK_LISTS.includes(g.k)
   ? { ...g, items: g.items.map((it) => ({ ...it, sq: it.sq.replace(/\bs-pending\b/, 's-notyet') })) } : g));
-const crumbRow = <S extends MapSource>(tree: MapTree<S>, id: string, go: (to: string) => void) =>
-  crumbsOf(tree, id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => go(c.id) }));
+/** A node's path for `NodeDetail`, short: the Goal as 目标 n, its whole name in the hover (polish 121-178 package 3). */
+export const crumbRow = <S extends MapSource>(tree: MapTree<S>, id: string, go: (to: string) => void) =>
+  crumbsOf(tree, id).map((c, i, all) => ({ name: crumbNameOf(c), tip: crumbNameOf(c) === c.name ? undefined : c.name, current: i === all.length - 1,
+    onGo: () => go(c.id) }));
 
 /** A task map node from the tree: a task's 依赖, 后续 and planned files; a group's 阶段, 批次 or active 任务. */
 export function taskTreeDetail(tree: MapTree, id: string, goal: MapLook, on: DetailOn): DetailBase | null {

@@ -10,10 +10,12 @@ import type { CoreScope } from '../../../contracts/host-http.js';
 import { pageTextOf } from '../../api/error-text.js';
 import { useCoreQueries, useCoreQuery, usePageQuery } from '../../api/hooks.js';
 import type { AuxState } from '../../components/AuxPanel/index.js';
+import { Button } from '../../components/Button/index.js';
 import { FullPageLink, TASK_MAP_BIG_TITLE } from '../../components/FullPageLink/FullPageLink.js';
 import { HoverCard } from '../../components/HoverCard/index.js';
+import { MapLegend, SHADES_ROW, squares, type LegendBody } from '../../components/MapLegend/index.js';
 import { MapThumb, usePanZoom } from '../../components/MapThumb/index.js';
-import { NodeDetail, readNodeDetail, type NodeDetailProps, type NodeDetailRelation } from '../../components/NodeDetail/index.js';
+import { crumbRow, NodeDetail, readNodeDetail, type NodeDetailProps, type NodeDetailRelation } from '../../components/NodeDetail/index.js';
 import { hrefOf } from '../../hrefs.js';
 import { flatTree } from '../../maps/flat-tree.js';
 import { focusTree } from '../../maps/focus-tree.js';
@@ -24,7 +26,7 @@ import { archSquare, doneShare } from '../../maps/squares.js';
 import { sqClassOf, STATE_RANK } from '../../maps/state.js';
 import { fmtCount as fmt } from '../../view-model/text.js';
 import { thumbBar, thumbCardAt, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
-import { crumbsOf, finishTree, type MapNode, type MapTree } from '../../maps/tree.js';
+import { crumbNameOf, crumbsOf, finishTree, type MapNode, type MapTree } from '../../maps/tree.js';
 import { auxTaskDetailOf } from '../../view-model/aux-panel.js';
 import { catalogArchTree, goalTaskTree, type GoalsArchNode, type GoalsTaskNode } from '../../view-model/goals.js';
 import type { NavData } from '../../view-model/nav.js';
@@ -138,7 +140,7 @@ function treeTaskDetail(tree: MapTree<TaskSrc>, n: MapNode<TaskSrc>, goal: GoalL
     tx: leaf(n) ? 'tx-' + n.st : isRoot ? 'tx-' + goal.st : 'tx-plain',
     word: leaf(n) ? W[n.st] ?? '' : isRoot ? goal.word : countLine(n, 'task'),
     why: leaf(n) ? (n.why ? '：' + n.why : '') : isRoot ? ' · ' + countLine(n, 'task') : '',
-    crumbs: crumbsOf(tree, n.id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => go(c.id) })),
+    crumbs: crumbRow(tree, n.id, go),
     agent: '—', sem: '', rel, pins: [], pinned: false,
     acts: [{ label: '新标签打开', onGo: () => open.tab('task', n.id, n.name) }],
   };
@@ -174,7 +176,7 @@ type PaneProps = {
 /** 任务图: the kept tree in its viewport, the hover card, the dependency line while a relation is hovered, the detail. */
 export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: PaneProps) {
   const shown = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
-  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title }, nav.tasks as never)), [shown, nav.tasks]);
+  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title, ordinal: shown.ordinal }, nav.tasks as never)), [shown, nav.tasks]);
   const tree = useMemo(() => (raw === null ? null : finishTree<TaskSrc>(raw, 'task')), [raw]);
   const onMap = (id: string | null): id is string => id !== null && tree !== null && tree.byId.has(id);
   const sel = onMap(m.sel) ? m.sel : null;
@@ -199,7 +201,7 @@ export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: Pane
   const at = layout === null ? { x: 0, y: 0, canPan: false, cls: 'tp-view' } : thumbOffset(layout, m.pan, cur, vp);
   const pan = usePanZoom({ pans: layout?.pans ?? false, canPan: at.canPan, at, size: { width: layout?.width ?? 0, height: layout?.height ?? 0 },
     onPan: (x, y) => patch({ pan: { x, y, at: cur } }), onMeasure: (box) => patch({ box: { ...box, det: selN !== null } }) });
-  if (tree === null || layout === null) return <MapBody note={readText !== '' ? readText : nav.goals.length === 0 ? '还没有目标' : ''} legend={m.legend} arch={false} />;
+  if (tree === null || layout === null) return <MapBody note={readText !== '' ? readText : nav.goals.length === 0 ? '还没有目标' : ''} />;
   const hoverN = m.hover !== null ? tree.byId.get(m.hover) ?? null : null;
   let card = null;
   const place = hoverN === null ? null : thumbCardAt(layout, hoverN.id, at);
@@ -213,7 +215,7 @@ export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: Pane
         state={isTask ? { word: W[st] ?? '', tx: 'tx-' + st, tail: (hoverN.why ? '：' + hoverN.why : '') + note }
           : hoverN.kind === 'goal' ? { word: goal.word, tx: 'tx-' + st, tail: ' · ' + cardCount(hoverN, 'task') }
             : { word: cardCount(hoverN, 'task'), tx: 'tx-plain', tail: '' }}
-        rows={[...(hoverN.parent !== null ? [{ k: '归属', v: tree.byId.get(hoverN.parent)!.name }] : []), { k: '负责', v: '—' }]}
+        rows={[...(hoverN.parent !== null ? [{ k: '归属', v: crumbNameOf(tree.byId.get(hoverN.parent)!) }] : []), { k: '负责', v: '—' }]}
         hint={place.hint ?? (hoverN.id === sel ? '再点一次取消选中' : '点一下看详情')} />
     );
   }
@@ -225,7 +227,7 @@ export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: Pane
   const pick = (id: string) => patch({ sel: m.sel === id ? null : id, hover: null, hl: null, relHover: null });
   const bar = thumbBar(layout, at, cur, {}, tree);
   return (
-    <MapBody note={tree.root.kids.length === 0 ? '这个目标还没有采用的计划' : ''} legend={m.legend} arch={false}>
+    <MapBody note={tree.root.kids.length === 0 ? '这个目标还没有采用的计划' : ''}>
       <MapThumb rows={layout.flat.rows} treeClass={'tree g-tree' + (built!.focus ? ' focus' : '')} view={at} pan={layout.pans ? pan : undefined}
         bar={{ ...bar, onBack: () => patch({ pan: null }) }} rel={rp} card={card}
         on={{ pick: (row, square) => pick(square?.id ?? row.id), pin: () => {}, tab: (id, name) => open.tab('task', id, name),
@@ -237,7 +239,7 @@ export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: Pane
 /** The detail under 任务图 (or on a task's node page): the tree's, replaced by the task's read once it answers. */
 export function TaskDetail({ id, patch, scope, nav, goal, open, page }: PaneProps & { id: string; page: boolean }) {
   const shown = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
-  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title }, nav.tasks as never)), [shown, nav.tasks]);
+  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title, ordinal: shown.ordinal }, nav.tasks as never)), [shown, nav.tasks]);
   const tree = useMemo(() => (raw === null ? null : finishTree<TaskSrc>(raw, 'task')), [raw]);
   const n = tree?.byId.get(id) ?? null;
   const wantDetail = n !== null && n.kind === 'task' && nav.tasks !== null;
@@ -263,12 +265,12 @@ export function ArchMapPane({ m, patch, scope, nav, open, readText, taskTree }: 
   const workQ = useCoreQuery<{ files: { path: string }[] }>(work ? scope : null, 'architecture/work-scope', {});
   const workSet = useMemo(() => (workQ.data === undefined ? null : new Set(workQ.data.files.map((f) => f.path))), [workQ.data]);
   const raw = useMemo(() => (archQ?.data === undefined || (work && workSet === null) ? undefined
-    : catalogArchTree(archQ.data, scope.projectId, nav.tasks as never, work ? workSet : null)), [archQ?.data, work, workSet, scope.projectId, nav.tasks]);
+    : catalogArchTree(archQ.data, nav.projectName, nav.tasks as never, work ? workSet : null)), [archQ?.data, work, workSet, nav.projectName, nav.tasks]);
   const tree = useMemo(() => (raw == null ? null : finishTree<ArchSrc>(raw, 'file')), [raw]);
   const failed = archQ?.error ?? workQ.error ?? null;
   if (tree === null) {
     const note = failed !== null ? pageTextOf(failed) : raw === null ? (work ? WORK_EMPTY : '还没有采纳的架构') : readText;
-    return <MapBody note={note} legend={m.legend} arch scopeRow={<ScopeRow m={m} patch={patch} note="" goalId={nav.selectedGoalId} />} />;
+    return <MapBody note={note} scopeRow={<ScopeRow m={m} patch={patch} note="" goalId={nav.selectedGoalId} />} />;
   }
   const byId = tree.byId;
   const files = [...byId.values()].filter((n) => n.kind === 'file').map((n) => n.id);
@@ -329,7 +331,7 @@ export function ArchMapPane({ m, patch, scope, nav, open, readText, taskTree }: 
     else patch({ asel: row.id, hover: null });
   };
   return (
-    <MapBody legend={m.legend} arch scopeRow={<ScopeRow m={m} patch={patch} note={note} goalId={nav.selectedGoalId} />}
+    <MapBody scopeRow={<ScopeRow m={m} patch={patch} note={note} goalId={nav.selectedGoalId} />}
       note={work && files.length === 0 && sel === null && hits.length === 0 ? WORK_EMPTY : ''}>
       <MapThumb rows={layout.flat.rows} treeClass={'tree g-tree' + (flat.focus ? ' focus' : '')} view={at} card={card}
         on={{ pick: (row, square) => pick(row as MapRow<ArchSrc>, square), pin: () => {}, tab: (id, name) => open.tab('arch', id, name),
@@ -357,7 +359,7 @@ export function ArchDetail({ id, tree, taskTree, patch, open, page }: { id: stri
   return (
     <NodeDetail sq={'sq ' + (group ? 's-' + n.worstAll : sqClassOf(n.st))} name={n.name} tx={group ? 'tx-plain' : 'tx-' + n.st}
       word={group ? countLine(n, 'arch') : W[n.st] ?? ''} why={!group && known.length > 0 ? '：' + String(known.length) + ' 个任务改动它' : ''}
-      crumbs={crumbsOf(tree, id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => patch({ asel: c.id, hover: null }) }))}
+      crumbs={crumbRow(tree, id, (to) => patch({ asel: to, hover: null }))}
       agent="—" sem={n.source.sem || '—'} rel={rel} pins={[]} pinned={false} page={page}
       onClose={page ? undefined : () => patch({ asel: null })}
       acts={page ? [] : [...(n.kind === 'file' ? [{ label: '打开文件', onGo: () => open.file(n.id) }] : []),
@@ -365,16 +367,14 @@ export function ArchDetail({ id, tree, taskTree, patch, open, page }: { id: stri
   );
 }
 
-/** Plan's tool row, the scope row on 架构图, the map's own note and Plan's legend (Plan:1189-1322). */
-function MapBody({ note, legend, arch, scopeRow, children }: { note: string; legend: boolean; arch: boolean; scopeRow?: ReactNode;
-  children?: ReactNode }) {
+/** The scope row on 架构图, the map and its own note (Plan:1189-1322; the legend hangs under the tool row). */
+function MapBody({ note, scopeRow, children }: { note: string; scopeRow?: ReactNode; children?: ReactNode }) {
   return (
     <>
       {scopeRow}
       <div className="pbody">
         {children}
         {note !== '' ? <p className="pnote">{note}</p> : null}
-        {legend ? <PlanLegend arch={arch} /> : null}
       </div>
     </>
   );
@@ -383,11 +383,9 @@ function MapBody({ note, legend, arch, scopeRow, children }: { note: string; leg
 function ScopeRow({ m, patch, note, goalId }: { m: MapPick; patch(p: Partial<MapPick>): void; note: string; goalId: string | null }) {
   return (
     <div className="pscope">
-      <span className="note">{note}</span>
+      <span className="note" title={note}>{note}</span>
       {m.conf !== null ? (
-        <button className="btn btn-icon btn-xs" type="button" onClick={() => patch({ conf: null, hover: null })} aria-label="不再点亮重叠的文件" title="不再点亮重叠的文件">
-          <svg className="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"></path></svg>
-        </button>
+        <Button kind="icon" size="xs" icon="close" onClick={() => patch({ conf: null, hover: null })} aria-label="不再点亮重叠的文件" />
       ) : null}
       <FullPageLink to={hrefOf('architecture', { goal: goalId })} title="分层的模块图：模块之间的依赖和数据流，可以逐层进入">完整架构图</FullPageLink>
     </div>
@@ -411,45 +409,40 @@ export function PlanMapTools({ arch, m, patch, meta, goalId }: { arch: boolean; 
       <span className="pmeta">{meta}</span>
       <button className={'seg-btn' + (m.legend ? ' is-on' : '')} type="button" onClick={() => patch({ legend: !m.legend })} aria-pressed={m.legend}>图例</button>
       {arch ? null : <FullPageLink to={hrefOf('tasks', { goal: goalId })} title={TASK_MAP_BIG_TITLE}>在大窗格里打开</FullPageLink>}
+      {m.legend ? <MapLegend body={planLegendOf(arch)} within=".pane, [data-page]" onClose={() => patch({ legend: false })} /> : null}
     </div>
   );
 }
 
-function PlanLegend({ arch }: { arch: boolean }) {
-  const sq = (cls: string, z = 'z10') => <span className={'sq ' + z + ' ' + cls}></span>;
-  return (
-    <div className="legend" aria-label="图例">
-      <span>{sq('s-decide')}需要你决定</span><span>{sq('s-running')}执行中</span><span>{sq('s-waiting')}已暂停</span>
-      <span>{sq('s-claimable')}可领取</span><span>{sq('s-notyet')}待执行</span><span>{sq('s-future')}未来意图</span><span>{sq('s-cancelled')}已取消</span>
-      {arch ? <span>{sq('s-none')}本目标未改动</span> : null}
-      <span className="wide">{sq('s-future')}方案采用前，它的任务都是未来意图：不领取、不执行</span>
-      {arch ? null : (
-        <span className="wide">{sq('s-satisfied')}{sq('s-done-2')}{sq('s-done-1')}{sq('s-pending')}一组的格子：按已满足的比例由深到浅，一项都没满足是半填的灰格；根格子是目标自己的状态</span>
-      )}
-      {arch ? (
-        <>
-          <span className="wide">{sq('s-future', 'z8')}{sq('s-none', 'z8')}当前工作：分支上的小格子是这一层其余的节点，悬停看名字，点一下画出它的路径</span>
-          <span className="wide"><span className="sq z10 s-pending"></span><span className="sq z10 s-none"></span>一组的格子：展开时有改动是灰色，没有改动是空格；收起时显示其中最紧急的状态</span>
-        </>
-      ) : null}
-    </div>
-  );
+/** Plan's legend (its own words): a plan's tasks before adoption are 未来意图; each map's samples and lines. */
+function planLegendOf(arch: boolean): LegendBody {
+  const states: Array<readonly [string, string]> = [['s-decide', '需要你决定'], ['s-running', '执行中'], ['s-waiting', '已暂停'], ['s-claimable', '可领取'],
+    ['s-notyet', '待执行'], ['s-future', '未来意图'], ['s-cancelled', '已取消'], ...(arch ? [['s-none', '本目标未改动'] as const] : [])];
+  const before = '方案采用前，它的任务都是未来意图：不领取、不执行。';
+  return arch ? {
+    states,
+    rows: [{ sample: squares(['s-future', 's-none'], 'z8'), text: '当前工作：这一层其余的节点' }, { sample: squares(['s-pending', 's-none']), text: '一组：有没有改动' }],
+    read: [before, '当前工作：分支上的小格子是这一层其余的节点，悬停看名字，点一下画出它的路径。',
+      '一组的格子：展开时有改动是灰色，没有改动是空格；收起时显示其中最紧急的状态。'],
+  } : {
+    states, rows: [SHADES_ROW], read: [before, '一组的格子：按已满足的比例由深到浅，一项都没满足是半填的灰格；根格子是目标自己的状态。'],
+  };
 }
 
 /** The architecture tree the detail and node pages look names up in; `null` until read. */
 export function useArchTree(scope: CoreScope, nav: NavData, on: boolean): MapTree<ArchSrc> | null {
   const [archQ] = useCoreQueries<unknown>('architecture/read', on ? [{ scope, input: { selection: { kind: 'current' } } }] : [], { orNull: true });
   return useMemo(() => {
-    const raw = archQ?.data == null ? null : catalogArchTree(archQ.data, scope.projectId, nav.tasks as never, null);
+    const raw = archQ?.data == null ? null : catalogArchTree(archQ.data, nav.projectName, nav.tasks as never, null);
     return raw === null ? null : finishTree<ArchSrc>(raw, 'file');
-  }, [archQ?.data, scope.projectId, nav.tasks]);
+  }, [archQ?.data, nav.projectName, nav.tasks]);
 }
 
 /** The task tree the detail and the architecture card look names up in. */
 export function useTaskTree(nav: NavData): MapTree<TaskSrc> | null {
   const shown = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
   return useMemo(() => {
-    const raw = shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title }, nav.tasks as never);
+    const raw = shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title, ordinal: shown.ordinal }, nav.tasks as never);
     return raw === null ? null : finishTree<TaskSrc>(raw, 'task');
   }, [shown, nav.tasks]);
 }

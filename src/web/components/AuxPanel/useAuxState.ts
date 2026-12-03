@@ -76,6 +76,13 @@ export function useAuxState(initial: AuxTabKey = 'task') {
       place(key, focusNow);
     }
   };
+  const openNodePage = (page: AuxNodePage) => {
+    if (extra.some((y) => y.key === page.key)) show(page.key);
+    else {
+      setExtra((x) => (x.some((y) => y.key === page.key) ? x : [...x, page]));
+      place(page.key, focusNow);
+    }
+  };
   const notePhase = useCallback((commandId: string, phase: AuxCommandView['phase']) => {
     setPhases((p) => (p[commandId] === phase ? p : { ...p, [commandId]: phase }));
   }, []);
@@ -125,11 +132,23 @@ export function useAuxState(initial: AuxTabKey = 'task') {
       setDirs((d) => ({ ...d, ...Object.fromEntries(parts.map((_, i) => [parts.slice(0, i + 1).join('/'), true])) }));
       withTool('files');
     },
-    openNodePage(page: AuxNodePage) {
-      if (extra.some((y) => y.key === page.key)) show(page.key);
-      else {
+    openNodePage,
+    /** A page's tab that is there while the page has something for it (the decision card's 详情, polish 121-178 第 4 包):
+     * off takes it away; on, it is added like a node page, into the pane new tabs open in, and `show` shows it. */
+    keepPage(page: AuxNodePage, on: boolean, show: boolean) {
+      const has = extra.some((y) => y.key === page.key);
+      if (!on) {
+        if (!has) return;
+        setExtra((x) => x.filter((y) => y.key !== page.key));
+        setWhere((w) => without(w, page.key));
+        /* its pane shows its first tab again; back later, the page is not in front until it is shown */
+        setChosen((c) => Object.fromEntries(Object.entries(c).filter(([, key]) => key !== page.key)));
+        return;
+      }
+      if (show) openNodePage(page);
+      else if (!has) {
         setExtra((x) => (x.some((y) => y.key === page.key) ? x : [...x, page]));
-        place(page.key, focusNow);
+        setWhere((w) => ({ ...w, [page.key]: focusNow }));
       }
     },
     toggleDir: (path: string) => setDirs((d) => (d[path] ? without(d, path) : { ...d, [path]: true })),

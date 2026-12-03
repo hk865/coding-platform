@@ -51,7 +51,6 @@ export type ArchMap<S extends MapSource> = {
   hits: string[];
   q: string;
   nWork: number;
-  nWorkMods: number;
 };
 
 /**
@@ -83,9 +82,8 @@ export function archMapOf<S extends MapSource & { path?: string | undefined }>(t
   const room = (n: MapNode<S>, depth: number, rest: readonly MapNode<S>[], inOutline: boolean) => (inOutline
     ? treeW - depth * 22 - 22 - 6 - 8 - (Math.min(8, rest.length) * 10 + (rest.length > 8 ? 10 : 0)) - 14 - 10 - 34
     : treeW - depth * 22 - 22 - rest.length * 12 - 12 - panelTextWidth(n.name) - 8 - 6);
-  const mods = new Set(workFiles.map((n) => crumbsOf(tree, n.id)[1]?.id ?? ''));
   return {
-    focus, hits, q, nWork: workFiles.length, nWorkMods: mods.size,
+    focus, hits, q, nWork: workFiles.length,
     options: {
       tree, root, sel, hits, rel: new Set(), fold: ui.fold, unit: '个文件', onPath,
       isOpen: (n) => n === root || forced.has(n.id) || (ui.aopen[n.id] ?? false),

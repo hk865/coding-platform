@@ -25,7 +25,7 @@ export function DensityMenu({ value, onChange, hints }: DensityMenuProps) {
   const [open, setOpen] = useState(false);
   return (
     <Menu label="显示档位" open={open} onOpenChange={setOpen}
-      trigger={{ size: 'sm', title: '选择对话里显示多少过程', children: <>{value}<Icon name="chevDown" size="xs" /></> }}>
+      trigger={{ size: 'sm', icon: 'eye', title: '显示档位：选择对话里显示多少过程', children: <>{value}<Icon name="chevDown" size="xs" /></> }}>
       <span className="menu-note">对话里显示多少过程</span>
       {LEVELS.map((level) => (
         <MenuItem key={level} checked={level === value} onSelect={() => { onChange(level); setOpen(false); }}>

@@ -45,7 +45,8 @@ describe('thumbLayout', () => {
       'S0 s-satisfied [s-satisfied+ s-satisfied+ s-satisfied+] tr-lb tp-more | 18/18', 'S1 s-done-1 [s-failed+ s-running+ s-decide+] tr-lb tp-more | 2/18',
       'S2 s-done-1 [s-running+ s-decide+ s-running+] tr-lb tp-more | 4/18', 'S3 s-done-2 [s-satisfied+ s-satisfied+ s-decide+] tr-lb tp-more | 12/18']);
     expect(t.at).toEqual({ x: 0, y: 0, canPan: false, cls: 'tp-view is-task is-pan' });
-    expect(t.bar).toMatchObject({ show: true, cls: 'tp-hint', canBack: false, text: '树只按阶段分组，不画依赖；依赖在大窗格里看' });
+    /* polish 121-178 package 3: how to read the tree is the legend's; the line shows only for 回到起点 */
+    expect(t.bar).toMatchObject({ show: false, cls: 'tp-hint', canBack: false, text: '' });
     expect(thumbBar(t.layout, { x: 0, y: -10, canPan: false }, null, {}, t.rows.tree).canBack).toBe(true);
     /* S1B0 is S1's first comb square: centre (1 + 1) × 22 + 9 = 53, top 70 + 11 + 4 + 2 = 87, square 14; anchored from 8px left of it */
     expect(thumbCardAt(t.layout, 'S1B0', t.at)).toEqual({ box: { x: 38, y: 87, w: 22, h: 14 }, hint: '点一下展开 · 双击固定 · 右键新标签打开' });
@@ -55,7 +56,7 @@ describe('thumbLayout', () => {
     const t = thumb(400, { S1: true, S2: true, S3: true }, 'T40');
     expect([t.layout.mode, t.layout.width, t.layout.height]).toEqual(['tree', 253, 484]);
     expect(t.at).toEqual({ x: 0, y: -30, canPan: true, cls: 'tp-view is-task is-pan can-pan' });
-    expect(t.bar).toMatchObject({ canBack: true, text: '树只按阶段分组，依赖在大窗格里看；拖动看其余部分' });
+    expect(t.bar).toMatchObject({ show: true, canBack: true, text: '' });
     /* S2's open row: under G 34, S0 36, open S1 30 and its three batches 3 × 36, so at 208, 30 high; the pan is 30 up */
     expect(thumbCardAt(t.layout, 'S2', t.at)).toEqual({ box: { x: 22, y: 178, w: 18, h: 30 }, hint: null });
     /* a selection below the visible part (S3B2 at 448) is scrolled into view, once */

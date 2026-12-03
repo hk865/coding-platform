@@ -3,7 +3,7 @@
  * confirm label and whether it may be confirmed, as one pure rule from the card's view and the form. The words are
  * the board's, unchanged.
  */
-import type { DecideCard, DecideFact, DecideStepKey } from '../../view-model/decide.js';
+import { checkFactOf, type CheckView, type DecideCard, type DecideFact, type DecideStepKey } from '../../view-model/decide.js';
 
 export type StepKey = DecideStepKey;
 
@@ -20,12 +20,12 @@ export type StepForm = {
 export type StepView = {
   title: string;
   text: string;
-  /** 已知的事实 / the checks to withdraw, then the line under them. */
-  evidence: Array<{ k: string; v: string }> | null;
+  /** 已知的事实 / the checks to withdraw (each command in `Code`), then the line under them. */
+  evidence: DecideFact[] | null;
   text2: string;
   rule: { name: string; scopes: Array<{ key: 'goal' | 'project'; title: string; how: string }> | null; projectOnly: boolean } | null;
   name: string | null;
-  checks: Array<{ text: string; on: boolean }> | null;
+  checks: Array<CheckView & { on: boolean }> | null;
   report: string;
   after: string;
   note: { ph: string } | null;
@@ -101,7 +101,7 @@ export function stepViewOf(key: StepKey, card: DecideCard | null, form: StepForm
       const ticks = form.checks ?? all.map(() => true);
       const name = form.name ?? card?.fixName ?? '';
       Object.assign(v, { title: '添加修复任务', text: '已预填失败的检查和报告；修复任务完成后' + (card?.after ?? '') + '。',
-        name, checks: all.map((check, i) => ({ text: check.text, on: ticks[i] !== false })), report: card?.report ?? '',
+        name, checks: all.map((check, i) => ({ command: check.command, range: check.range, on: ticks[i] !== false })), report: card?.report ?? '',
         after: card?.after ?? '', confirm: '添加修复任务', off: !name.trim() || !ticks.some((on) => on !== false) || busy });
       break;
     }
@@ -116,7 +116,7 @@ export function stepViewOf(key: StepKey, card: DecideCard | null, form: StepForm
       Object.assign(v, { title: '撤回这些检查并重新检查',
         text: '这一轮只有下面这些检查没过，它们不是这个目标的计划带来的。撤回以后平台用新的检查配置把这一轮重跑一次。'
           + '只点“重新入队”不行：重新入队比的是失败、源码和计划，检查配置不算新依据。',
-        evidence: (card?.withdraw ?? []).map((check) => ({ k: '检查', v: check.text })),
+        evidence: (card?.withdraw ?? []).map((check) => checkFactOf('检查', check)),
         text2: '撤回只改这个工作区的设置，计划不动；以后要装回，到设置页。' + (extra.hasWords ? '说明框里的话不随这次发出。' : ''),
         confirm: '撤回并重新检查' });
       break;

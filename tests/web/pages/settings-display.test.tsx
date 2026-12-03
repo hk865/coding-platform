@@ -56,3 +56,18 @@ describe('设置 · 显示 · 字号', () => {
     await view.user.click(view.sizes.getByRole('radio', { name: /^13px/ }));
   });
 });
+
+describe('设置 · 显示 · 正文宽度 (polish 121-178 第 5 包)', () => {
+  it('says the width this browser keeps (the column’s edges set it) and 恢复默认 takes it back to 40rem (catches a width the person cannot reset)', async () => {
+    window.localStorage.setItem('workbench.readWidth', '46');
+    const { user } = await open();
+    const block = within(screen.getByText('正文宽度').closest('.blk') as HTMLElement);
+    expect(block.getByText('设为 46rem，一行最多约 48 个字')).toBeInTheDocument(); // what is set, a line at most (C6)
+    expect(block.queryByText('· 默认')).toBeNull();
+    await user.click(block.getByRole('button', { name: '恢复默认' }));
+    expect(block.getByText('设为 40rem，一行最多约 41 个字')).toBeInTheDocument();
+    expect(block.getByText('· 默认')).toBeInTheDocument();
+    expect(window.localStorage.getItem('workbench.readWidth')).toBeNull();
+    expect(block.getByRole('button', { name: '恢复默认' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});

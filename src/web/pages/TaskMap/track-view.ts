@@ -22,7 +22,7 @@ export type LaneRow = {
   pin: TrackUnit | null; pinned: boolean; group: string;
 };
 export type BarCard = {
-  below: boolean; x: number; top: string; sq: string; name: string; word: string; tx: string; why: string;
+  sq: string; name: string; word: string; tx: string; why: string;
   rows: Array<{ k: string; v: string }>; hint: string;
 };
 export type TrackRows = { rows: LaneRow[]; height: number; stale: boolean; card: BarCard | null; focus: boolean; attnCount: number; selUnit: TrackUnit | null };
@@ -31,7 +31,7 @@ export type TrackRowInput = {
   M: TrackModel; WL: WorkLines; U: TrackUnits; Wn: TrackWindow; S: StatesAt; std: ReadonlyMap<string, TrackTask>;
   time: TaskMapTimeData | null | undefined; by: TrackBy; full: boolean; tCur: number;
   st: { wlArch: boolean; wlAttn: boolean; wlClosed: Readonly<Record<string, boolean>>; wlSel: string | null; wHover: string | null;
-    sel: string | null; relHover: string | null; wlSort: number; scrollTop: number };
+    sel: string | null; relHover: string | null; wlSort: number };
   win: string; day: string | null; cell: string | null;
 };
 
@@ -121,7 +121,8 @@ export function trackRows(I: TrackRowInput, frozen: { current: Frozen }): TrackR
     return t;
   };
   const rows: LaneRow[] = []; let y = 0;
-  const barAtRow = new Map<string, { top: number; h: number; x: number }>();
+  /* the bars drawn: a card opens only at one of them */
+  const drawn = new Set<string>();
   let curG = '';
   const blank = { closed: false, ex: null, chev: '', sub: '', title: '', conc: [], links: [], bars: [], marks: [], pin: null, pinned: false };
   const push = (r: Omit<LaneRow, 'top' | 'group'>) => { rows.push({ ...r, top: y, group: curG }); y += r.h; return rows[rows.length - 1]!; };
@@ -150,7 +151,7 @@ export function trackRows(I: TrackRowInput, frozen: { current: Frozen }): TrackR
       const t = T[i]!;
       if (packed && t.bars.length) r.marks.push({ cls: 'wl-start', x: t.bars.reduce((a, b) => Math.min(a, b.x), 100), tip: '工作线：' + u.name });
       r.bars.push(...t.bars); r.links.push(...t.links); r.marks.push(...t.marks);
-      for (const b of t.bars) barAtRow.set(b.id, { top: r.top, h: r.h, x: b.x });
+      for (const b of t.bars) drawn.add(b.id);
     });
   };
   for (const gk of gOrder) {
@@ -209,8 +210,7 @@ export function trackRows(I: TrackRowInput, frozen: { current: Frozen }): TrackR
   }
   let card: BarCard | null = null;
   const b = hovRun ? M.byId.get(hovRun) : undefined;
-  const at = hovRun ? barAtRow.get(hovRun) : undefined;
-  if (b && at) {
+  if (b && drawn.has(b.id)) {
     const R = resultOf(M, b); const L = WL.byId.get(WL.lineOfRun.get(b.id) ?? '');
     const rowsC: Array<{ k: string; v: string }> = [{ k: '工作线', v: L ? L.name : '' }];
     const segI = L && (L.sessions ?? 0) > 1 ? L.chainSessions.indexOf(b.sref) : -1;
@@ -225,7 +225,7 @@ export function trackRows(I: TrackRowInput, frozen: { current: Frozen }): TrackR
     if (b.pauses.length) rowsC.push({ k: '暂停', v: b.pauses.some((p) => !p.to) ? '进行中' : String(b.pauses.length) + ' 次' });
     const act = [b.n.st ? '步骤 ' + b.n.st : '', b.n.ed ? '编辑 ' + b.n.ed : '', b.n.ck ? '检查 ' + b.n.ck + ' 项' : ''].filter(Boolean).join(' · ');
     if (act) rowsC.push({ k: '活动', v: act });
-    card = { below: I.full, x: at.x, top: (40 + at.top + at.h + 2 - st.scrollTop) + 'px', sq: 'sq z10 ' + R[1], name: barName(b, std), word: R[0], tx: R[2],
+    card = { sq: 'sq z10 ' + R[1], name: barName(b, std), word: R[0], tx: R[2],
       why: b.why ? '：' + b.why : '', rows: rowsC,
       hint: selUnit === U.unitOfRun.get(b.id) ? '再点一次取消选中' : by === 'task' ? '点一下选中这个任务，看详情' : '点一下选中这条工作线和它的任务' };
   }

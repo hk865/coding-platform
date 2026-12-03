@@ -15,16 +15,21 @@
 
 import { asRecord, asText } from './values.js';
 import {
-  fmtCount, goalNameOf, goalQuoteOf, idNamesOf, idPartsOf, pathTextOf, textOf, textPartsOf, type IdNames, type TextPart,
+  conflictTitleOf, fmtCount, goalLabelOf, goalNameOf, goalQuoteOf, idNamesFrom, idNamesOf, idPartsOf, idTextOf, pathTextOf, plainOf, textOf,
+  textPartsOf,
+  type IdNames, type TextPart,
 } from './text.js';
 import { tasksOf } from './plan.js';
+import { CONFLICT_HOW, goalCauseSentenceOf } from './goals.js';
+import type { TaskGraph } from '../../contracts/task-graph.js';
+import type { MessageBody } from '../../contracts/mailbox.js';
 import type { PlanRevisionDraft } from '../../contracts/plan.js';
 import type { ReadResult } from '../../contracts/core/results.js';
 import type { PlanReviewReadV1 } from '../../contracts/plan-review.js';
 import type { TaskbookExportReadV1 } from '../../contracts/plan-round.js';
 import {
   ACTOR_WORD, blockerTextOf, causeWordOf, decisionCardCountPartial, gapTextOf, goalDisplayState, localShortAt,
-  planRefText, planVersionText, reworkLines, stopRunText, stopWordOf, taskState,
+  planRefText, planVersionText, reworkLines, stopRunText, taskState,
 } from './task-map.js';
 import { dutyWordOf, goalHref, lineNameOfSession, sessionRefAtEdge, type NavData } from './nav.js';
 import { OUTCOME_WORD } from './member.js';
@@ -168,6 +173,9 @@ export type DecideSource = {
   /** X9: each knowledge notice's detail reads, by notice item key. `null` in either
    * field is that read's failure; `'not_found'` is the route's “nothing there”. */
   noticeFacts?: Record<string, KnowledgeNoticeRead>;
+  /** 3a-4: each member notice's message text (`messages/body`), by notice item key; `null` is that read's failure or a
+   * message no longer there, absent a read still on its way. */
+  noticeBodies?: Record<string, MessageBody['text'] | null>;
   /** The project's workspace names; with more than one, every file row says which. */
   workspaceNames?: Record<string, string>;
   /** Y3: the settings snapshot's checks by checkId, with their structured taskIds;
@@ -256,22 +264,65 @@ export type DecideFact = {
   code?: string;
   /** Several entries (review findings, lowered standards, check gaps): a list, each drawn as Markdown (polish.md R8). */
   items?: string[];
+  /** A body drawn as Markdown (the Goal's whole text in the 详情). */
+  md?: string;
   recover?: { itemNo: number; label: string; path: string; source: string };
+  /** The 详情 section the row goes under; a row without one comes first, under no heading. */
+  sec?: DetailSection;
 };
 
-export type DecideSection = { name: '要决定' | '请知悉' | '已处理' | '已答复、待落实'; level: 'decide' | 'notice' | 'done'; rows: DecideRow[] };
+/** A card's 详情 sections, in their order (polish 121-178 第 4 包, 3a-6). */
+export const DETAIL_SECTIONS = ['变化', '理由', '检查', '审阅意见', '参谋的说明', '原文'] as const;
+export type DetailSection = (typeof DETAIL_SECTIONS)[number];
 
 /**
- * 全部标为已读（n 条） (polish 121-178): the 请知悉 rows shown, the files they can still recover, and the last row's
- * page window. The Host marks by category up to `seenThrough`, and a later queue page's `seenThrough` covers the pages
- * before it, so one write with the last window marks every shown notice; null when none is shown.
+ * A card's 详情 (3a-6): the rows with no section first, then each section that has rows, in `DETAIL_SECTIONS` order,
+ * each keeping its rows' order. The Goal's whole text (with its 完成标准) closes 原文, as Markdown (first-batch ruling
+ * P2b 2: its first full showing outside the rail's hover).
+ */
+export function cardDetailOf(rows: readonly DecideFact[], goal: string): {
+  lead: DecideFact[]; sections: Array<{ name: DetailSection; rows: DecideFact[] }>;
+} {
+  const all = goal === '' ? rows : [...rows, { k: '目标', v: '', md: goal, sec: '原文' as const }];
+  return {
+    lead: all.filter((row) => row.sec === undefined),
+    sections: DETAIL_SECTIONS.map((name) => ({ name, rows: all.filter((row) => row.sec === name) })).filter((section) => section.rows.length > 0),
+  };
+}
+
+/** A queue row's 详情 (3a-6): its card's facts or a notice's own rows, and its Goal's whole text; null when it has
+ * nothing to show, and for a node review (its files are the Diff, 121-45). */
+export function rowDetailOf(row: DecideRow, data: Pick<DecideData, 'nav' | 'noticeFacts'>): { rows: DecideFact[]; goal: string } | null {
+  if (row.view?.nodeReview !== undefined) return null;
+  const rows = row.view?.facts ?? data.noticeFacts[row.key] ?? [];
+  const goalId = row.goalId ?? (row.view?.goalId || null);
+  const goal = data.nav.goals.find((entry) => entry.goalId === goalId)?.objective ?? '';
+  return rows.length > 0 || goal !== '' ? { rows, goal } : null;
+}
+
+export type DecideSection = { name: '要决定' | '请知悉' | '已处理' | '已答复、待落实'; level: 'decide' | 'notice' | 'done'; rows: DecideRow[];
+  /** 请知悉 only (3a-7): its rows by Goal, then by Task; `rows` is the same rows in this order. */
+  goals?: NoticeGoalGroup[];
+  /** 请知悉 only: the page window of its last notice as the queue gave them (its last row may be an earlier page's). */
+  window?: DecideRow['noticeWindow'] };
+
+/** 3a-7: one Goal's notices (`label` 目标 n · 名字, or 项目), each Task's together: a group of one is a plain row. */
+export type NoticeGoalGroup = { key: string; label: string; groups: NoticeGroup[] };
+/** A Task's notices folded into one row, by kind: “「名字」 · 自动返工 2 次 · 接续 1 次” (3a-7). */
+export type NoticeGroup = { key: string; label: string; rows: DecideRow[] };
+
+/**
+ * 全部标为已读（n 条） (polish 121-178): the 请知悉 rows shown, the files they can still recover, and the page window of
+ * the last notice as the queue gave them (wave-2 B1: drawn by Goal, the last row may be an earlier page's). The Host
+ * marks by category up to `seenThrough`, and a later queue page's `seenThrough` covers the pages before it, so one write
+ * with that window marks every shown notice; null when none is shown.
  */
 export function noticesShownOf(data: Pick<DecideData, 'sections' | 'noticeFacts'>):
   { n: number; recoverable: number; window: DecideRow['noticeWindow'] } | null {
-  const rows = data.sections.filter((section) => section.level === 'notice').flatMap((section) => section.rows);
-  if (rows.length === 0) return null;
-  const recoverable = rows.reduce((sum, row) => sum + (data.noticeFacts[row.key] ?? []).filter((fact) => fact.recover !== undefined).length, 0);
-  return { n: rows.length, recoverable, window: rows[rows.length - 1]!.noticeWindow };
+  const section = data.sections.find((entry) => entry.level === 'notice');
+  if (section === undefined) return null;
+  const recoverable = section.rows.reduce((sum, row) => sum + (data.noticeFacts[row.key] ?? []).filter((fact) => fact.recover !== undefined).length, 0);
+  return { n: section.rows.length, recoverable, window: section.window ?? null };
 }
 
 export type DecideRow = {
@@ -279,19 +330,26 @@ export type DecideRow = {
   level: 'decide' | 'notice' | 'done';
   card: DecisionCardV1 | null;
   notice: NoticeItemV1 | null;
+  /** What happened, verb first where the words allow (3a-3, 3a-4); a card's title too. */
   label: string;
   /** A notice's label with each shortened id, path or time keeping its whole value for the hover. */
   parts?: TextPart[];
+  /** Why it wants you and what to do (3a-3); on 已处理, how it was answered. */
   sub: string;
+  /** The row's Goal as a small “目标 n”, its name in the hover (3a-3: the first line never names the Goal); null on a
+   * notice (its Goal heads its group) and on a Goal without an ordinal. */
+  tag: { text: string; tip: string } | null;
   time: string | null;
   state: string;
   goalId: string | null;
   /** A `node_review` row's hand-over to the Goal's card on Main (`review=1`);
    * absent when the row names no Goal, so the row opens on this page. */
   reviewHref?: string;
-  /** The conflict card's composer quote, in `goals/list.order` (later first);
-   * the card header `label` when either Goal has no ordinal (§2.6/READS-4). */
-  askRef: string;
+  /** 3a-3: the `change_pending` cards this plan candidate's row stands for (the Goal waits on the candidate); they draw
+   * no row of their own, and their key opens this row (`rowOfKey`). */
+  merged?: string[];
+  /** 3a-7: a notice's Task (`key`, as the platform names it) and its kind's word, which fold it with the Task's others. */
+  group?: { key: string; word: string };
   noticeWindow: { displayToken: string | null;
     seenThrough: Partial<Record<NoticeCategoryV1, NoticePositionV1>> } | null;
   /** The card's presentable facts; null on a notice row. */
@@ -317,7 +375,8 @@ export type DecideCard = {
   path: string;
   position: string;
   facts: DecideFact[];
-  options: { id: string; label: string; effect: 'apply' | 'reject' | 'defer' }[];
+  /** `how`: what choosing it does, under the chosen one (a conflict's three, 3a-8); '' when the option's name says it. */
+  options: { id: string; label: string; effect: 'apply' | 'reject' | 'defer'; how: string }[];
   actions: DecideActionKey[];
   subject: DecisionSubjectV1;
   requestRef: QueryJobRef | null;
@@ -346,15 +405,15 @@ export type DecideCard = {
   acts: DecideAct[];
   primary: DecideAct | null;
   saveRule: SaveRuleView | null;
-  checks: { checkId: string; reportRef: ArtifactRef | null; text: string }[];
+  checks: ({ checkId: string; reportRef: ArtifactRef | null } & CheckView)[];
   report: string;
   fixName: string;
   /** The repair assignment role; null when no public task carries the failed Run (X2). */
   fixRole: string | null;
   ownerTaskId: string;
   instructionChecks: string;
-  /** Y3: the withdrawable checks, each with the command · task count · source line. */
-  withdraw: { checkId: string; text: string }[];
+  /** Y3: the withdrawable checks, each with its command and its task count · source. */
+  withdraw: ({ checkId: string } & CheckView)[];
   /** Y14b: the card's “来自 〈line〉 · 〈range〉” line; empty for platform cards. */
   sourceLine: string;
   /** Y15: the release card's plan version is older than the Goal's current plan. */
@@ -473,15 +532,6 @@ export function reworkRefusalTextOf(
   return '没有重新检查：' + (reworkRefusalWordOf(code) || '没有通过') + '。';
 }
 
-/* The twelve notice categories' page words. `adaptNav` keeps no category table;
-   this is the one the Decide page shows under a notice row (§2.6). */
-const CATEGORY_WORD: Record<string, string> = {
-  member_notice: '成员', second_expiry: '二次到期', handoff: '交接', note_review: '注记',
-  undelivered_reply: '未送达的回复', automatic_rework: '自动返工', continuation: '接续',
-  disconnect: '连接中断', member_created: '新成员', project_notice: '项目',
-  plan_adoption: '计划采用', plan_notice: '计划',
-};
-
 const KIND_WORD: Record<string, string> = {
   message: '消息', candidate: '计划候选', note_review: '注记复核', planning_question: '规划问题',
   goal_cause: '目标原因', goal_conflict: '目标冲突',
@@ -519,7 +569,7 @@ function pinsOf(card: DecisionCardV1): Array<{ ref: unknown; revision: number }>
 /** §2.7: requisition's `meta.expected` takes only the Goal and this Run pin; the
  * structural card also takes its one batch pin by the same aggregate type. */
 export function pinsFor(card: DecisionCardV1,
-  kind: 'Goal' | 'Run' | 'ArchitectureProposalBatch' | 'PlanProposal'): Array<{ ref: unknown; revision: number }> {
+  kind: 'Goal' | 'Run' | 'ArchitectureProposalBatch' | 'PlanProposal' | 'PlanRevision'): Array<{ ref: unknown; revision: number }> {
   return pinsOf(card).filter((pin) => asText(asRecord(pin.ref).aggregateType) === kind);
 }
 
@@ -586,19 +636,27 @@ function checkTaskCountText(taskIds: 'all' | string[] | undefined): string {
   return 'n 个任务';
 }
 
+/** One snapshot check as a card draws it: its command, drawn in `Code`, and its range as words of their own (polish
+ * 121-178 第 4 包: never “command · n 个任务” in one sentence). A check the snapshot does not carry has no command. */
+export type CheckView = { command: string | null; range: string };
+
 /** Y1/Y3: one check's command and task count; a check the snapshot does not
  * carry (or a failed snapshot read) is “一条检查”, with no checkId shown. */
-function checkTextOf(checkId: string, rows: Record<string, DecideCheckRow> | null | undefined): string {
+function checkViewOf(checkId: string, rows: Record<string, DecideCheckRow> | null | undefined): CheckView {
   const row = rows?.[checkId];
-  return row === undefined ? '一条检查' : row.command + ' · ' + checkTaskCountText(row.taskIds);
+  return row === undefined ? { command: null, range: '一条检查' } : { command: row.command, range: checkTaskCountText(row.taskIds) };
 }
 
-/** Y3: the withdrawable check's one line: command · task count · source. */
-function withdrawTextOf(checkId: string, rows: Record<string, DecideCheckRow> | null | undefined): string {
+/** Y3: the withdrawable check: its command, then task count · source. */
+function withdrawViewOf(checkId: string, rows: Record<string, DecideCheckRow> | null | undefined): CheckView {
   const row = rows?.[checkId];
-  if (row === undefined) return '一条检查（命令暂时读不到）';
-  return row.command + ' · ' + checkTaskCountText(row.taskIds) + ' · ' + row.sourceText;
+  if (row === undefined) return { command: null, range: '一条检查（命令暂时读不到）' };
+  return { command: row.command, range: checkTaskCountText(row.taskIds) + ' · ' + row.sourceText };
 }
+
+/** A check as one row of facts: its range as words, its command in `Code` when the snapshot has it. */
+export const checkFactOf = (k: string, check: CheckView): DecideFact =>
+  (check.command === null ? { k, v: check.range } : { k, v: check.range, code: check.command });
 
 /** Y1: one refusal fact's sentence: the stored time, who, the operation and the
  * code word; `stale` adds the owner's “can try again” note. */
@@ -680,17 +738,16 @@ export function factsOf(row: Record<string, unknown>, names: IdNames, checkRows?
       : '平台';
     out.push({ k: '停止', v: who + (asText(stop.kind) === 'cancel' ? '取消了这次执行' : '暂停了这次执行') });
   }
-  /* 8: the chain head and the failed checks, from the snapshot's own taskIds. */
+  /* 8: the chain head, then each failed check on a row of its own: its command in `Code`, its range (the snapshot's
+     own taskIds) as words (polish 121-178 第 4 包). */
   if (Object.keys(round).length > 0) {
     let text = '第 ' + String(typeof round.ordinal === 'number' ? round.ordinal : 1) + ' 轮 · '
       + roundResultWord(asText(round.outcome));
-    const failing = Array.isArray(round.failingChecks) ? round.failingChecks.map((entry) => asRecord(entry)) : [];
-    if (failing.length > 0) {
-      text += ' · 没过：' + failing.map((entry) => checkTextOf(asText(entry.checkId), checkRows)).join('、');
-    }
     const gaps = Array.isArray(round.gapCodes) ? round.gapCodes.map((code) => asText(code)) : [];
     if (gaps.length > 0) text += ' · 缺项：' + gapTextOf(gaps);
-    out.push({ k: '检查', v: text });
+    out.push({ k: '检查', v: text, sec: '检查' });
+    const failing = Array.isArray(round.failingChecks) ? round.failingChecks.map((entry) => asRecord(entry)) : [];
+    for (const entry of failing) out.push({ ...checkFactOf('没过', checkViewOf(asText(entry.checkId), checkRows)), sec: '检查' });
   }
   /* 9: whether the source changed after the failure. */
   const sinceFailure = asText(asRecord(failure.source).sinceFailure);
@@ -806,8 +863,9 @@ export function answerBodyViewOf(
 }
 
 /** Y14b: “来自 〈line〉 · 〈range〉” for a platform card; a platform card with no
- * sender line shows nothing. A line outside this page's rail is “其他工作线”. */
-export function cardFromOf(card: DecisionCardV1, nav: NavData): string {
+ * sender line shows nothing. A line outside this page's rail is “其他工作线”. A list row names the line only
+ * (`ranged` false): its 目标 n tag says the Goal (wave-2 B12). */
+export function cardFromOf(card: DecisionCardV1, nav: NavData, ranged = true): string {
   const ref = card.senderSessionRef;
   if (ref === null || ref === undefined) return '';
   const session = sessionRefAtEdge(ref);
@@ -821,7 +879,7 @@ export function cardFromOf(card: DecisionCardV1, nav: NavData): string {
   } else if (asText(subject.kind) === 'project') {
     range = '项目';
   }
-  return range === '' ? '' : '来自 ' + line + ' · ' + range;
+  return range === '' ? '' : '来自 ' + line + (ranged ? ' · ' + range : '');
 }
 
 /** Y11/M9: one answerable card's empty reply state, the one Decide and the main
@@ -939,6 +997,9 @@ export function knowledgeNoticeFactsOf(
   });
 }
 
+/** KC-1 G2: what approving does to one file; the card's file list and its row's first line say the same (RC-D1). */
+const FILE_WORD = { revert: '会改回', create: '会新建', modify: '会修改', delete: '会删除' } as const;
+
 /**
  * §2.3 (KC-1 G2): the structural proposal card's file list. The backend's
  * read-only trial already names each file's action and writer; this only groups
@@ -968,21 +1029,20 @@ export function proposalFileFactsOf(
     const prefix = multiWorkspace && name !== '' ? name + '：' : '';
     const revert = rows.filter((file) => file.willRevert);
     if (revert.length > 0) {
-      out.push({ k: '会改回', v: prefix + '批准后会改回平台记录的版本，你在这个文件里的改动会被盖掉',
+      out.push({ k: FILE_WORD.revert, v: prefix + '批准后会改回平台记录的版本，你在这个文件里的改动会被盖掉',
         files: proposalFileParts(revert) });
     }
     for (const file of rows) {
       if (file.willRevert || file.action !== 'create' || file.path !== null) continue;
       const moduleId = file.moduleId === null ? '' : rawModuleId(file.moduleId).moduleId;
-      out.push({ k: '会新建', v: prefix + '新模块 ' + moduleId + ' 的文件，批准时定名' });
+      out.push({ k: FILE_WORD.create, v: prefix + '新模块 ' + moduleId + ' 的文件，批准时定名' });
     }
     const creates = rows.filter((file) => !file.willRevert && file.action === 'create' && file.path !== null);
-    if (creates.length > 0) out.push({ k: '会新建', v: prefix, files: proposalFileParts(creates) });
+    if (creates.length > 0) out.push({ k: FILE_WORD.create, v: prefix, files: proposalFileParts(creates) });
     for (const action of ['modify', 'delete'] as const) {
-      const word = action === 'modify' ? '会修改' : '会删除';
       for (const source of ['platform', 'committed', 'uncommitted'] as const) {
         const subset = rows.filter((file) => !file.willRevert && file.action === action && file.source === source);
-        if (subset.length > 0) out.push({ k: word, v: prefix + FILE_SOURCE_WORD[source], files: proposalFileParts(subset) });
+        if (subset.length > 0) out.push({ k: FILE_WORD[action], v: prefix + FILE_SOURCE_WORD[source], files: proposalFileParts(subset) });
       }
     }
   }
@@ -1012,7 +1072,7 @@ function actionReleaseFactsOf(
     || (duty === '' ? '' : dutyWordOf(duty));
   if (who !== '') out.push({ k: '谁要', v: who });
   const reason = asText(view.reason);
-  if (reason !== '') out.push({ k: '理由', v: reason });
+  if (reason !== '') out.push({ k: '理由', v: reason, sec: '理由' });
   const planVersion = asRecord(view.planVersion);
   if (Object.keys(planVersion).length > 0) {
     out.push({ k: '请求时的计划版本', v: planVersionText(
@@ -1090,10 +1150,17 @@ export type CandidateFactsRead = {
   exportRead: TaskbookExportReadV1;
   standardChange: ReadResult<StandardChange | null>;
 };
+/** A task of the current plan the candidate changes (`plans/request-candidate`'s `impact.marks`, the Plan page's delta). */
+export type CandidateMark = { change: 'changed' | 'cancelled' | 'superseded'; title: string };
 export type CandidateDetail = {
   proposal: { reason: { text: string }; draft: PlanRevisionDraft } | null;
   facts: CandidateFactsRead | null;
+  /** What the candidate changes in the current plan; null when that read failed, absent while it is on its way or when
+   * the card names no request. */
+  marks?: readonly CandidateMark[] | null;
 };
+
+const MARK_WORD: Record<CandidateMark['change'], string> = { changed: '改了', cancelled: '去掉', superseded: '换掉' };
 
 export function candidateStaleTextOf(reason: string | null | undefined): string {
   switch (reason) {
@@ -1143,12 +1210,17 @@ function standardChangeFact(read: CandidateFactsRead['standardChange'], nav: Nav
 
 type FactBody = Pick<DecideFact, 'v' | 'items'>;
 
+/** The candidate facts' 详情 sections (3a-6). */
+const CANDIDATE_SECTION = { 检查缺口: '检查', 审阅: '审阅意见', 任务书: '原文', 降标: '变化' } as const;
+
 /** 一项没读到只盖住它自己的行；没有缺口、审阅或降标时省去相应的行。 */
 export function candidateFactsOf(facts: CandidateFactsRead | null, draft: PlanRevisionDraft | null,
   nav: NavData): DecideFact[] {
-  if (facts === null) return ['检查缺口', '审阅', '任务书', '降标'].map((k) => ({ k, v: '暂时读不到' }));
+  if (facts === null) return (['检查缺口', '审阅', '任务书', '降标'] as const).map((k) => ({ k, v: '暂时读不到', sec: CANDIDATE_SECTION[k] }));
   const rows: DecideFact[] = [];
-  const add = (k: string, body: FactBody): void => { if (body.v !== '' || (body.items ?? []).length > 0) rows.push({ k, ...body }); };
+  const add = (k: keyof typeof CANDIDATE_SECTION, body: FactBody): void => {
+    if (body.v !== '' || (body.items ?? []).length > 0) rows.push({ k, ...body, sec: CANDIDATE_SECTION[k] });
+  };
   add('检查缺口', facts.diagnosis === null ? { v: '这次没算' } : { v: '', items: facts.diagnosis.map((item) => item.message) });
   add('审阅', candidateReviewFact(facts.exactReview, draft));
   const exported = facts.exportRead;
@@ -1158,7 +1230,7 @@ export function candidateFactsOf(facts: CandidateFactsRead | null, draft: PlanRe
       const suffix = stage.state === 'incomplete' ? '（没写完）' : stage.state === 'missing' ? '（没写出来）' : '';
       /* polish.md R4: the file's name, the whole path in the hover */
       const path = pathTextOf(stage.path, null);
-      rows.push({ k: '任务书', v: suffix, files: [{ path: path.full ?? path.text, parts: filePartsOf(path.text) }] });
+      rows.push({ k: '任务书', v: suffix, files: [{ path: path.full ?? path.text, parts: filePartsOf(path.text) }], sec: '原文' });
     }
   }
   add('降标', standardChangeFact(facts.standardChange, nav));
@@ -1166,19 +1238,24 @@ export function candidateFactsOf(facts: CandidateFactsRead | null, draft: PlanRe
 }
 
 function candidateDetailRows(card: DecisionCardV1, detail: CandidateDetail, nav: NavData, names: IdNames): DecideFact[] {
-  const { proposal } = detail;
+  const { proposal, marks } = detail;
   /* polish.md R4: the ids the planner wrote into its reason (a Session it consulted) in the page's words */
   const reason = proposal === null ? null : idPartsOf(proposal.reason.text, names);
-  const rows: DecideFact[] = [reason === null ? { k: '理由', v: '暂时读不到' } : { k: '理由', v: textOf(reason), parts: reason }];
+  const rows: DecideFact[] = [reason === null ? { k: '理由', v: '暂时读不到', sec: '理由' } : { k: '理由', v: textOf(reason), parts: reason, sec: '理由' }];
+  /* 3a-6: what it changes in the current plan comes first (the Plan page's delta, never recomputed here) */
+  if (marks === null) rows.push({ k: '改动', v: '暂时读不到', sec: '变化' });
+  else if (marks !== undefined && marks.length > 0) {
+    rows.push({ k: '改动', v: '', items: marks.map((mark) => MARK_WORD[mark.change] + '「' + mark.title + '」'), sec: '变化' });
+  }
   if (proposal === null) {
-    rows.push({ k: '任务', v: '暂时读不到' });
+    rows.push({ k: '任务', v: '暂时读不到', sec: '变化' });
   } else {
     for (const stage of tasksOf(proposal.draft)) {
       const taskNames = stage.items.map((task) => task.name).join('、');
-      rows.push({ k: '任务', v: stage.name ? stage.name + '：' + taskNames : taskNames });
+      rows.push({ k: '任务', v: stage.name ? stage.name + '：' + taskNames : taskNames, sec: '变化' });
     }
   }
-  for (const check of card.proposedChecks ?? []) rows.push({ k: '会装上的检查', v: check.checkId, code: check.command });
+  for (const check of card.proposedChecks ?? []) rows.push({ k: '会装上的检查', v: check.checkId, code: check.command, sec: '检查' });
   return rows.concat(candidateFactsOf(detail.facts, proposal?.draft ?? null, nav));
 }
 
@@ -1349,14 +1426,60 @@ function actsOf(
   return out;
 }
 
-function cardTitleOf(card: DecisionCardV1, label: string): string {
-  if (card.source.kind === 'goal_conflict' || card.source.kind === 'goal_cause') return label;
-  if (card.source.kind === 'rework_request') return label;
-  return label;
+/** A JSON key or summary part the platform wrote (a decision source's key, a notice's message reference); a value that is
+ * not JSON names nothing. */
+function jsonOf(text: string): Record<string, unknown> {
+  try { return asRecord(JSON.parse(text)); } catch { return {}; }
+}
+
+/** A goal_cause card's cause as `goalCauseSentenceOf` reads it (3a-3): the code and the affected Tasks of its
+ * `source.key` (a key that names none: its Task's own stop, as the card's title read before); an automatic rework's
+ * count and cap are the Task row's own (`failure.automation`, the key has neither). */
+function cardCauseOf(card: DecisionCardV1, taskRow: Record<string, unknown> | null): Record<string, unknown> {
+  const key = jsonOf(card.source.key);
+  const taskIds = (Array.isArray(key.affected) ? key.affected : []).map((pin) => asRecord(asRecord(pin).ref))
+    .filter((ref) => asText(ref.aggregateType) === 'Task').map((ref) => asText(ref.taskId));
+  const taskId = taskIds[0] ?? taskTripleOf(card)?.taskId ?? '';
+  const failure = asRecord(taskRow?.failure);
+  const automation = asRecord(failure.automation);
+  const operation = asText(asRecord(asRecord(automation.verdict).detail).operation) === 'reverify' ? 'reverify' : 'requeue';
+  return { code: asText(key.code) || (taskRow === null ? '' : stopOf(taskRow)), taskId, gateTaskId: taskId, taskIds, operation,
+    n: Number((operation === 'reverify' ? asRecord(failure.round).autoCount : automation.requeueAutoCount) ?? 0), cap: automation.cap };
+}
+
+/** 3a-3: what a plan candidate does, verb first: the first plan and its task count, or what it changes in the current
+ * plan (the Plan page's delta, `impact.marks`), else the new version's task count. */
+function candidateLineOf(card: DecisionCardV1, detail: CandidateDetail | undefined): string {
+  const count = detail?.proposal?.draft.tasks.length;
+  const tasks = count === undefined ? '' : String(count) + ' 个任务';
+  if (pinsFor(card, 'PlanRevision').length === 0) return '定第一版计划' + (tasks === '' ? '' : '：' + tasks);
+  const marks = detail?.marks ?? [];
+  if (marks.length > 0) {
+    return '改计划：' + marks.slice(0, 2).map((mark) => MARK_WORD[mark.change] + '「' + mark.title + '」').join('、')
+      + (marks.length > 2 ? ' 等 ' + String(marks.length) + ' 处' : '');
+  }
+  return '改计划' + (tasks === '' ? '' : '：新的一版 ' + tasks);
+}
+
+/** 3a-3: why a stop card wants you, from the facts its 详情 shows: the failure's class, then the latest refusal. */
+function failureWhyOf(taskRow: Record<string, unknown> | null): string {
+  const failure = asRecord(taskRow?.failure);
+  const refused = reworkRefusalWordOf(asText(asRecord(asRecord(failure.automation).lastRefusal).code));
+  return [FAILURE_WORD[asText(failure.failureClass)] ?? '', refused === '' ? '' : '重新入队被拒：' + refused]
+    .filter((text) => text !== '').join(' · ');
+}
+
+/** 3a-3: a row's second line: why it wants you, then the card's own next step as advice (its primary act). A card
+ * answered by picking an option gives no advice, nor one whose next step is off (wave-2 W6: the card says why). */
+function whyLineOf(why: string, primary: DecideAct | null): string {
+  const advice = primary === null || primary.key === 'answer' || primary.off === 'true' ? '' : '建议：' + primary.label;
+  return [why, advice].filter((text) => text !== '').join(' · ');
 }
 
 function makeView(args: {
-  card: DecisionCardV1; nav: NavData; names: IdNames; level: DecideRow['level']; key: string; label: string; title: string;
+  card: DecisionCardV1; nav: NavData; names: IdNames; level: DecideRow['level']; key: string; title: string;
+  /** The card's “why” when it has no line of its own (a platform card's sender line, an answer). */
+  why: string;
   path: string; state: string; goalId: string; ordinal: number | null; taskRef: TaskTriple | null;
   goalName: string; taskName: string; taskRow: Record<string, unknown> | null;
   plan: unknown; pins: Array<{ ref: unknown; revision: number }>; files: { path: string; parts: string[] }[];
@@ -1384,7 +1507,7 @@ function makeView(args: {
   const fixRole = ownerTaskId === '' ? null : roleOf(args.plan, ownerTaskId);
   const checks = failingChecks.map((entry) => ({
     checkId: asText(entry.checkId), reportRef: (entry.reportRef ?? null) as ArtifactRef | null,
-    text: checkTextOf(asText(entry.checkId), args.checkRows),
+    ...checkViewOf(asText(entry.checkId), args.checkRows),
   }));
   const roundOrdinal = typeof round.ordinal === 'number' ? round.ordinal : 1;
   const isGate = asText(asRecord(taskRow?.definition).taskKind) === 'gate' || asText(failure.subjectKind) === 'gate';
@@ -1395,6 +1518,7 @@ function makeView(args: {
     label: release === null ? option.label
       : option.id === 'approve' ? '批准' : option.id === 'deny' ? '拒绝' : option.label,
     effect: option.effect,
+    how: conflict ? CONFLICT_HOW[option.id] ?? '' : '',
   }));
   const actionFacts = release === null ? [] : actionReleaseFactsOf(card, args.nav, args.taskName,
     asRecord(args.plan).plan, taskRow);
@@ -1405,10 +1529,8 @@ function makeView(args: {
     application: card.state === 'applied' ? 'applied' as const
       : card.state === 'answered_pending_application' ? 'pending' as const : null,
   };
-  const title = cardTitleOf(card, args.title);
-  const withdraw = (card.withdrawableChecks ?? []).map((checkId) => ({
-    checkId, text: withdrawTextOf(checkId, args.checkRows),
-  }));
+  const title = args.title;
+  const withdraw = (card.withdrawableChecks ?? []).map((checkId) => ({ checkId, ...withdrawViewOf(checkId, args.checkRows) }));
   const sourceLine = cardFromOf(card, args.nav);
   /* One reply state, shared with 4a: the card's own judgments and object keys. */
   const reply = cardReplyOf(card, args.taskName);
@@ -1426,7 +1548,7 @@ function makeView(args: {
     }
   }
   const body = args.answerBody === undefined ? null : answerBodyViewOf(args.answerBody, card.objects);
-  const baseLine = answer !== null ? answer.selection + (answer.application === 'pending' ? '；等落实' : answer.application === 'applied' ? '；已落实' : '') : sourceLine;
+  const baseLine = answer !== null ? answer.selection + (answer.application === 'pending' ? '；等落实' : answer.application === 'applied' ? '；已落实' : '') : sourceLine || args.why;
   const factsBase = args.candidate !== undefined ? candidateDetailRows(card, args.candidate, args.nav, args.names)
     : args.proposalFiles !== undefined ? proposalFileFactsOf(args.proposalFiles, args.workspaceNames)
     : release !== null ? actionFacts
@@ -1491,13 +1613,126 @@ function makeView(args: {
   };
 }
 
+/** A notice's first and second line (ids named afterwards, `textPartsOf`, unless they are a member's `own` words), the
+ * Task and kind it folds by, and a deviation's stop with the adviser's words. */
+type NoticeLine = { text: string; sub: string; own?: boolean; group?: NonNullable<DecideRow['group']>;
+  stop?: { taskId: string; code: string; words: string } };
+
+const ADVISER_KEEPS_PLAN = ' · 参谋不改计划 · ';
+
+/** What a notice's sentence is read from: the queue's notice and Main's (`main/read`) alike. */
+type NoticeShape = { summary: string; category?: string; rework?: unknown };
+
+/** A notice's first line (3a-4) as parts: its kind's sentence with the ids named, a member's own words as written;
+ * 需要你决定's row, Main's card slot and Main's 请知悉 line say the same. */
+export function noticePartsOf(notice: NoticeShape, names: IdNames, body?: string | null): TextPart[] {
+  const line = noticeLineOf(notice, body);
+  return line.own ? [{ text: line.text }] : textPartsOf(line.text, names);
+}
+
+/**
+ * 3a-4/3a-7: a notice in the page's words, verb first. The platform writes most notices as one sentence (polish
+ * 要后端改的 3: no structured references yet), so the shapes it writes today are read here; any other shape keeps its
+ * sentence. An automatic rework's counts are its own `rework` fields; a member notice is its message's first line.
+ */
+function noticeLineOf(notice: NoticeShape, body: string | null | undefined): NoticeLine {
+  const { summary } = notice;
+  const rework = asRecord(notice.rework);
+  const reworked = asText(asRecord(rework.taskRef).taskId);
+  if (notice.category === 'automatic_rework' && reworked !== '') {
+    const word = rework.counted === false ? '自动恢复' : asText(rework.operation) === 'reverify' ? '自动重新检查' : '自动返工';
+    const n = String(rework.count);
+    return { text: '「' + reworked + '」' + (rework.counted === false ? '中断后自动恢复（不计次）' : word + '第 ' + n + ' 次（' + n + '/' + String(rework.cap) + '）'),
+      sub: '', group: { key: reworked, word } };
+  }
+  const resumed = /^接续 · (\S+?)（(.+)）$/.exec(summary);
+  if (notice.category === 'continuation' && resumed !== null) {
+    return { text: '「' + resumed[1]! + '」' + resumed[2]!, sub: '', group: { key: resumed[1]!, word: '接续' } };
+  }
+  const departure = /^departure for task (\S+) at plan revision \d+ \((\w+)\)/.exec(summary);
+  if (departure !== null) {
+    const [, taskId, kind] = departure as unknown as [string, string, string];
+    const code = /^stop cause: (\w+)/m.exec(summary)?.[1] ?? '';
+    const at = summary.indexOf(ADVISER_KEEPS_PLAN);
+    const words = at < 0 ? '' : summary.slice(at + ADVISER_KEEPS_PLAN.length).trim();
+    const what = kind === 'stop' ? '停下：' + (reworkRefusalWordOf(code) || causeWordOf(code) || '偏离计划')
+      : kind === 'budget' ? '预算耗尽' : '偏离计划';
+    return { text: '「' + taskId + '」' + what, sub: words === '' ? '' : '参谋不改计划', group: { key: taskId, word: '偏差' },
+      stop: { taskId, code, words } };
+  }
+  const adopted = /^已采用 · 计划 v(\d+) · ([^（·]+)/.exec(summary);
+  if (adopted !== null) return { text: '采用了计划第 ' + adopted[1]! + ' 版：' + adopted[2]!.trim(), sub: '' };
+  const stage = /^阶段 (\S+) 结束 · (?:.* · )?已完成 ([^·]+?) · /.exec(summary);
+  if (stage !== null) return { text: '阶段「' + stage[1]! + '」结束', sub: stage[2] === '无' ? '' : '完成 ' + stage[2]! };
+  if (notice.category === 'member_notice' && typeof body === 'string') {
+    const first = body.split('\n').map((line) => line.replace(/^\s*(?:#+|>|[-*+]|\d+\.)\s+/, '').trim()).find((line) => line !== '');
+    return { text: plainOf(first ?? '') || summary, sub: '', own: true };
+  }
+  return { text: summary, sub: '' };
+}
+
+/** 3a-7: the notices by Goal (in the order they come), each Task's together; a Task's group names its Task and counts
+ * its notices by kind (“「名字」 · 自动返工 2 次 · 接续 1 次”). A notice that names no Task is a group of its own. */
+function noticeGoalsOf(rows: readonly DecideRow[], goalLabel: (goalId: string | null) => string): NoticeGoalGroup[] {
+  const goals: NoticeGoalGroup[] = [];
+  for (const row of rows) {
+    const goalKey = row.goalId ?? '';
+    let goal = goals.find((entry) => entry.key === goalKey);
+    if (goal === undefined) goals.push(goal = { key: goalKey, label: goalLabel(row.goalId), groups: [] });
+    const key = row.group === undefined ? row.key : goalKey + '\n' + row.group.key;
+    let group = goal.groups.find((entry) => entry.key === key);
+    if (group === undefined) goal.groups.push(group = { key, label: '', rows: [] });
+    group.rows.push(row);
+  }
+  for (const group of goals.flatMap((goal) => goal.groups)) {
+    if (group.rows.length < 2) continue;
+    const words = [...new Set(group.rows.map((row) => row.group!.word))];
+    /* the Task as its rows name it (the part before its first 」) */
+    group.label = group.rows[0]!.label.slice(0, group.rows[0]!.label.indexOf('」') + 1) + ' · '
+      + words.map((word) => word + ' ' + String(group.rows.filter((row) => row.group!.word === word).length) + ' 次').join(' · ');
+  }
+  return goals;
+}
+
+const MEMBER_NOTICE = 'member_notice:';
+
+/** 3a-4: the SessionMessage a member notice is about: its item key is `member_notice:` and the message's reference. */
+export function noticeMessageRefOf(notice: NoticeItemV1): SessionMessageRef | null {
+  if (notice.category !== 'member_notice' || !notice.itemKey.startsWith(MEMBER_NOTICE)) return null;
+  const ref = jsonOf(notice.itemKey.slice(MEMBER_NOTICE.length));
+  return asText(ref.messageId) === '' ? null : ref as unknown as SessionMessageRef;
+}
+
+/** The cards rows stand for: a plan candidate's row counts the `change_pending` cards merged into it too, as the Host
+ * and the rail count them (3a-3, wave-2 B2). */
+export const cardCountOf = (rows: readonly DecideRow[]): number => rows.reduce((n, row) => n + 1 + (row.merged?.length ?? 0), 0);
+
+/** A node done and waiting for your review (121-45), its id when it has no title; its card and its row say the same. */
+export const nodeDoneTitleOf = (task: { taskId: string; title: string }): string => '「' + (task.title || task.taskId) + '」做完了，等你审';
+
+/** A command rerun card's line after `head` ('' for other cards, or without that line): core writes the card's whole text
+ * into its one object's label, a fact a line, each led by a fixed word (`commandRerunRequestSummary` in
+ * src/core/work-graph/tasks/command-rerun-request-card.ts: “这次请求：”, “原因：”); the Host has no field of its own for
+ * them (RC-D1). */
+const rerunLineOf = (card: DecisionCardV1, head: string): string => (card.source.kind !== 'command_rerun_request' ? ''
+  : card.objects[0]?.label.split('\n').find((line) => line.startsWith(head))?.slice(head.length) ?? '');
+
+/** The row a card key opens: its own, or the plan candidate a `change_pending` card was merged into (3a-3). */
+export function rowOfKey(rows: readonly DecideRow[], key: string | null): DecideRow | undefined {
+  return key === null ? undefined : rows.find((row) => row.key === key || (row.merged ?? []).includes(key));
+}
+
 /**
  * §2.3: one conversion. Every page of the queue is kept apart so each notice
  * row submits the token of the page that returned it (§2.6 D28).
  */
 export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
   const goalById = new Map(source.nav.goals.map((row) => [row.goalId, row]));
-  const names = idNamesOf(source.nav);
+  /* polish.md R4: the task ids of every Goal whose graph the queue read (its cards' Goals), not only the shown one's */
+  const navNames = idNamesOf(source.nav);
+  const named = new Set(navNames.tasks.map((task) => task.taskId));
+  const names = idNamesFrom({ ...navNames, tasks: [...navNames.tasks, ...Object.values(source.tasks).flatMap((graph) => taskRowsOf(graph))
+    .map((row) => ({ taskId: taskIdOf(row), title: taskNameOf(row) })).filter((task) => !named.has(task.taskId))] });
   const ordinalOf = (id: string | null): number | null => (id === null ? null : goalById.get(id)?.ordinal ?? null);
   const orderOf = (id: string): number => goalById.get(id)?.order ?? 0;
   const nameOf = (id: string | null): string => (id === null ? '' : goalNameOf(goalById.get(id)?.objective ?? ''));
@@ -1526,29 +1761,41 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
     const pins = pinsOf(card);
     const goalPins = pins.map((pin) => asRecord(pin.ref)).filter((ref) => asText(ref.aggregateType) === 'Goal');
     const conflictGoalIds = [...new Set(goalPins.map((ref) => asText(ref.goalId)).filter((id) => id !== ''))];
-    const subjectId = goalId;
-    const otherId = conflict
-      ? conflictGoalIds.find((id) => id !== subjectId) ?? null : null;
     const files = (Array.isArray(card.objects) ? card.objects : [])
       .map((entry) => asRecord(entry))
       .filter((object) => object.kind === 'file' && asText(object.path) !== '')
       .map((object) => ({ path: asText(object.path), parts: filePartsOf(asText(object.path)) }));
     const ordinal = ordinalOf(goalId);
-    const label = conflict
-      ? '与目标 ' + String(otherId === null ? '' : ordinalOf(otherId) ?? '') + ' 冲突'
-      : card.source.kind === 'goal_cause'
-        ? (taskRow === null ? '需要你决定' : stopWordOf(taskRow, stopOf(taskRow)) || '需要你决定')
-        : card.source.kind === 'rework_request'
-          ? '返工请求'
-          : (nameOf(goalId) || '项目') + ' · ' + (KIND_WORD[card.source.kind] ?? '需要你决定');
-    /* READS-4/lead 4: the conflict quote names the later Goal first, as
-       `goals/list.order` puts it; a missing ordinal uses the card header. */
+    /* READS-4/lead 4, 3a-8: a conflict names the later Goal first, as `goals/list.order` puts it; a Goal without an
+       ordinal by its name */
     const ordered = conflict ? conflictGoalIds.slice().sort((a, b) => orderOf(a) - orderOf(b)) : [];
-    const earlierOrdinal = ordered[0] === undefined ? null : ordinalOf(ordered[0]);
-    const laterOrdinal = ordered[1] === undefined ? null : ordinalOf(ordered[1]);
-    const askRef = conflict && earlierOrdinal !== null && laterOrdinal !== null
-      ? '目标 ' + String(laterOrdinal) + ' 与目标 ' + String(earlierOrdinal) + ' 冲突'
-      : label;
+    const goalOf = (id: string | undefined) => goalById.get(id ?? '') ?? { ordinal: null, objective: '' };
+    const cause = card.source.kind === 'goal_cause' ? cardCauseOf(card, taskRow) : null;
+    /* wave-2 B8: a request says what it asks for which Task (a release's action, a rework request's key) */
+    const asked = (verb: string, taskId: string) => '请求' + verb + (taskId === '' ? '' : '「' + (taskName || idTextOf(taskId, names).text) + '」');
+    const release = card.actionRelease;
+    const rerun = rerunLineOf(card, '这次请求：');
+    const proposalFiles = card.source.kind === 'structural_proposal'
+      ? source.proposalFiles?.[card.cardKey] : undefined;
+    const firstFile = proposalFiles ? proposalFileFactsOf(proposalFiles, source.workspaceNames ?? {})
+      .flatMap((fact) => (fact.files ?? []).map((file) => ({ word: fact.k, path: file.path })))[0] : undefined;
+    const label = conflict ? conflictTitleOf(goalOf(ordered[1]), goalOf(ordered[0]))
+      : cause !== null ? goalCauseSentenceOf(cause, graph as TaskGraph | null) || '需要你决定'
+        : card.source.kind === 'candidate' ? candidateLineOf(card, source.candidates?.[card.cardKey])
+          : release !== undefined ? asked(release.action === 'stop' ? '叫停' : '派活', triple?.taskId ?? '')
+            : card.source.kind === 'rework_request' ? asked('返工', asText(asRecord(jsonOf(card.source.key).requestRef).taskId))
+              /* RC-D1: a rerun request's own request; a structural proposal's file its detail lists first, with its word there */
+              : rerun !== '' ? '请求重跑：' + rerun
+                : firstFile !== undefined ? '改架构：' + firstFile.word + ' ' + firstFile.path
+                  + (proposalFiles!.length > 1 ? ' 等 ' + String(proposalFiles!.length) + ' 个文件' : '')
+                  : KIND_WORD[card.source.kind] ?? '需要你决定';
+    /* 3a-3, wave-2 B7: why it wants you, from what the card carries (the files both Goals change, the stop's failure, a
+       release's reason, a rerun request's reason) */
+    const why = conflict && files.length > 0
+      ? '都要改 ' + files[0]!.path + (files.length > 1 ? ' 等 ' + String(files.length) + ' 个文件' : '')
+      : cause !== null ? failureWhyOf(taskRow) : release?.reason ?? rerunLineOf(card, '原因：');
+    if (cause?.code === 'change_pending') pendingOn.set(card.cardKey, asText(asRecord(pinsFor(card, 'PlanProposal')[0]?.ref).proposalId));
+    if (cause !== null) causeCode.set(card.cardKey, asText(cause.code));
     const state = conflict
       ? (() => {
         const first = ordered[0];
@@ -1557,23 +1804,11 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
       : taskRow !== null ? (stateOfTask(taskRow) ?? 'cancelled') : stateOfGoal(goalId ?? '');
     const answerWord = card.answer === null ? '' : selectionWord(card.answer.decision.selection,
       card.options.map((option) => ({ id: option.id, label: option.label })));
-    const sub = level === 'done'
-      ? card.state === 'closed'
-        ? card.closedReason === 'source_resolved' ? '已关闭：来源已解决'
-          : card.closedReason === 'goal_cancelled' ? '已关闭：目标已取消' : '已关闭'
-        : answerWord + (card.state === 'applied' ? '；已落实' : card.state === 'answered_pending_application' ? '；已答复，落实没记上。' : '')
-      : conflict
-        ? '都要改 ' + files.map((file) => file.path).join('、')
-        : card.source.kind === 'goal_cause'
-          ? nameOf(goalId) + (taskName === '' ? '' : ' / ' + taskName)
-          : STATE_WORD[card.state] ?? card.state;
     const path = (ordinal === null ? '目标' : '目标 ' + String(ordinal)) + ' / ' + (taskName === '' ? nameOf(goalId) : taskName);
     const time = timeOf(level === 'done'
       ? card.answer?.respondedAt ?? card.openedAt : card.openedAt);
-    const proposalFiles = card.source.kind === 'structural_proposal'
-      ? source.proposalFiles?.[card.cardKey] : undefined;
     const view = makeView({
-      card, nav: source.nav, names, level, key: card.cardKey, label, title: label, path, state,
+      card, nav: source.nav, names, level, key: card.cardKey, title: label, why, path, state,
       goalId: goalId ?? '', ordinal, goalName: nameOf(goalId), taskName, taskRow, taskRef: triple,
       plan: taskGoalId === null ? null : source.tasks[taskGoalId] ?? null, pins, files,
       ...(proposalFiles === undefined ? {} : { proposalFiles }), workspaceNames: source.workspaceNames ?? {},
@@ -1611,25 +1846,50 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
     }
     const reviewHref = card.source.kind === 'node_review' && goalId !== null && goalId !== ''
       ? goalHref('Main.dc.html', goalId) + '&review=1' : undefined;
+    const sub = level !== 'done' ? whyLineOf(why || cardFromOf(card, source.nav, false), view.primary)
+      : card.state === 'closed'
+        ? card.closedReason === 'source_resolved' ? '已关闭：来源已解决'
+          : card.closedReason === 'goal_cancelled' ? '已关闭：目标已取消' : '已关闭'
+        : answerWord + (card.state === 'applied' ? '；已落实' : card.state === 'answered_pending_application' ? '；已答复，落实没记上。' : '');
     rows.push({
-      key: card.cardKey, level, card, notice: null, label, sub, time, state,
-      goalId, askRef, noticeWindow: window, view,
+      key: card.cardKey, level, card, notice: null, sub, time, state, goalId, noticeWindow: window, view,
+      /* wave-2 B8: a node review whose delivery was read names the node */
+      label: view.nodeReview?.row ? nodeDoneTitleOf(view.nodeReview.row.task) : label,
+      tag: ordinal === null ? null : { text: '目标 ' + String(ordinal), tip: goalLabelOf(goalById.get(goalId!)!) },
       ...(reviewHref === undefined ? {} : { reviewHref }),
     });
   };
+  /* 3a-3: a change_pending card's candidate, by its key; 3a-7: a deviation's stop, by its notice row */
+  const pendingOn = new Map<string, string>();
+  const causeCode = new Map<string, string>();
+  const stops = new Map<DecideRow, NonNullable<NoticeLine['stop']>>();
   const pushNotice = (notice: NoticeItemV1, window: DecideRow['noticeWindow']): void => {
     const goalId = subjectGoalId(notice.subject);
     const rework = notice.rework;
     const time = timeOf(rework === null ? null : rework.requestedAt);
-    const sub = nameOf(goalId) + ' · ' + (CATEGORY_WORD[notice.category] ?? notice.category);
     const detail = source.noticeFacts?.[notice.itemKey];
-    /* polish.md R4: the platform's sentence with its ids, paths and times in the page's words */
-    const parts = textPartsOf(notice.summary, names);
+    const body = source.noticeBodies?.[notice.itemKey];
+    const line = noticeLineOf(notice, body);
+    /* polish.md R4: the platform's sentence with its ids, paths and times in the page's words; a member's own words stay
+       as written (first-batch ruling 18) */
+    const parts = noticePartsOf(notice, names, body);
     if (detail !== undefined) noticeFacts[notice.itemKey] = knowledgeNoticeFactsOf(notice.noticeKind, detail);
-    rows.push({
-      key: notice.itemKey, level: 'notice', card: null, notice, label: textOf(parts), parts, sub, time,
-      state: 'waiting', goalId, askRef: notice.summary, noticeWindow: window, view: null,
-    });
+    if (typeof body === 'string') noticeFacts[notice.itemKey] = [{ k: '消息', v: '', md: body, sec: '原文' }];
+    if (line.stop !== undefined && line.stop.words !== '') {
+      noticeFacts[notice.itemKey] = [{ k: '参谋的说明', v: '', md: line.stop.words, sec: '参谋的说明' }];
+    }
+    /* 3a-4 (wave-2 B6): a sentence the page rewrote keeps the platform's own under 原文 */
+    if (line.text !== notice.summary && !line.own) {
+      const said = textPartsOf(notice.summary, names);
+      (noticeFacts[notice.itemKey] ??= []).push({ k: '原句', v: textOf(said), parts: said, sec: '原文' });
+    }
+    const row: DecideRow = {
+      key: notice.itemKey, level: 'notice', card: null, notice, label: textOf(parts), parts, tag: null,
+      sub: textOf(textPartsOf(line.sub, names)), time, state: 'waiting', goalId, noticeWindow: window, view: null,
+      ...(line.group === undefined ? {} : { group: line.group }),
+    };
+    if (line.stop !== undefined && line.stop.words !== '') stops.set(row, line.stop);
+    rows.push(row);
   };
 
   const waiting: DecideRow[] = [];
@@ -1646,8 +1906,38 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
   }
   const added = rows.slice(before);
   waiting.push(...added.filter((row) => row.level === 'decide'));
-  notices.push(...added.filter((row) => row.level === 'notice'));
   done.push(...added.filter((row) => row.level === 'done'));
+  /* 3a-3: a change_pending card stands on the plan candidate it points at: one row, the candidate's, saying the Goal
+     waits on it; the Host's counts are left as they are. A candidate the queue does not hold (a newer one of the Goal's
+     replaced it) is not guessed: the card keeps its row and says the same (wave-2 D5) */
+  const paused = (row: DecideRow): void => {
+    row.sub = '目标因此暂停' + (row.sub === '' ? '' : ' · ' + row.sub);
+    row.view!.line ||= '目标因此暂停';
+  };
+  for (const [key, proposalId] of pendingOn) {
+    const host = waiting.find((row) => row.card?.source.kind === 'candidate'
+      && asText(asRecord(pinsFor(row.card, 'PlanProposal')[0]?.ref).proposalId) === proposalId);
+    const at = waiting.findIndex((row) => row.key === key);
+    if (at < 0) continue;
+    if (host === undefined) {
+      paused(waiting[at]!);
+      continue;
+    }
+    (host.merged ??= []).push(key);
+    paused(host);
+    waiting.splice(at, 1);
+  }
+  /* 3a-7: the adviser's words on a deviation go to the stop card it explains (the same Task, the same stop when one
+     says it) */
+  for (const [row, stop] of stops) {
+    const onTask = waiting.filter((card) => card.goalId === row.goalId && card.view?.taskRef?.taskId === stop.taskId);
+    const same = onTask.filter((card) => causeCode.get(card.key) === stop.code);
+    for (const card of same.length > 0 ? same : onTask) card.view!.facts.push({ k: '参谋的说明', v: '', md: stop.words, sec: '参谋的说明' });
+  }
+  const arrived = added.filter((row) => row.level === 'notice');
+  const noticeGoals = noticeGoalsOf(arrived,
+    (goalId) => (goalId === null ? '项目' : goalLabelOf(goalById.get(goalId) ?? { ordinal: null, objective: '' })));
+  notices.push(...noticeGoals.flatMap((goal) => goal.groups.flatMap((group) => group.rows)));
 
   const first = source.queue[0];
   const noticeCounts = asRecord(asRecord(first?.counts).notices);
@@ -1658,7 +1948,7 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
     for (const row of page.capabilities) {
       if (row.availability !== 'read_failed') continue;
       const kind = asText(row.source);
-      const word = kind === 'note_review' ? CATEGORY_WORD.note_review! : KIND_WORD[kind] ?? kind;
+      const word = kind === 'note_review' ? '注记' : KIND_WORD[kind] ?? kind;
       if (!unreadable.includes(word)) unreadable.push(word);
     }
   }
@@ -1685,7 +1975,8 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
     ]
     : [
       ...(waiting.length > 0 ? [{ name: '要决定' as const, level: 'decide' as const, rows: waiting }] : []),
-      ...(notices.length > 0 ? [{ name: '请知悉' as const, level: 'notice' as const, rows: notices }] : []),
+      ...(notices.length > 0 ? [{ name: '请知悉' as const, level: 'notice' as const, rows: notices, goals: noticeGoals,
+        window: arrived.at(-1)!.noticeWindow }] : []),
     ];
   const selectedRow = ui.tab === 'done'
     ? done.find((row) => row.key === ui.selectedCardKey) ?? null

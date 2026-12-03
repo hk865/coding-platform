@@ -20,14 +20,14 @@ import type { SessionMessageReadV1, MessageBody } from '../../contracts/mailbox.
 import type { GoalCopyDraftResultV1, GoalCopyConfirmResultV1 } from '../../contracts/goal-card.js';
 import type { ControlIntentRef, ControlIntentSnapshotV1 } from '../../contracts/control-intent.js';
 import { asRecord, asText } from './values.js';
-import { idNamesOf, shortCommitOf, textOf, textPartsOf, type IdNames, type TextPart } from './text.js';
+import { idNamesOf, shortCommitOf, textOf, type IdNames, type TextPart } from './text.js';
 import {
   holdKindWordOf, localClockOf, localShortAt, planRefText, planVersionText, QUERY_PHASE_WORD, QUERY_RESULT_WORD, stopRunText,
 } from './task-map.js';
 import {
   runStepsHeadOf, runStepsOf, runStepsSentenceOf, runStepsTimeOf, type RunStepView,
 } from './run-steps.js';
-import { subjectGoalId, adaptDecide, answerBodyViewOf, cardFromOf, cardReplyOf, cardStateWordOf, FAILURE_WORD,
+import { adaptDecide, answerBodyViewOf, cardFromOf, cardReplyOf, cardStateWordOf, FAILURE_WORD, noticePartsOf,
   type DecideCardReply, type DecideData, type DecideRow, type DecisionCardV1, type DecisionQueueReadV1 } from './decide.js';
 import { AUTONOMY_EFFECT, AUTONOMY_TEXT, autonomyChoicesOf, FOLLOW_UP_RECEIPT, followUpTextOf,
   goalCauseSentenceOf, taskProgressOf, taskRowIn, taskTitleOf } from './goals.js';
@@ -236,17 +236,10 @@ export type MainLineRecord = {
   review: LineReview | null;
 };
 
-export type MainGoal = NavGoal & {
-  /** The shown notice lines of this Goal (`main/read`'s folded `summary`); empty for every other Goal. */
-  notices: string[];
-};
-
 /** 121-173: one node review receipt as the conversation draws it. */
 export type MainReceiptRow = { key: string; text: string; time: string };
 
 export type MainData = NavData & {
-  /** The rail rows with this Goal's folded notice lines (main/read is one Goal's view). */
-  goals: MainGoal[];
   /** This read's queue; null = the queue read failed and only the cards hide. */
   decisions: DecideData | null;
   /** Time order, oldest first (the prototype draws the newest at the bottom). */
@@ -1140,6 +1133,9 @@ function cardFactsOf(
   return facts;
 }
 
+/** A card the queue's rows do not name. */
+const CARD_UNNAMED = '需要你决定';
+
 /** M2: one card's folded line; a waiting card opens the centre card, every
  * other one opens its own facts. */
 function cardFoldRow(
@@ -1150,7 +1146,8 @@ function cardFoldRow(
   const selection = row?.view?.answer?.selection ?? '';
   if (card.state === 'waiting_answer') {
     return {
-      key: 'card:' + card.cardKey, kind: 'card', text: '等你决定：' + label, title: label,
+      /* the row says 要你决定 itself, in the warm colour (FoldRow): a card without a name of its own adds nothing to it */
+      key: 'card:' + card.cardKey, kind: 'card', text: label === CARD_UNNAMED ? '' : label, title: label,
       from, facts: cardFactsOf(card, label, from, row, answerBody), openable: inQueue,
       opens: 'card', reads: null, cardKey: card.cardKey,
     };
@@ -1281,11 +1278,13 @@ function checkNoticeRowsOf(
  * notice open. The handoff never prints its summary (it carries Session ids). */
 function noticeFoldRow(
   notice: MainNoticeRead, nav: NavData, names: IdNames, snapshot: unknown, snapshotError: boolean, settingsHref: string,
+  queued: DecideRow | undefined,
 ): MainFoldRow {
   const itemKey = asText(asRecord(notice).itemKey);
   const key = 'notice:' + (itemKey || notice.summary);
-  /* polish.md R4: the platform's sentence with its ids, paths and times in the page's words */
-  const parts = textPartsOf(notice.summary, names);
+  /* 3a-4: the notice in the words the queue's row uses (its kind's sentence, ids named; a member notice is its
+     message's first line, read by the queue) */
+  const parts = queued?.parts ?? noticePartsOf(notice, names);
   const summary = textOf(parts);
   const said = [{ text: '请知悉：' }, ...parts];
   if (notice.category === 'handoff') {
@@ -1365,7 +1364,7 @@ function foldRowsOf(input: {
   }
   const cardLabelOf = (card: DecisionCardV1): string => {
     const queued = queueRowByKey.get(card.cardKey);
-    return queued !== undefined ? queued.label : rowByKey.get(card.cardKey)?.label ?? '需要你决定';
+    return queued !== undefined ? queued.label : rowByKey.get(card.cardKey)?.label ?? CARD_UNNAMED;
   };
   const pageCards: DecisionCardV1[] = [];
   for (const card of cards) {
@@ -1391,9 +1390,12 @@ function foldRowsOf(input: {
       facts: [], openable: false, opens: null, reads: null });
   }
   for (const notice of page?.notices ?? []) {
-    pageLines.push(noticeFoldRow(notice, nav, input.names, input.noticeSnapshot, input.noticeSnapshotError, input.settingsHref));
+    const queued = queueRows.find((row) => row.notice !== null && row.key === notice.itemKey);
+    pageLines.push(noticeFoldRow(notice, nav, input.names, input.noticeSnapshot, input.noticeSnapshotError, input.settingsHref, queued));
   }
-  const waiting = pageCards.filter((card) => card.state === 'waiting_answer');
+  /* 3a-3 (wave-2 B4): a change_pending card merged into its candidate has no line of its own; the candidate's says it */
+  const merged = new Set(queueRows.flatMap((row) => row.merged ?? []));
+  const waiting = pageCards.filter((card) => card.state === 'waiting_answer' && !merged.has(card.cardKey));
   const closed = pageCards.filter((card) => card.state === 'closed' && card.answer === null);
   const answered = pageCards.filter((card) => card.state !== 'waiting_answer' && card.answer !== null);
   answered.sort((left, right) => {
@@ -1434,12 +1436,8 @@ export function adaptMain(input: {
   settingsHref?: string;
 }): MainData {
   const page = input.pages[0] ?? null;
-  const notices = page === null ? [] : page.notices;
   const names = idNamesOf(input.nav);
-  const goals = input.nav.goals.map((goal) => ({
-    ...goal,
-    notices: notices.filter((notice) => subjectGoalId(notice.subject) === goal.goalId).map((notice) => textOf(textPartsOf(notice.summary, names))),
-  }));
+  const { goals } = input.nav;
   const display = input.nav.selectedDisplay;
   const selected = goals.find((goal) => goal.goalId === input.nav.selectedGoalId);
   const lineGoal = goals.find((goal) => goal.goalId === input.line?.line.goalId);
@@ -1451,7 +1449,6 @@ export function adaptMain(input: {
   });
   return {
     ...input.nav,
-    goals,
     goalBar: {
       ...goalControlsOf(display),
       ...goalBarTextOf(display, display?.facts ?? null, input.nav.tasks, input.nav.counts.working, page?.pendingSourceRequests),

@@ -17,7 +17,6 @@ export type RailInboxRow = {
   count: string;
   /** The number behind `count` (the lower bound when it says 至少), for the icon strip's corner. */
   n: number;
-  square: string;
   title: string;
   current: boolean;
   target: RailTarget;
@@ -28,10 +27,14 @@ export type RailGoalRow = {
   goalId: string;
   ord: string;
   name: string;
-  /** The row's quiet lines: its setting (已暂停，可继续, 排队等参谋 · 第 n 位, …) and Main's notice lines. */
+  /** The row's quiet line: its setting (已暂停，可继续, 排队等参谋 · 第 n 位, …). Its notices are 请知悉's, never listed here
+   * (polish 121-178 第 4 包: they were the same notice a third time on the screen, ids and all). */
   subs: string[];
   /** `NavGoal.nText`; null draws no count. */
   count: string | null;
+  /** It has cards known to wait for you (`NavGoal.n` above 0): only these are warm and counted on the strip; a count that
+   * is only a lower bound (至少 0, 暂时读不到) is 需要你决定's to say, as n+ or ?. */
+  waits: boolean;
   square: string;
   title: string | null;
   current: boolean;
@@ -52,6 +55,8 @@ export type RailLineRow = {
   card: RailLineCard;
   /** The side the card prefers: above for the last three rows and the archived names (it turns over without room). */
   defaultUp: boolean;
+  /** It waits for you (`NavLine.attention` decide): the icon strip counts these (polish 121-178 第 5 包). */
+  waits: boolean;
 };
 export type RailLinesView = {
   /** list: Main, Plan, Decide, Done (`.wl-nm`, the word beside the name); twoLine: Chain, Member (`row-sub`). */
@@ -83,8 +88,6 @@ export type RailOptions = {
   openInbox?: Partial<Record<'decide' | 'notice', () => void>> | undefined;
   /** Decide: the 需要你决定 row is the page itself. */
   inboxCurrent?: boolean | undefined;
-  /** Main: each Goal's notice lines from `main/read`. */
-  notices?: Readonly<Record<string, readonly string[]>> | undefined;
   /** Main: the line order moved since the rail first showed it. */
   stale?: { tip: string; onResort(): void } | null | undefined;
   /** Chain and Member say what their own click does; the default is Main's words. */
@@ -142,17 +145,14 @@ function railInboxOf(nav: NavData, o: RailOptions): RailInboxView {
       : o.page === 'plan' ? '打开这个目标里要决定的事' : '打开第一条要决定的事';
   const noticeTitle = noticeOpen !== undefined ? '不需要处理，看过后标为已读'
     : o.page === 'plan' ? '在主画面查看' : '在主对话里查看';
-  /* Decide greys an empty row's square; the other rails keep the row's colour. */
-  const quiet = (n: number, on: string) => 'sq z10 ' + (o.page === 'decide' && n === 0 ? 's-idle' : on);
   const decideN = o.decideCount?.n ?? nav.inbox.decideN;
   const decide: RailInboxRow = {
     kind: 'decide', name: '需要你决定', count: o.decideCount?.text ?? nav.inbox.decideText, n: decideN,
-    square: quiet(decideN, 's-decide'),
     title: decideTitle, current: o.inboxCurrent === true,
     target: decideOpen === undefined ? mainLink : { kind: 'button', onClick: decideOpen },
   };
   const notice: RailInboxRow = {
-    kind: 'notice', name: '请知悉', count: nav.inbox.noticeText, n: nav.inbox.noticeN, square: quiet(nav.inbox.noticeN, 's-waiting'),
+    kind: 'notice', name: '请知悉', count: nav.inbox.noticeText, n: nav.inbox.noticeN,
     title: noticeTitle, current: false,
     target: noticeOpen === undefined ? mainLink : { kind: 'button', onClick: noticeOpen },
   };
@@ -180,8 +180,9 @@ function railGoalsOf(nav: NavData, o: RailOptions): RailGoalsView {
       goalId: goal.goalId,
       ord: String(goal.ordinal ?? index + 1),
       name: goal.title,
-      subs: [...(goal.hasSub ? [goal.sub] : []), ...(o.notices?.[goal.goalId] ?? [])],
+      subs: goal.hasSub ? [goal.sub] : [],
       count: goal.hasN ? goal.nText : null,
+      waits: goal.n > 0,
       /* nav.ts: a Goal that waits for another is drawn hollow. */
       square: 'sq z10 s-' + (goal.future ? 'future' : goal.st),
       title: own !== undefined ? goal.tip + (here && own.onBack !== null ? '。点一下回到主对话' : '')
@@ -224,6 +225,7 @@ function lineRowOf(line: NavLine, index: number, count: number, archived: boolea
       hint: o.lineHint?.(line, current) ?? defaultHint(line, current, target),
     },
     defaultUp: archived || index >= count - 3,
+    waits: !archived && line.attention === 'decide',
   };
 }
 

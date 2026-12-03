@@ -47,8 +47,8 @@ describe('reads and page states (E3A-1, E3A-2, E3A-6, rulings 10, 11)', () => {
     for (const name of ['UI', 'Composition', 'Workflow', 'AgentRuntime', 'WorkGraph']) expect(headOf(name)).toBeTruthy();
     expect(screen.getByRole('link', { name: /回到对话/ })).toHaveAttribute('href', '/main?goal=arch-goal');
     for (const r of ['goals/read', 'architecture/read', 'architecture/observation-state', 'architecture/query', 'files/list', 'lines/list',
-      'tasks/query', 'architecture/change-scope', 'role-lines/operations', 'knowledge/status']) expect(count(r)).toBe(1);
-    for (const r of ['architecture/find', 'architecture/work-scope', 'architecture/semantic-links', 'notes/list']) expect(count(r)).toBe(0);
+      'tasks/query', 'architecture/change-scope', 'role-lines/operations', 'knowledge/status', 'architecture/work-scope']) expect(count(r)).toBe(1);
+    for (const r of ['architecture/find', 'architecture/semantic-links', 'notes/list']) expect(count(r)).toBe(0);
     await user.click(headOf('Host')!);
     expect(within(await detail()).getByRole('link', { name: '在工作台里看' })).toHaveAttribute('href', '/main?goal=arch-goal');
   });
@@ -59,10 +59,11 @@ describe('reads and page states (E3A-1, E3A-2, E3A-6, rulings 10, 11)', () => {
     expect(document.querySelector('.ov-goal')).toHaveTextContent('目标 4 · 别的目标');
   });
 
-  it('without ?goal draws the project level, reads no Goal, tasks or changes and says 还没接通 (E3A-05n, B2-11)', async () => {
+  it('without ?goal draws the project level, reads no Goal, tasks or changes and says nothing of changes (E3A-05n, B2-11; W4: not 还没接通)', async () => {
     const { count } = open('/architecture');
     const top = await head('coding-platform');
-    expect(top).toHaveTextContent('2,709 个文件 · 还没接通');
+    expect(top).toHaveTextContent(/2,709 个文件$/);
+    expect(document.querySelector('.ov-canvas')!.textContent).not.toContain('还没接通');
     expect(document.querySelector('.ov-goal')).toHaveTextContent('');
     expect(screen.getByRole('link', { name: /回到对话/ })).toHaveAttribute('href', '/main');
     for (const r of ['goals/read', 'tasks/query', 'architecture/change-scope']) expect(count(r)).toBe(0);
@@ -137,7 +138,7 @@ describe('levels, selection and details (E3A-1, E3A-2, E3A-3, E3A-5, ruling 4)',
     expect((await detail()).querySelector('.d-title')).toHaveTextContent('WorkGraph');
   });
 
-  it('a file of a group level is a leaf: its detail reads its note by anchor and says 还没接通 for its references (E3A-10, E3A-11)', async () => {
+  it('a file of a group level is a leaf: its detail reads its note by anchor and says quietly that its references are not listed (E3A-10, E3A-11; A10)', async () => {
     const { user, sent } = open(G + '&level=' + WG);
     await user.click(await head('tasks'));
     await user.click(within(await detail()).getByRole('button', { name: '进入这一层' }));
@@ -146,18 +147,20 @@ describe('levels, selection and details (E3A-1, E3A-2, E3A-3, E3A-5, ruling 4)',
     const d = await detail();
     await waitFor(() => expect(sent('notes/list').at(-1)).toMatchObject({ anchor: { kind: 'file', path: WG + '/tasks/completion-policy.ts' }, limit: 1 }));
     const rel = d.querySelector('.d-rel')!;
-    expect(rel).toHaveTextContent('引用还没接通被引用还没接通');
-    expect(document.querySelector('.tr.fold')).toHaveTextContent('还没接通');
+    expect(rel).toHaveTextContent('引用这里不列文件之间的引用');
+    expect(rel).not.toHaveTextContent('还没接通');
+    /* polish 121-178 package 3: the list's last row says, quietly, that every file is above (no 还没接通) */
+    expect(document.querySelector('.tr.fold')).toHaveTextContent(/^这一组的文件都列在上面$/);
   });
 
-  it('a reference count opens the edge detail with its count and 来源文件 还没接通 (B2-03a, B2-03b)', async () => {
+  it('a reference count opens the edge detail with its count and a quiet 来源文件 line (B2-03a, B2-03b; W4: not 还没接通)', async () => {
     const { user } = open();
     await head('Host');
     await user.click(screen.getByRole('button', { name: 'UI → Host（类型引用），59 处引用' }));
     const d = await detail();
     expect(d.querySelector('.d-title')).toHaveTextContent('UI → Host（类型引用）');
     expect(d.querySelector('.d-state')).toHaveTextContent('59 处引用');
-    expect(d.querySelector('.d-rel')).toHaveTextContent('来源文件还没接通');
+    expect(d.querySelector('.d-rel')).toHaveTextContent('来源文件这里不列引用出自哪些文件');
   });
 
   it('hovering a module shows its card from what is read, without a request (E3A-14)', async () => {
@@ -188,7 +191,7 @@ describe('levels, selection and details (E3A-1, E3A-2, E3A-3, E3A-5, ruling 4)',
     await head('Host');
     const before = host.calls.length;
     await user.click(screen.getByRole('button', { name: '图例' }));
-    expect(screen.getByLabelText('图例', { selector: '.legend' })).toHaveTextContent('本目标未改动');
+    expect(screen.getByRole('dialog', { name: '图例' })).toHaveTextContent('本目标未改动');
     await user.click(screen.getByRole('button', { name: '切换到浅色' }));
     expect(document.querySelector('[data-page="architecture"]')).toHaveClass('t-light');
     expect(host.calls.length).toBe(before);
@@ -230,6 +233,28 @@ describe('search and work scope (E3A-03, E3A-04, E3A-05, lead Q2)', () => {
     await settle();
     expect(count('architecture/work-scope')).toBe(1);
   });
+
+  it('the project level names no layer of one platform, says 正在处理 n 个 without the switch, and its legend lists what it draws (polish 121-178 package 3, M3)', async () => {
+    const { user } = open();
+    await head('Host');
+    /* broken: the modules sit in boxes named 外层 / 核心模块 / 共享 after this platform's paths, or 正在处理 waits for 只看当前工作 */
+    expect([...document.querySelectorAll('.ov-box-t')].map((b) => b.textContent).filter((t) => t !== '' && t !== '支撑')).toEqual([]);
+    await waitFor(() => expect(document.querySelector('.ov-intro-n')).toHaveTextContent(/ · 正在处理 \d+ 个$/));
+    expect(caption().textContent).not.toMatch(/分组：|连线：/);
+    await user.click(screen.getByRole('button', { name: '图例' }));
+    const legend = screen.getByRole('dialog', { name: '图例' });
+    for (const word of ['Contracts', 'Kernel', 'Composition', '共享层']) expect(legend).not.toHaveTextContent(word);
+    await user.click(within(legend).getByRole('button', { name: '怎么读' }));
+    expect(legend).toHaveTextContent('分组是架构目录声明的模块和包含关系；连线是代码里观察到的引用。');
+    /* not modal: the map takes a click while it stays open */
+    await user.click(headOf('Host')!);
+    expect((await detail()).querySelector('.d-title')).toHaveTextContent('Host');
+    expect(screen.getByRole('dialog', { name: '图例' })).toBeInTheDocument();
+    await user.click(within(legend).getByRole('button', { name: '关闭图例' }));
+    expect(screen.queryByRole('dialog', { name: '图例' })).toBeNull();
+    /* E6: the focus goes back to the switch that opened it */
+    expect(screen.getByRole('button', { name: '图例' })).toHaveFocus();
+  });
 });
 
 describe('semantic layer (E3A-12, B9)', () => {
@@ -242,7 +267,11 @@ describe('semantic layer (E3A-12, B9)', () => {
     await waitFor(() => expect(panel).toHaveTextContent('流程'));
     expect(count('architecture/semantic-links')).toBe(1);
     expect(count('architecture/semantic-flows')).toBe(1);
-    expect(caption()).toHaveTextContent('语义联系是 Agent 写下的理解，不当作代码依赖');
+    /* the reading rule is the legend's 怎么读 now (polish 121-178 package 3), listed while the layer is on */
+    await user.click(screen.getByRole('button', { name: '图例' }));
+    const legend = screen.getByRole('dialog', { name: '图例' });
+    await user.click(within(legend).getByRole('button', { name: '怎么读' }));
+    expect(legend).toHaveTextContent('语义联系是 Agent 写下的理解，不当作代码依赖');
     await user.click(screen.getByRole('button', { name: '语义联系' }));
     expect(screen.queryByLabelText('语义联系', { selector: '.ov-sem-panel' })).toBeNull();
     await settle();

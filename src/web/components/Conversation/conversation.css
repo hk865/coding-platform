@@ -11,3 +11,6 @@ button.bq-ref:hover { color: var(--text); }
 /* A folded line's words take the room and its toggle keeps to one line at the end (Main:134-135; FoldRow) */
 .plan-line > span { flex: 1 1 auto; min-width: 0; }
 .plan-line .btn-text { flex: none; white-space: nowrap; }
+/* the card waiting for you: its icon and 要你决定 in the warm colour, the one thing in the thread that asks you to act */
+.plan-line.is-waits > .ico, .plan-line > .fold-mark { color: var(--yellow-text); }
+.plan-line > .fold-mark { flex: none; font-weight: 500; }

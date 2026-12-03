@@ -14,16 +14,18 @@ import { readyValue, type RouteError } from '../../api/client.js';
 import { logReadError } from '../../api/error-text.js';
 import { useBootstrap, useCoreQueries, useCoreQuery, usePageQuery } from '../../api/hooks.js';
 import {
-  pinsFor, taskTripleOf, type CandidateDetail, type CandidateFactsRead, type DecideSource, type DecisionCardV1,
+  noticeMessageRefOf, pinsFor, taskTripleOf, type CandidateDetail, type CandidateFactsRead, type DecideSource, type DecisionCardV1,
   type DecisionQueueReadV1, type KnowledgeNoticeRead, type KnowledgeProblemsRead, type KnowledgeRecoveryRead,
 } from '../../view-model/decide.js';
 import type { NavData } from '../../view-model/nav.js';
+import { candidateReadOf } from '../../view-model/plan.js';
+import type { MessageBody } from '../../../contracts/mailbox.js';
 
 export type DecisionQueueTab = 'open' | 'done';
 
 /** `adaptDecide`'s queue side; the page adds `nav`, `scope`, `selectedGoalId` and its own extra reads. */
 export type DecisionQueueSource = Required<Pick<DecideSource, 'queue' | 'tasks' | 'candidates' | 'workspaceRevision'
-  | 'noticeFacts' | 'workspaceNames'>> & Pick<DecideSource, 'proposalFiles'>;
+  | 'noticeFacts' | 'noticeBodies' | 'workspaceNames'>> & Pick<DecideSource, 'proposalFiles'>;
 
 export type DecisionQueue = {
   /** The queue's pages, `[]` before the first answer; `cards` is every card of every section. */
@@ -102,6 +104,11 @@ export function useDecisionQueue(nav: NavData | null, scope: CoreScope | null, o
   const candidateFacts = useCoreQueries<CandidateFactsRead>('decisions/candidate-card', candidateCards.map((card) => ({
     scope: at, input: { goalRef: pinsFor(card, 'Goal')[0]?.ref, proposalRef: pinsFor(card, 'PlanProposal')[0]?.ref },
   })));
+  /* 3a-6: what a candidate asked for by a request changes in the current plan (the Plan page's read of its delta) */
+  const asked = useMemo(() => candidateCards.filter((card) => card.requestRef !== null), [candidateCards]);
+  const impacts = useCoreQueries<unknown>('plans/request-candidate', asked.map((card) => ({
+    scope: at, input: { goalRef: pinsFor(card, 'Goal')[0]?.ref, requestRef: card.requestRef },
+  })), { orNull: true });
 
   const structural = useMemo(() => waiting.filter((card) => card.source.kind === 'structural_proposal'
     && pinsFor(card, 'ArchitectureProposalBatch').length > 0), [waiting]);
@@ -116,6 +123,13 @@ export function useDecisionQueue(nav: NavData | null, scope: CoreScope | null, o
     conflicts.map((notice) => ({ scope: at, input: { noticeId: noticeId(notice.itemKey) } })), { orNull: true });
   const recovery = useCoreQueries<{ items: Listed<KnowledgeRecoveryRead> } | null>('knowledge/recovery-items',
     knowledge.map((notice) => ({ scope: at, input: { noticeId: noticeId(notice.itemKey) } })), { orNull: true });
+  /* 3a-4: a member notice is its message's text (the line view's `messages/body`, read once), in the message's workspace */
+  const members = useMemo(() => pages.flatMap((page) => page.notices ?? []).flatMap((notice) => {
+    const ref = noticeMessageRefOf(notice);
+    return ref === null ? [] : [{ key: notice.itemKey, ref }];
+  }), [pages]);
+  const bodies = useCoreQueries<MessageBody | null>('messages/body', members.map(({ ref }) => ({
+    scope: { projectId: ref.projectId, workspaceId: ref.workspaceId }, input: { messageRef: ref, part: 'message' }, final: true })), { orNull: true });
 
   const firstReads = [queue, ...(revisionOwn ? [registration] : []), ...graphs];
   const loading = nav !== null && firstReads.some((read) => read.isPending && read.fetchStatus !== 'idle');
@@ -135,6 +149,13 @@ export function useDecisionQueue(nav: NavData | null, scope: CoreScope | null, o
     const candidates: Record<string, CandidateDetail> = {};
     candidateCards.forEach((card, index) => {
       candidates[card.cardKey] = { proposal: valueOr(proposals[index]!, null) ?? null, facts: valueOr(candidateFacts[index]!, null) ?? null };
+      const ask = asked.indexOf(card);
+      const impact = ask < 0 ? undefined : valueOr(impacts[ask]!, 'failed');
+      if (impact === 'failed') candidates[card.cardKey]!.marks = null;
+      else if (impact !== undefined) {
+        candidates[card.cardKey]!.marks = impact === null ? [] : candidateReadOf(impact).impact.marks
+          .map((mark) => ({ change: mark.change, title: mark.after.task.title }));
+      }
     });
     const proposalFiles: Record<string, BatchFiles | null> = {};
     structural.forEach((card, index) => {
@@ -158,13 +179,19 @@ export function useDecisionQueue(nav: NavData | null, scope: CoreScope | null, o
         : read.data === null || read.data === undefined ? 'not_found' as const : read.data.items;
       noticeFacts[notice.itemKey] = conflictAt < 0 ? { recovery: items } : { recovery: items, problems: problemValue };
     });
+    const noticeBodies: Record<string, string | null> = {};
+    members.forEach((member, index) => {
+      const body = valueOr(bodies[index]!, null);
+      if (body !== undefined) noticeBodies[member.key] = body?.text ?? null;
+    });
     return {
-      queue: queue.data, tasks, candidates, noticeFacts, workspaceNames,
+      queue: queue.data, tasks, candidates, noticeFacts, noticeBodies, workspaceNames,
       workspaceRevision: registration.data?.workspace.revision ?? 0,
       ...(structural.length > 0 ? { proposalFiles } : {}),
     };
   }, [nav, scope, queue.data, revisionWaits, revisionOwn, registration.data, registration.error, cards, taskGoals, graphs,
-    candidateCards, proposals, candidateFacts, structural, batchFiles, boot.data, knowledge, conflicts, problems, recovery]);
+    candidateCards, proposals, candidateFacts, asked, impacts, structural, batchFiles, boot.data, knowledge, conflicts, problems, recovery,
+    members, bodies]);
 
   const retry = () => {
     for (const read of firstReads) if (read.error !== null) void read.refetch();

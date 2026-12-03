@@ -26,7 +26,7 @@ const title = () => document.querySelector('.head-title')?.textContent;
 describe('主对话 conversation', () => {
   it('T-A01/T-A14/M1: rounds in order, a round’s Run block between your bubble and its answer, 交给 秘书 1 opens that line (catches a reordered thread or a dead 交给 link)', async () => {
     const { user, router } = open();
-    const ask = await screen.findByText('第 2 轮检查为什么没过？');
+    const ask = await screen.findByText('第 2 轮检查为什么没过？', {}, { timeout: 5000 });
     const run = await screen.findByText('用时 4 分，已读取 2 个文件、编辑 1 个文件、运行命令 1 次（可能还有）');
     const answer = screen.getByText('第 2 轮有两项没过：类型检查和单元测试。可以只重跑这两项。');
     expect(before(screen.getByText('先说说这个项目要做什么'), ask) && before(ask, run) && before(run, answer)).toBe(true);

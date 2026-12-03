@@ -25,10 +25,11 @@ function flatOf(tokens: readonly Token[], key: string): ReactNode[] {
 }
 
 /** A short place (a card or row title, a rail sub-row; polish.md): inline code and bold only, block marks dropped, a
- * list joined with “ · ”, one line ending in an ellipsis. */
-export function InlineText({ text, className }: { text: string; className?: string }) {
+ * list joined with “ · ”, one line ending in an ellipsis; `wrap`: a title shown whole on as many lines as it takes (a
+ * node detail's, polish 121-178 package 3). */
+export function InlineText({ text, className, wrap = false }: { text: string; className?: string; wrap?: boolean }) {
   /* a rail redrawn on every read draws the same names; each is lexed once */
   const parts = useMemo(() => marked.lexer(text, MARKDOWN_OPTIONS).filter((token) => token.type !== 'space')
     .flatMap((block, at) => [...(at > 0 ? [' '] : []), ...flatOf([block], String(at))]), [text]);
-  return <span className={'md-inline ellipsis' + (className === undefined ? '' : ' ' + className)}>{parts}</span>;
+  return <span className={'md-inline' + (wrap ? '' : ' ellipsis') + (className === undefined ? '' : ' ' + className)}>{parts}</span>;
 }

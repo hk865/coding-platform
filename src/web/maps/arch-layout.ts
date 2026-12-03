@@ -5,12 +5,11 @@
  * children are files (`filesLayout`), the lines drawn on demand (`ArchMap.extra`) and the file arcs (`arcPath`).
  * Every number is the board's, so the page draws the same picture. `ArchMap` keeps the board's per-read caches.
  */
-import { NOT_CONNECTED_TEXT } from '../view-model/not-connected.js';
 import type { ArchRepoModel } from '../view-model/arch-overview.js';
 import { cycleText, levelEdges, repoFromData, type ArchNode, type ArchRepo, type LevelEdge, type LevelEdges } from './arch-repo.js';
 import { fmtCount } from '../view-model/text.js';
 
-export type SpecRow = { ids: string[]; box: string | null; chain?: boolean; base?: boolean; band?: boolean; grid?: boolean };
+export type SpecRow = { ids: string[]; box: string | null; band?: boolean; grid?: boolean };
 export type NodeSize = { w: number; h: number; rows: number; more: boolean };
 export type NodePos = { id: string; x: number; y: number; w: number; h: number; row: number; cx: number };
 type Seg = { x1: number; x2: number; lo: number; hi: number; track: number };
@@ -32,21 +31,19 @@ export type GraphLayout = {
   size: Record<string, NodeSize>; rowOf: Record<string, number>; geo: Geo; plan: EdgePlan;
   boxes: Array<{ name: string | null; x: number; y: number; w: number; h: number }>; head: { x: number; y: number };
   w: number; h: number; paths: RoutedPath[]; labels: Record<string, LabelPos>; rects: Rect[]; dense: boolean;
-  base: string[]; band: string[]; fwdCount: number; backCount: number; skeletonCount: number;
+  band: string[]; fwdCount: number; backCount: number; skeletonCount: number;
 };
 export type FileEdge = { from: string; to: string; t: boolean };
 export type FilesLayout = { mode: 'files'; key: string; order: string[]; edges: FileEdge[]; w: number };
 export type LevelLayout = GraphLayout | FilesLayout;
 export type ExtraRoute = { paths: RoutedPath[]; labels: Record<string, LabelPos> };
 
-/** The SYS row groups' box names (the adapter's `group`). */
-export const GROUP_NAMES: Record<string, string> = { outer: '外层', business: '业务', core: '核心模块', shared: '共享', band: '支撑' };
-
 const snap = (v: number) => Math.round(v - 0.5) + 0.5;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-/** The count on a line: 未用 for a declared-only edge, 还没接通 without a count, else the references. */
-export const edgeText = (e: LevelEdge): string => (e.decl ? '未用' : e.noCount ? NOT_CONNECTED_TEXT : fmtCount(e.n));
+/** The count on a line: 未用 for a declared-only edge, the references, or nothing (no label) without a count (polish
+ * 121-178 package 3: no 还没接通 on the map). */
+export const edgeText = (e: LevelEdge): string => (e.decl ? '未用' : e.noCount ? '' : fmtCount(e.n));
 
 export function nodeSize(n: ArchNode, io: boolean): NodeSize {
   const k = n.kids.length; const rows = Math.min(3, Math.ceil(k / 12)); const more = k > 36;
@@ -136,11 +133,11 @@ export function transitiveReduction(edges: LevelEdge[]): LevelEdge[] {
   return edges.filter((e) => !via(e.from, e.to));
 }
 
-/** Rows centred, then a few barycentre passes (a chain, band or grid row keeps its order). */
+/** Rows centred, then a few barycentre passes (a band or grid row keeps its order). */
 export function placeX(spec: SpecRow[], size: Record<string, NodeSize>, edges: LevelEdge[]): Record<string, NodePos> {
   const pos: Record<string, NodePos> = {};
   const place = () => spec.forEach((row, ri) => {
-    const gx = row.band || row.grid ? 24 : row.base ? 40 : 64;
+    const gx = row.band || row.grid ? 24 : 64;
     const tot = row.ids.reduce((a, id) => a + size[id]!.w, 0) + gx * (row.ids.length - 1);
     let x = -tot / 2;
     row.ids.forEach((id) => { pos[id] = { id, x, y: 0, w: size[id]!.w, h: size[id]!.h, row: ri, cx: x + size[id]!.w / 2 }; x += size[id]!.w + gx; });
@@ -151,7 +148,7 @@ export function placeX(spec: SpecRow[], size: Record<string, NodeSize>, edges: L
   for (let it = 0; it < 8; it += 1) {
     const seq = spec.map((_x, ii) => ii); if (it % 2) seq.reverse();
     seq.forEach((ri) => {
-      const row = spec[ri]!; if (row.chain || row.band || row.grid) return;
+      const row = spec[ri]!; if (row.band || row.grid) return;
       const bc: Record<string, number> = {};
       row.ids.forEach((id) => { const xs = nb[id]!.map((m) => pos[m]!.cx); bc[id] = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : pos[id]!.cx; });
       const ord = row.ids.slice();
@@ -319,6 +316,7 @@ export function placeLabels(paths: RoutedPath[], rects: Rect[], fixed: RoutedPat
     || placed.some((q) => q.x < x + w + 3 && x < q.x + q.w + 3 && q.y < yy + H + 1 && yy < q.y + H + 1)
     || rects.some((r) => r.x < x + w && x < r.x + r.w && r.y < yy + H && yy < r.y + r.h);
   paths.forEach((p) => {
+    if (p.text === '') return;
     const w = Math.round(String(p.text).length * 7.2 + 8); const n = p.pts.length; const end = p.pts[n - 1]!; const prev = p.pts[n - 2]!;
     const cand: Array<[number, number]> = [];
     if (p.kind === 'side') {
@@ -377,8 +375,7 @@ export function roundPath(pts: Array<[number, number]>, r: number): string {
   return d + ' L' + r1(z[0]) + ' ' + r1(z[1]);
 }
 
-/** A level with groups: semantic clusters as tinted boxes, layered top → down, the shared layer as a band at the
- * bottom (no lines until a node is hovered or selected), non-code / support nodes in a quiet band below that. Up to
+/** A level: its nodes layered top → down by their references, non-code / support nodes in a quiet band below. Up to
  * 20 references are drawn; above that only the backbone, and a hovered or selected node's lines on demand. */
 export function graphLayout(R: ArchRepo, E: LevelEdges, L: ArchNode, view: 'sem' | 'dir'): GraphLayout {
   const WGID = 'src/core/work-graph';
@@ -386,18 +383,14 @@ export function graphLayout(R: ArchRepo, E: LevelEdges, L: ArchNode, view: 'sem'
   const kids = dir ? R.wgDirs : L.kids; const ids = kids.map((k) => k.id);
   const nodeOf = (id: string) => (R.byId[id] || R.dirById[id])!;
   const real = E.list.filter((e) => !e.decl);
-  const spec: SpecRow[] = []; let base: string[] = []; let band: string[] = [];
+  const spec: SpecRow[] = []; let band: string[] = [];
   if (isSys) {
-    const by = (g: string) => kids.filter((k) => k.group === g).map((k) => k.id);
-    const outer = ['src/ui', 'src/app', 'src/composition'].filter((id) => ids.indexOf(id) >= 0);
-    /* a row is only for a group the project has: an empty row has no height (most projects have no 业务 module) */
-    if (outer.length) spec.push({ ids: outer, box: GROUP_NAMES['outer']!, chain: true });
-    const business = by('business');
-    if (business.length) spec.push({ ids: business, box: GROUP_NAMES['business']! });
-    const core = by('core');
-    const lp = lpLayers(core, real.filter((e) => core.indexOf(e.from) >= 0 && core.indexOf(e.to) >= 0));
-    layerRows(core, lp).forEach((r) => spec.push({ ids: r, box: GROUP_NAMES['core']! }));
-    base = by('shared'); band = by('band');
+    /* the catalog does not group the top modules: they are one group, layered by their references; the directories no
+       module declares are the support band (polish 121-178 package 3: no row is named after one project's layers) */
+    const mods = ids.filter((id) => nodeOf(id).kind !== 'band');
+    band = ids.filter((id) => nodeOf(id).kind === 'band');
+    const lp = lpLayers(mods, real.filter((e) => mods.indexOf(e.from) >= 0 && mods.indexOf(e.to) >= 0));
+    layerRows(mods, lp).forEach((r) => spec.push({ ids: r, box: null }));
   } else {
     const linked: Record<string, boolean> = {}; real.forEach((e) => { linked[e.from] = true; linked[e.to] = true; });
     const main = ids.filter((id) => linked[id] || nodeOf(id).code > 0);
@@ -409,17 +402,13 @@ export function graphLayout(R: ArchRepo, E: LevelEdges, L: ArchNode, view: 'sem'
       layerRows(main, lp).forEach((r) => spec.push({ ids: r, box: wgSem ? L.name : null }));
     }
   }
-  if (base.length) spec.push({ ids: base, box: GROUP_NAMES['shared']!, base: true });
-  for (let s = 0; s < band.length; s += 4) spec.push({ ids: band.slice(s, s + 4), box: isSys ? GROUP_NAMES['band']! : '不参与引用', band: true });
-  /* edge kinds: to the shared layer, along the layering, or against it (closes an observed cycle) */
+  for (let s = 0; s < band.length; s += 4) spec.push({ ids: band.slice(s, s + 4), box: isSys ? '支撑' : '不参与引用', band: true });
+  /* edge kinds: along the layering, or against it (closes an observed cycle) */
   const rowOf: Record<string, number> = {}; spec.forEach((r, ri) => r.ids.forEach((id) => { rowOf[id] = ri; }));
-  const baseSet: Record<string, boolean> = {}; base.forEach((id) => { baseSet[id] = true; });
   E.list.forEach((e) => {
     const a = rowOf[e.from]; const b = rowOf[e.to];
     if (a === undefined || b === undefined) e.kind = 'none';
-    else if (baseSet[e.to]) e.kind = 'base';
     else if (b > a) e.kind = 'fwd';
-    else if (b === a && spec[a]!.chain && Math.abs(spec[a]!.ids.indexOf(e.from) - spec[a]!.ids.indexOf(e.to)) === 1) e.kind = 'fwd';
     /* The only observed edges are module dependencies; draw them at their own level instead of treating a same-row
        module edge as a cycle. */
     else if (nodeOf(e.from).kind !== 'file' && nodeOf(e.to).kind !== 'file') e.kind = 'fwd';
@@ -484,7 +473,7 @@ export function graphLayout(R: ArchRepo, E: LevelEdges, L: ArchNode, view: 'sem'
   const labels = placeLabels(paths, rects, []);
   const order: string[] = []; spec.forEach((r) => r.ids.forEach((id) => order.push(id)));
   return { mode: 'graph', key: L.id + '|' + view, view, spec, order, pos, size, rowOf, geo, plan, boxes, head: { x: bx0 + 4, y: 14 }, w, h,
-    paths, labels, rects, dense, base, band, fwdCount: fwd.length, backCount: back.length, skeletonCount: skeleton.length };
+    paths, labels, rects, dense, band, fwdCount: fwd.length, backCount: back.length, skeletonCount: skeleton.length };
 }
 
 /** Files of one group, ordered by their references inside it (a file comes before the files it references). */

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Button } from '../Button/index.js';
-import { Icon } from '../Icon/index.js';
+import { Icon, type IconName } from '../Icon/index.js';
 import { Menu, MenuItem } from '../Menu/index.js';
-import type { AuxTabKey, AuxTabView } from './views.js';
+import { Tip } from '../Tip/index.js';
+import { isCommandTab, type AuxTabKey, type AuxTabView } from './views.js';
 
 export type AuxTabStripProps = {
   tabs: readonly AuxTabView[];
@@ -23,8 +24,17 @@ export type AuxTabStripProps = {
   };
 };
 
-/** The tabs the strip does not show whole (scrolled out, or cut at its edge), measured when the strip scrolls, resizes
- * or its tabs change. */
+/** A tab's icon, the same on its tab and, folded, on the right strip (polish 121-178: one icon per thing). A page of
+ * one thing's detail takes the node's: a node page (`n:…`) and a decision card's 详情 (`card`, 第 4 包). */
+export function tabIconOf(key: AuxTabKey): IconName {
+  if (key === 'task' || key === 'arch') return key === 'task' ? 'taskMap' : 'archMap';
+  if (key === 'files' || key === 'diff') return key === 'files' ? 'folder' : 'diff';
+  return isCommandTab(key) ? 'cmd' : key.startsWith('f:') ? 'file' : 'node';
+}
+
+/** The tabs the strip does not show whole (scrolled out, cut at its edge, or partly under the open tab, which sticks to
+ * the edge over its neighbour), measured when the strip scrolls, resizes or its tabs change. Never the open tab: it is
+ * what the pane shows, and wider than the strip it narrows to it (kit.css), its × in reach (review R-1). */
 function useHiddenTabs(list: RefObject<HTMLDivElement | null>, tabs: readonly AuxTabView[]): readonly string[] {
   const [hidden, setHidden] = useState<readonly string[]>([]);
   const shape = tabs.map((t) => t.key + (t.on ? '*' : '') + t.name).join('\n');
@@ -33,9 +43,11 @@ function useHiddenTabs(list: RefObject<HTMLDivElement | null>, tabs: readonly Au
     if (el === null) return undefined;
     const measure = () => {
       const box = el.getBoundingClientRect();
-      const out = [...el.querySelectorAll<HTMLElement>('[data-tab]')].filter((tab) => {
+      const open = el.querySelector('.tab.is-on')?.getBoundingClientRect() ?? null;
+      const out = [...el.querySelectorAll<HTMLElement>('[data-tab]:not(.is-on)')].filter((tab) => {
         const r = tab.getBoundingClientRect();
-        return r.left < box.left - 1 || r.right > box.right + 1;
+        const under = open !== null && r.right > open.left + 1 && r.left < open.right - 1;
+        return under || r.left < box.left - 1 || r.right > box.right + 1;
       }).map((tab) => tab.dataset['tab'] ?? '');
       setHidden((was) => (was.join('\n') === out.join('\n') ? was : out));
     };
@@ -52,7 +64,8 @@ function useHiddenTabs(list: RefObject<HTMLDivElement | null>, tabs: readonly Au
  * A pane's tab strip (Main.dc.html:1379-1418; panes: layout 121-176): 任务图 / 架构图 stay; tool tabs, file pages and
  * node pages close with ×; + opens a tool tab (or another 命令 page) here, and with several panes moves the open tab;
  * on the area's top-right pane the layout button, 放大 (hides the centre) and the last button, 隐藏 (the whole area).
- * Tabs keep their names; the ones that do not fit are listed under …n (polish 121-178 rule 4).
+ * A tab is its icon and its name (a narrow pane keeps only the icons of the tabs not open, kit.css; the hint names them);
+ * the tabs that do not fit are listed under …n (polish 121-178 rule 4).
  */
 export function AuxTabStrip({ tabs, newItems, moves, area, maxed, quotesWhileMax, drag, closePane, on }: AuxTabStripProps) {
   const [newOpen, setNewOpen] = useState(false);
@@ -66,18 +79,24 @@ export function AuxTabStrip({ tabs, newItems, moves, area, maxed, quotesWhileMax
     <div className="ptabs aux">
       <div className="pt-list" role="tablist" aria-label="辅助页" ref={list}>
         {tabs.map((t) => (
-          <span key={t.key} className={t.cls} data-tab={t.key} {...(drag === undefined ? {} : {
+          <span key={t.key} className={t.cls} data-tab={t.key} data-hidden={hidden.includes(t.key) ? 'true' : undefined} {...(drag === undefined ? {} : {
             draggable: true,
             /* a type of its own: dropped on a text box by mistake it writes nothing into the draft */
             onDragStart: (event) => { event.dataTransfer?.setData('application/x-workbench-tab', t.key); drag.start(t.key); },
             onDragEnd: drag.end,
           } satisfies ComponentProps<'span'>)}>
-            <button className="nm" type="button" role="tab" aria-selected={t.on} onClick={() => on.pick(t.key)} title={t.tip}>{t.name}</button>
+            <Tip text={t.tip === '' ? t.name : t.tip}>
+              <button className="nm" type="button" role="tab" aria-label={t.name} aria-selected={t.on} onClick={() => on.pick(t.key)}>
+                <Icon name={tabIconOf(t.key)} size="xs" /><span className="tab-name">{t.name}</span>
+              </button>
+            </Tip>
             {t.dirty ? <span className="dirty" title="有未保存的修改"><span className="sr-only">有未保存的修改</span></span> : null}
             {t.canClose ? (
-              <button className="x" type="button" onClick={() => on.close(t.key)} aria-label={t.closeLabel} title="关闭">
-                <Icon name="close" size="xs" />
-              </button>
+              <Tip text="关闭">
+                <button className="x" type="button" onClick={() => on.close(t.key)} aria-label={t.closeLabel}>
+                  <Icon name="close" size="xs" />
+                </button>
+              </Tip>
             ) : null}
           </span>
         ))}
@@ -115,7 +134,7 @@ export function AuxTabStrip({ tabs, newItems, moves, area, maxed, quotesWhileMax
             {area.layout}
             <Button kind="icon" size="sm" icon={maxed ? 'restore' : 'maximize'} aria-pressed={maxed} aria-label={maxLabel} title={maxLabel}
               onClick={on.toggleMax} />
-            <Button kind="icon" size="sm" icon="panelHide" aria-label="隐藏右栏" title="隐藏右栏" onClick={() => { setNewOpen(false); on.hide(); }} />
+            <Button kind="icon" size="sm" icon="panel" aria-label="隐藏右栏" onClick={() => { setNewOpen(false); on.hide(); }} />
           </>
         ) : null}
       </div>

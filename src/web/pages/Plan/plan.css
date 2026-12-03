@@ -7,6 +7,8 @@
 :where([data-page="plan"]) .gc dt { color: var(--text-3); font-size: 0.75rem; }
 :where([data-page="plan"]) .gc dd { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; color: var(--text-2); }
 :where([data-page="plan"]) .gc .gc-goal { color: var(--text); text-wrap: pretty; }
+/* a version's reason is the secretary's whole sentence (`InlineText wrap`), its lines balanced */
+:where([data-page="plan"]) .plan-line { text-wrap: pretty; }
 :where([data-page="plan"]) .gc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 :where([data-page="plan"]) .gc-val { color: var(--text); }
 :where([data-page="plan"]) .gc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

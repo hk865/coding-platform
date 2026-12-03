@@ -4,7 +4,7 @@
  * with words), E31-6-dom-commit b (typing keeps the same box), E3U-main-aux-files T-B18 (a quote and its ×),
  * E3U-main-line (直接干预 is off on an ended line).
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,29 @@ import { Composer } from '../../../src/web/components/Composer/index.js';
 import { ModeSwitch } from '../../../src/web/components/ModeSwitch/index.js';
 
 describe('Composer', () => {
+  it('Ctrl+Enter or ⌘+Enter sends as 发送 does; Enter alone is a new line; a key while an input method composes sends nothing (polish 121-178 第 5 包, ruling 16 reopened)', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    function Harness() {
+      const [draft, setDraft] = useState('');
+      return <Composer id="composer-input" label="发给秘书" placeholder="" draft={draft} onDraft={setDraft} send={{ off: draft.trim() === '', onSend }} />;
+    }
+    render(<Harness />);
+    const box = screen.getByRole('textbox', { name: '发给秘书' });
+    await user.click(box);
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(onSend).not.toHaveBeenCalled(); // nothing to send yet
+    await user.type(box, '第一行{Enter}第二行');
+    expect(box).toHaveValue('第一行\n第二行');
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, isComposing: true });
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, keyCode: 229 });
+    expect(onSend).not.toHaveBeenCalled();
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(box).toHaveValue('第一行\n第二行');
+  });
+
   it('typing goes into the page draft through one box, and 发送 works only once there are words (catches an empty send)', async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();

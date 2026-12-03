@@ -78,7 +78,7 @@ export function archModel(data: GoalsData): ArchModel {
     const st = !file ? n.st : n.hit === true && c?.open === true ? 'decide' : worstState(stOf(a), stOf(b));
     return { ...n, kids: [], a, b, both, st: st ?? 'none' };
   };
-  const raw: GoalsArchNode = data.maps.arch ?? { id: 'ARCH', name: data.projectId || '架构', kind: 'system', st: 'none', kids: [] };
+  const raw: GoalsArchNode = data.maps.arch ?? { id: 'ARCH', name: data.projectName || '架构', kind: 'system', st: 'none', kids: [] };
   const tree = finishTree<ArchSrc>(attach(raw), 'file');
   const counts = new Map<string, Count>();
   const count = (n: MapNode<ArchSrc>): Count => {
@@ -95,7 +95,7 @@ export function archModel(data: GoalsData): ArchModel {
 
 /** `pairTaskModel` (GB:1009-1018): project → the two Goals → stages → tasks; the tasks on the overlap are the hits. */
 export function taskModel(data: GoalsData): TaskModel {
-  const raw: GoalsTaskNode = data.maps.task ?? { id: 'GOALS', name: data.projectId || '项目', kind: 'project', st: 'none', kids: [] };
+  const raw: GoalsTaskNode = data.maps.task ?? { id: 'GOALS', name: data.projectName || '项目', kind: 'project', st: 'none', kids: [] };
   const c = data.conflict;
   return { tree: finishTree<TaskSrc>(raw, 'task'), hit: new Set(c === null ? [] : [...c.hitA, ...c.hitB].map((t) => t.id)) };
 }

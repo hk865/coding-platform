@@ -1,21 +1,25 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import type { ArchitectureWorkScopeV1 } from '../../../contracts/architecture-search.js';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import { RouteError } from '../../api/client.js';
 import { pageTextOf } from '../../api/error-text.js';
 import { useCoreQuery, usePageQuery } from '../../api/hooks.js';
+import { Button } from '../../components/Button/index.js';
 import { Crumbs } from '../../components/Crumbs/index.js';
 import { HoverCard, type HoverCardProps } from '../../components/HoverCard/index.js';
 import { Icon } from '../../components/Icon/index.js';
-import { MapLegend } from '../../components/MapLegend/index.js';
-import { MapSearch, MapSearchResults } from '../../components/MapSearch/index.js';
+import { DetailUnder } from '../../components/MapFrame/index.js';
+import { thumbLegendOf } from '../../components/MapLegend/index.js';
+import { conflictRows, MapSearch, MapSearchResults } from '../../components/MapSearch/index.js';
 import {
   archCardOf, countLine, detailIdOf, mapCardOf, MapThumb, pickNode, pinOpens, relatedOf, relLineOf, STATE_WORDS, taskCardOf, usePanZoom,
   useTaskModules, type MapLook, type MapNodes, type MapPick, type TreeRowHandlers,
 } from '../../components/MapThumb/index.js';
 import { MapToolbar } from '../../components/MapToolbar/index.js';
 import { MapNodeDetail, type MapNodeDetailProps } from '../../components/NodeDetail/index.js';
-import { ScopeSwitch } from '../../components/ScopeSwitch/index.js';
+import { ScopeSwitch, workNoteOf } from '../../components/ScopeSwitch/index.js';
+import { Tip } from '../../components/Tip/index.js';
 import type { SegOption } from '../../components/Seg/index.js';
 import { hrefOf, lineQueryOf } from '../../hrefs.js';
 import { flatOutline } from '../../maps/flat-outline.js';
@@ -111,7 +115,11 @@ function useBigTo(route: 'tasks' | 'architecture', goalId: string | null | undef
 
 /** The 任务图 tab (Main:1420-1852, `taskView`): the Goal's adopted plan as a tree or an outline, the search and 整页查看,
  * the hover card, 固定, 新标签打开, 进入这一层, a relation's line and the node detail. */
-export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: MapAsk; onSelect(taskId: string | null): void; wire: MapWire }) {
+export function TaskMapTab({ nav, ask, onSelect, wire, big = false }: {
+  nav: NavData; ask: MapAsk; onSelect(taskId: string | null): void; wire: MapWire;
+  /** The big pane beside the conversation shows this map: no 在大窗格里打开 (polish 121-178 package 3). */
+  big?: boolean;
+}) {
   const goal = nav.goals.find((entry) => entry.goalId === nav.selectedGoalId) ?? null;
   const [view, setView] = useState<'tree' | 'outline'>('tree');
   const [q, setQ] = useState('');
@@ -122,14 +130,14 @@ export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: Ma
   const moduleOf = useTaskModules('Main', wire.scope, goal?.goalId ?? null, tree !== null);
   const bigTo = useBigTo('tasks', nav.selectedGoalId);
   if (tree === null) {
-    /* §7: with no Goal at all the search says 还没有目标, as the head does */
+    /* §7: with no Goal at all the search says 还没有目标, as the head does; the empty map says how it comes, with no
+       legend or big pane for it */
     return (
       <>
-        <MapToolbar<View> view={view} views={VIEWS} onView={setView} legend={{ on: legend, onToggle: () => setLegend(!legend) }}
-          fullPageTo={bigTo}
+        <MapToolbar<View> view={view} views={VIEWS} onView={setView}
           search={<MapSearch placeholder="查找任务" value={q} note={nav.goals.length === 0 ? '还没有目标' : null} onChange={setQ}
             clearable={false} onClear={() => setQ('')} onEnter={() => undefined} />} />
-        <div className="pbody">{legend ? <MapLegend /> : null}</div>
+        <div className="pbody">{TASK_EMPTY.map((line) => <p key={line} className="pnote">{line}</p>)}</div>
       </>
     );
   }
@@ -163,8 +171,8 @@ export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: Ma
   const on = detailOn(wire, 'task', select, (id) => nodes.enter('task', id));
   return (
     <>
-      <MapToolbar<View> view={view} views={VIEWS} onView={setView} legend={{ on: legend, onToggle: () => setLegend(!legend) }}
-        fullPageTo={bigTo}
+      <MapToolbar<View> view={view} views={VIEWS} onView={setView} legend={{ on: legend, onToggle: () => setLegend(!legend), body: thumbLegendOf('task') }}
+        fullPageTo={big ? null : bigTo}
         search={<MapSearch placeholder="查找任务" value={q} note={note} onChange={setQ} clearable={query !== ''} onClear={() => setQ('')}
           onEnter={() => { if (hits[0] !== undefined) select(hits[0]); }} />} />
       <MapSearchResults more={hits.length > 6 ? '其余 ' + String(hits.length - 6) + ' 个在图里保持高亮' : ''}
@@ -179,12 +187,13 @@ export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: Ma
             pin: (id, opens) => { nodes.pin('task', id); setOpen((was) => ({ ...was, ...Object.fromEntries(opens.map((k) => [k, true])) })); select(id); },
             tab: (id, name) => { nodes.setHover(null); wire.open.tab('task', id, name); }, hover: nodes.setHover,
           }} />
-        {legend ? <MapLegend /> : null}
       </div>
       {detId !== null && goal !== null ? (
-        <MapNodeDetail page="Main" scope={wire.scope} kind="task" id={detId} tasks={tree} goal={{ id: goal.goalId, look, graph: nav.tasks }}
-          map={{ root: root.id, pins: nodes.pins, selected: detId === sel }} lead={wire.lead}
-          on={{ ...on, close: () => { nodes.unpin('task', detId); select(null); } }} />
+        <DetailUnder page="main">{(fold) => (
+          <MapNodeDetail page="Main" scope={wire.scope} kind="task" id={detId} tasks={tree} goal={{ id: goal.goalId, look, graph: nav.tasks, objective: goal.objective }}
+            map={{ root: root.id, pins: nodes.pins, selected: detId === sel }} lead={wire.lead} fold={fold}
+            on={{ ...on, close: () => { nodes.unpin('task', detId); select(null); } }} />
+        )}</DetailUnder>
       ) : null}
     </>
   );
@@ -192,6 +201,12 @@ export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: Ma
 
 type View = 'tree' | 'outline';
 const VIEWS: ReadonlyArray<SegOption<View>> = [{ value: 'tree', label: '树' }, { value: 'outline', label: '大纲' }];
+
+/* An empty map says how it comes (polish 121-178 “教用法放在空状态里”), in the product's own words: the empty
+   conversation's, PRODUCT.md decision 61-1 (the first plan brings the initial architecture) and settings' 架构图和注记. */
+const TASK_EMPTY = ['说出你要做的事，秘书会起草目标和 2–3 个方案，在对话里改好再采用。', '采用后自动执行，方案里的任务画在这里。'];
+const ARCH_EMPTY = ['秘书起草第一个方案时会一起给出初始架构，你在卡上确认采用后，架构图画在这里。',
+  '平台把架构图和注记写在工作区的 .workbench/ 文件夹里，默认和代码一起进 git；设置的“架构图和注记”里可以改成只留在本机。'];
 
 function searchRow(tree: MapTree, root: MapNode, id: string, sq: (n: MapNode) => string, onGo: () => void) {
   const node = tree.byId.get(id)!;
@@ -204,7 +219,7 @@ function searchRow(tree: MapTree, root: MapNode, id: string, sq: (n: MapNode) =>
 export function useTaskTree(nav: NavData): MapTree | null {
   const goal = nav.goals.find((entry) => entry.goalId === nav.selectedGoalId) ?? null;
   return useMemo(() => {
-    const raw = goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title }, nav.tasks as Parameters<typeof goalTaskTree>[1]);
+    const raw = goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title, ordinal: goal.ordinal }, nav.tasks as Parameters<typeof goalTaskTree>[1]);
     return raw === null ? null : finishTree<MapSource>(raw, 'task');
   }, [goal, nav.tasks]);
 }
@@ -212,9 +227,16 @@ export function useTaskTree(nav: NavData): MapTree | null {
 /** The 架构图 tab (Main `archView`, R20): the adopted architecture's modules and files, 当前工作 / 全部, the search,
  * a conflict card's overlapping files lit, the semantic layer (B9-M1..M4, `#flow=`: the chosen flow's rows lit and
  * marked, its arcs, the rest dimmed), the hover card, 固定, 新标签打开, 进入这一层 and the node detail. */
-export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; scope: CoreScope; ask: MapAsk; setAsk(change: Partial<MapAsk>): void; wire: MapWire }) {
+export function ArchMapTab({ nav, scope, ask, setAsk, wire, big = false }: {
+  nav: NavData; scope: CoreScope; ask: MapAsk; setAsk(change: Partial<MapAsk>): void; wire: MapWire;
+  /** The big pane beside the conversation shows the whole architecture: no 完整架构图 link here. */
+  big?: boolean;
+}) {
   const [view, setView] = useState<'tree' | 'outline'>('tree');
   const [work, setWork] = useState(true);
+  /* a flow opened (a #flow= link, the semantic list) switches to 全部, so every step draws its line (polish 121-178
+     package 3, M6); the person can switch back */
+  useEffect(() => { if (ask.flow !== null) setWork(false); }, [ask.flow]);
   const [q, setQ] = useState('');
   const { nodes } = wire;
   const picked = nodes.asel;
@@ -225,17 +247,18 @@ export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; sc
   const read = useCoreQuery<unknown>(scope, 'architecture/read', { selection: { kind: 'current' } });
   const missing = read.error instanceof RouteError && read.error.code === 'not_found';
   const workOnly = work && ask.conf === null;
-  const scopeRead = useCoreQuery<{ files: Array<{ path: string }> }>(scope, 'architecture/work-scope', {}, { enabled: workOnly });
+  const scopeRead = useCoreQuery<ArchitectureWorkScopeV1>(scope, 'architecture/work-scope', {}, { enabled: workOnly });
   const workSet = useMemo(() => (scopeRead.data ? new Set(scopeRead.data.files.map((file) => file.path)) : null), [scopeRead.data]);
   const tree = useMemo(() => {
-    const raw = read.data === undefined ? null : catalogArchTree(read.data, scope.projectId, nav.tasks as Parameters<typeof catalogArchTree>[2], workOnly ? workSet : null);
+    const raw = read.data === undefined ? null : catalogArchTree(read.data, nav.projectName, nav.tasks as Parameters<typeof catalogArchTree>[2], workOnly ? workSet : null);
     return raw === null ? null : finishTree<MapSource>(raw, 'file');
-  }, [read.data, scope.projectId, nav.tasks, workOnly, workSet]);
+  }, [read.data, nav.projectName, nav.tasks, workOnly, workSet]);
   const tasks = useTaskTree(nav);
   const sem = useSemantic(scope, ask, read.data);
   const flow = chosenFlow(sem.data, ask.flow);
   const toolbar = (search: ReactNode) => (
-    <MapToolbar<View> view={view} views={VIEWS} onView={setView} search={search} legend={{ on: legend, onToggle: () => setLegend(!legend) }}
+    <MapToolbar<View> view={view} views={VIEWS} onView={setView} search={search}
+      legend={tree === null ? undefined : { on: legend, onToggle: () => setLegend(!legend), body: thumbLegendOf('arch', workOnly) }}
       semantic={{ on: ask.sem, onToggle: () => setAsk(ask.sem ? { sem: false, flow: null } : { sem: true }) }} />
   );
   const archTo = useBigTo('architecture', nav.selectedGoalId);
@@ -246,7 +269,7 @@ export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; sc
     return (
       <>
         {toolbar(<MapSearch placeholder="查找模块或文件" value={q} note={text} onChange={setQ} clearable={false} onClear={() => setQ('')} onEnter={() => undefined} />)}
-        <div className="pbody">{semantic([])}{legend ? <MapLegend /> : null}</div>
+        <div className="pbody">{semantic([])}{missing ? ARCH_EMPTY.map((line) => <p key={line} className="pnote">{line}</p>) : null}</div>
       </>
     );
   }
@@ -273,15 +296,11 @@ export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; sc
     : (outline ? flatOutline : flatTree)(rows);
   /* B9-M3: the chosen flow's rows carry their 第 n 步, the others dim, a step between two rows is an arc */
   const marked = ask.sem && flow !== null ? flowMarks(flat.rows, flow, posMap(flat, outline), outline) : null;
-  const mods = new Set(files.map((path) => {
-    let n = tree.byId.get(path);
-    while (n !== undefined && n.parent !== tree.root.id && n.parent !== null) n = tree.byId.get(n.parent);
-    return n?.id ?? '';
-  }));
   const choose = (id: string | null) => { nodes.setHover(null); setSel(id); };
   const enter = (id: string | null) => { nodes.setHover(null); setSel(null); nodes.enter('arch', id); };
   const write = (pick: MapPick) => { if (pick.open) setOpen(pick.open); if (pick.sel !== undefined) choose(pick.sel); };
-  const note = query === '' ? null : hits.length === 0 ? (root === tree.root ? '没有匹配' : '本层没有匹配') : String(hits.length) + ' 个';
+  const conf = ask.conf === null ? null : conflictRows(ask.conf, (path) => tree.byId.has(path));
+  const note = conf !== null ? conf.note : query === '' ? null : hits.length === 0 ? (root === tree.root ? '没有匹配' : '本层没有匹配') : String(hits.length) + ' 个';
   const detId = detailIdOf(sel, nodes.pins, 'arch', (id) => tree.byId.has(id));
   const on = detailOn(wire, 'arch', choose, (id) => enter(id));
   return (
@@ -289,9 +308,9 @@ export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; sc
       {toolbar(<MapSearch placeholder="查找模块或文件" value={q} note={note} onChange={setQ} clearable={query !== '' || ask.conf !== null}
         onClear={() => { setQ(''); setAsk({ conf: null }); }} onEnter={() => { if (hits[0] !== undefined) choose(hits[0]); }} />)}
       <MapSearchResults more={hits.length > 6 ? '其余 ' + String(hits.length - 6) + ' 个在图里保持高亮' : ''}
-        rows={hits.slice(0, 6).map((id) => searchRow(tree, root, id, (n) => archSquare(n, 'collapsed'), () => choose(id)))} />
-      <ScopeSwitch value={work ? 'work' : 'all'} onChange={(value) => { setWork(value === 'work'); setAsk({ conf: null }); }} archTo={archTo}
-        note={workOnly && workSet !== null ? '正在处理 ' + String(files.length) + ' 个文件，在 ' + String(mods.size) + ' 个模块' : null} />
+        rows={[...hits.slice(0, 6).map((id) => searchRow(tree, root, id, (n) => archSquare(n, 'collapsed'), () => choose(id))), ...conf?.off ?? []]} />
+      <ScopeSwitch value={work ? 'work' : 'all'} onChange={(value) => { setWork(value === 'work'); setAsk({ conf: null }); }} archTo={big ? null : archTo}
+        note={workOnly && scopeRead.data !== undefined ? workNoteOf(scopeRead.data, (path) => tree.byId.has(path)) : null} />
       <div className="pbody">
         {semantic(marked?.notes ?? [])}
         <LevelCrumbs tree={tree} root={root} onGo={enter} />
@@ -307,12 +326,13 @@ export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; sc
         {workOnly && workSet !== null && files.length === 0 && sel === null && hits.length === 0 ? (
           <p className="pnote">现在没有执行中、需要你决定或失败的任务在改文件。切到“全部”看整棵树。</p>
         ) : null}
-        {legend ? <MapLegend workScope={workOnly} /> : null}
       </div>
       {detId !== null ? (
-        <MapNodeDetail page="Main" scope={scope} kind="arch" id={detId} tasks={tasks} arch={tree} goal={null}
-          map={{ root: root.id, pins: nodes.pins, selected: detId === sel }} lead={wire.lead}
-          on={{ ...on, close: () => { nodes.unpin('arch', detId); choose(null); } }} />
+        <DetailUnder page="main">{(fold) => (
+          <MapNodeDetail page="Main" scope={scope} kind="arch" id={detId} tasks={tasks} arch={tree} goal={null}
+            map={{ root: root.id, pins: nodes.pins, selected: detId === sel }} lead={wire.lead} fold={fold}
+            on={{ ...on, close: () => { nodes.unpin('arch', detId); choose(null); } }} />
+        )}</DetailUnder>
       ) : null}
     </>
   );
@@ -366,7 +386,7 @@ function SemanticPanel({ data, flow, work, archTo, notes, retry, onFlow }: {
           {more((work !== null ? '正在处理的文件上：' : '整个项目：') + String(links.length) + ' 条联系、' + String(flows.length) + ' 条流程')}
           {flow !== null ? (
             <div className="qmore">{flow.topic}
-              <button className="btn-text" type="button" onClick={() => onFlow(null)} aria-label="取消选中流程" title="取消选中流程">×</button>
+              <Button kind="icon" size="xs" icon="close" onClick={() => onFlow(null)} aria-label="取消选中流程" />
             </div>
           ) : null}
           {flows.map((row) => (
@@ -376,8 +396,11 @@ function SemanticPanel({ data, flow, work, archTo, notes, retry, onFlow }: {
               <button className="qname" type="button" title={row.topic}>{row.topic}</button>
               <span className="qpath">{[String(row.steps.length) + ' 步', ...(row.gapTexts.length ? [String(row.gapTexts.length) + ' 处接不上'] : []),
                 ...(row.notCurrent.length ? [String(row.notCurrent.length) + ' 步不在了'] : []), row.standing === 'eligible' ? '都对得上' : '暂不作数'].join(' · ')}</span>
-              <Link className="btn-text plink" to={semTo()} onClick={(event) => event.stopPropagation()} aria-label="在完整架构图看这条流程"
-                title="在完整架构图看这条流程"><Icon name="external" size="xs" /></Link>
+              <Tip text="在完整架构图看这条流程">
+                <Link className="btn-text plink" to={semTo()} onClick={(event) => event.stopPropagation()} aria-label="在完整架构图看这条流程">
+                  <Icon name="maximize" size="xs" />
+                </Link>
+              </Tip>
             </div>
           ))}
           {top.map((row) => (
@@ -385,7 +408,7 @@ function SemanticPanel({ data, flow, work, archTo, notes, retry, onFlow }: {
               <span className={dot(row)} aria-hidden="true"></span>
               <span className="qname">{row.relationWord + ' · ' + endName(row.from) + ' → ' + endName(row.to)}</span>
               <span className="qpath">{row.resultWord + (row.standingWhy ? ' · ' + row.standingWhy : '') + ' · ' + row.standingWord}</span>
-              <Icon name="external" size="xs" />
+              <Icon name="maximize" size="xs" />
             </Link>
           ))}
           {more('另 ' + String(links.length - top.length) + ' 条和每条的证据在完整架构图')}

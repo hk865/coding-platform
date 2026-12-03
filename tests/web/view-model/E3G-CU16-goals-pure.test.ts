@@ -36,6 +36,18 @@ describe('E3G CU16 accepted-risk labels', () => {
     }
   });
 
+  it('3a-8 a Goal without an ordinal is named in the conflict words by its title without inline marks (goalNameOf)', () => {
+    const named = { ...row('g2', 2, '给 `src/rules.js` 加**上限**'), ordinal: null };
+    const data = adaptGoals({
+      goals: { goals: [row('g1', 1, '目标一'), named, { ...row('g3', 3, '目标三'), waitForGoalRef: ref('g2') }] },
+      conflicts: { cards: [{ state: 'waiting_answer', source: { pins: [{ ref: ref('g1') }, { ref: ref('g2') }] }, objects: [], options: [] }],
+        labels: [] },
+    }, null);
+    expect(data.conflict!.title).toBe('目标 给 src/rules.js 加上限 与目标 1 冲突');
+    expect(data.goals.find((goal) => goal.id === 'g1')!.line).toContain('与目标 给 src/rules.js 加上限 冲突');
+    expect(data.goals.find((goal) => goal.id === 'g3')!.line).toContain('等目标 给 src/rules.js 加上限 完成');
+  });
+
   it('16a(a) the 工作线 fact names the line as the left rail and task map do (lineNameOf)', () => {
     const data = adaptGoals({ goals: { goals: [row('g1', 1, '目标一')] },
       lines: { rows: [{ name: { primary: '甲', extraCount: 2 }, groups: { task: { goalId: 'g1' } } }] } }, null);

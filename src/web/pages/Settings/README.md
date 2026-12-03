@@ -1,6 +1,6 @@
 # src/web/pages/Settings/：设置页
 
-`/workbench/settings?from=&goal=[&lineProject=&lineSession=][#g-ws|#g-auto|#g-lim|#g-know]`。一整页盖住左栏（121-109），五组：工作区与权限、自动化与规则、运行上限、架构图和注记、显示（字号，决定 121-176）。取代旧画板 `Settings.dc.html`（并存期旧页照旧能开，裁定 21）。样子、文字、类名照旧画板（`Settings.dc.html:104-530`），没有示例数据（裁定 5）。
+`/workbench/settings?from=&goal=[&lineProject=&lineSession=][#g-ws|#g-auto|#g-lim|#g-know]`。一整页盖住左栏（121-109），五组：工作区与权限、自动化与规则、运行上限、架构图和注记、显示（字号，决定 121-176；正文宽度，决定 121-178）。取代旧画板 `Settings.dc.html`（并存期旧页照旧能开，裁定 21）。样子、文字、类名照旧画板（`Settings.dc.html:104-530`），没有示例数据（裁定 5）。
 
 | 文件 | 负责什么 |
 | --- | --- |
@@ -13,7 +13,7 @@
 | `RulesBlock.tsx` | 规则：改有效期（不过期 / 到某天的当天 23:59）、撤销的行内确认、“已撤销 n 条”折叠。一个编辑槽全页共用（检查撤回、改有效期、撤销），开一个关别的；写在途时整块的确认和取消都灰；失败把槽和发出时的日期还给发起的那一行，成功只关发起行。写成功后焦点到本行“改有效期”或“已撤销”折叠（`useFocusAfter`，工作线上限也用它把焦点还给“改”）。 |
 | `LimitsSection.tsx` | 运行上限：工作线上限（查看 / 编辑，只发改过的格，“填回默认值”，“没有改动”），每次执行的 token 上限（“= n 亿”提示），命令的内存和进程数（本机能力行、只拦非整数、“填回默认值”），命令审查线（空 = 回默认）。四块的“保存”在没改动时都灰（审查线是新加的，规格疑问 4）。 |
 | `KnowledgeSection.tsx` | 架构图和注记：每个工作区“只留在本机”勾选；不在 git 仓库里的不画勾选，读不到判断的写一句并给块底“重试”；写的那一格在途灰。 |
-| `DisplaySection.tsx` | 显示：字号 13（默认）/ 12 / 11 / 10，四个单选（`ModeSwitch`，13 带“· 默认”）。是这个浏览器自己的偏好（`AppShell/prefs.ts` 的 `useFontSize`），不发 Host、没有“保存”，点了整页马上按比例缩放；不等首读，读失败时也能改。 |
+| `DisplaySection.tsx` | 显示：字号 13（默认）/ 12 / 11 / 10，四个单选（`ModeSwitch`，13 带“· 默认”）；正文宽度（决定 121-178 第 5 包）：“设为 46rem，一行最多约 48 个字”（写的是设的值，中栏窄时画得更窄；没拖过时带“· 默认”）和“恢复默认”（已是默认时变淡、点了不动），宽度本身在中栏页拖正文的边调。都是这个浏览器自己的偏好（`AppShell/prefs.ts` 的 `useFontSize`、`useSize('read')`），不发 Host、没有“保存”，改了马上生效；不等首读，读失败时也能改。 |
 | `settings.css` | 旧画板 `<style>`（`Settings.dc.html:15-101`）原样搬来，选择器前缀包成 `:where([data-page="settings"])`（裁定 14；直接加前缀会抬高优先级，输入框的焦点框被压掉）。 |
 
 字号测试在 `tests/web/pages/settings-display.test.tsx`。测试在 `tests/web/pages/settings.test.tsx`（场景假 Host，`tests/web/scenes/Settings.scene.mjs`），真 Host + 真浏览器冒烟在 `tests/e2e/settings.e2e.test.ts`。

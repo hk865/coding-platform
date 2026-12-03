@@ -2,6 +2,7 @@ import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import type { RunRef } from '../../../contracts/dispatch.js';
 import type { MainRunStepStop, MainRunSteps } from '../../view-model/main.js';
+import { ReadColumn } from '../AppShell/index.js';
 import { AgentProse } from '../Conversation/index.js';
 import { Icon } from '../Icon/index.js';
 import { RunBlock, densityFlags, useRunSteps, type Density } from '../RunBlock/index.js';
@@ -77,7 +78,7 @@ export type LineRecordProps = RunHandlers & {
 export function LineRecord({ banner, items, notes, top, ...run }: LineRecordProps) {
   return (
     <div className="thread lv-thread">
-      <div className="col lv-col">
+      <ReadColumn className="lv-col">
         {banner ? <div className="sys-line lv-note"><Icon name="history" size="sm" /><span>{banner}</span></div> : null}
         {top}
         {items.map((item) => {
@@ -126,7 +127,7 @@ export function LineRecord({ banner, items, notes, top, ...run }: LineRecordProp
           }
         })}
         {notes?.map((note, index) => <div className="sys-line" key={String(index)}>{note}</div>)}
-      </div>
+      </ReadColumn>
     </div>
   );
 }

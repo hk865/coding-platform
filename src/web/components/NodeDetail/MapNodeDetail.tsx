@@ -8,7 +8,7 @@ import { sqClassOf } from '../../maps/state.js';
 import { crumbsOf, type MapTree } from '../../maps/tree.js';
 import { auxChangedRowsOf, auxFileListOf, auxTaskDetailOf, type GoalsTaskNode } from '../../view-model/aux-panel.js';
 import type { MapLook, MapPin } from '../MapThumb/map-card.js';
-import { detailFileOf, NodeDetail, type NodeDetailAct } from './NodeDetail.js';
+import { detailFileOf, NodeDetail, type NodeDetailAct, type NodeDetailProps } from './NodeDetail.js';
 import { archTreeDetail, taskTreeDetail, withReadDetail, type DetailBase, type DetailOn } from './node-views.js';
 import { useNodeDetail } from './read.js';
 
@@ -23,13 +23,16 @@ export type MapNodeDetailProps = {
   /** The task tree: a task's detail, and the names of an architecture node's tasks. */
   tasks: MapTree | null;
   arch?: MapTree | null | undefined;
-  /** The Goal of the task tree: its display (the root's square and word) and its `tasks/query` graph for the read. */
-  goal: { id: string; look: MapLook; graph: unknown } | null;
+  /** The Goal of the task tree: its display (the root's square and word), its `tasks/query` graph for the read, and its
+   * whole objective (the root's 目标原文). */
+  goal: { id: string; look: MapLook; graph: unknown; objective?: string | undefined } | null;
   /** Under a map: the node drawn at the top (进入这一层 is offered below it), the pins, and whether this is the
    * selection (only a selected task is read, READS-11; a pinned one shows its tree detail). Null: a node page. */
   map: { root: string; pins: readonly MapPin[]; selected: boolean } | null;
   /** The page's own first actions for this detail (Main: 在对话里问; Decide: 打开决定卡). */
   lead?: ((det: DetailBase) => readonly NodeDetailAct[]) | undefined;
+  /** Folds the detail to its head line (Main's map, polish 121-178 package 3). */
+  fold?: NodeDetailProps['fold'];
 
   on: {
     select(kind: Kind, id: string): void; relOver(id: string | null): void;
@@ -94,5 +97,6 @@ export function MapNodeDetail(p: MapNodeDetailProps) {
     const sq = m.kids.length > 0 ? (p.kind === 'task' ? taskSquare(m, 'collapsed', look.st) : archSquare(m, 'collapsed')) : sqClassOf(m.st);
     return { name: m.name, sq: 'sq z8 ' + sq, onGo: () => p.on.select(p.kind, x.id) };
   });
-  return <NodeDetail {...det} acts={acts} pins={pins} pinned={pinned} page={map === null} onClose={map === null ? undefined : p.on.close} />;
+  return <NodeDetail {...det} acts={acts} pins={pins} pinned={pinned} page={map === null} onClose={map === null ? undefined : p.on.close} fold={p.fold}
+    goalText={n.kind === 'goal' ? p.goal?.objective : undefined} />;
 }

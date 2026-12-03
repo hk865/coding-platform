@@ -387,6 +387,8 @@ describe('Done page: asking, the right panel and reading again', () => {
     expect(page).toHaveClass('is-page');
     expect(within(page).queryByRole('button', { name: '固定' })).toBeNull();
     expect(within(page).queryByText('负责的 Agent')).toBeNull();
+    /* A7: the path names the Goal 目标 n, as the hover card's 归属 does (catches its whole name) */
+    expect(within(page.querySelector('.d-crumbs') as HTMLElement).getByRole('button', { name: '目标 1' })).toBeInTheDocument();
   });
 
   /* catches: a notice reading the delivery twice (or not at all) */

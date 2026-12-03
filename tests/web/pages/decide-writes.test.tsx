@@ -108,17 +108,21 @@ describe('answers', () => {
     await user.click(cardButton('重试落实'));
     await waitFor(() => expect(sent('decisions/answer')).toHaveLength(2));
     expect(write('decisions/answer', 1)).toEqual(first);
+    /* wave-2 B10: the hand-over to 已处理 leaves no focus for a card the mouse opens later */
+    await user.click(screen.getByRole('tab', { name: /^待处理/ }));
+    await waitFor(() => expect(document.querySelector('section.decision')).not.toBeNull());
+    expect(screen.getByRole('tab', { name: /^待处理/ })).toHaveFocus();
   });
 
   it('GAPA1 T1/T2 采用 applies the live candidate with its proposal and the Goal pin; the stale one is off and 放弃 asks first', async () => {
     const { user, sent, write } = await openDecide();
     await screen.findByRole('group', { name: '要决定' });
-    await user.click(rowNamed('计划候选', 1));
+    await user.click(rowNamed('改计划', 1));
     expect(isOff(cardButton('采用'))).toBe(true);
     await user.click(cardButton('放弃'));
     expect(screen.getByText('放弃候选')).toBeTruthy();
     expect(sent('plans/abandon')).toHaveLength(0);
-    await user.click(rowNamed('计划候选', 0));
+    await user.click(rowNamed('改计划', 0));
     await user.click(cardButton('采用'));
     await waitFor(() => expect(sent('plans/apply').length).toBeGreaterThan(0));
     const apply = write('plans/apply');
@@ -131,7 +135,7 @@ describe('answers', () => {
     await screen.findByRole('group', { name: '要决定' });
     const release = [...document.querySelectorAll<HTMLElement>('.dq .row')][0]!;
     await user.click(release);
-    await user.click(screen.getByRole('radio', { name: /批准/ }));
+    await user.click(within(screen.getByRole('radiogroup', { name: '选一个处理办法' })).getByRole('radio', { name: /批准/ }));
     await user.click(cardButton('确定'));
     expect(await screen.findByText('以后这类都这样吗')).toBeTruthy();
     await user.click(stepConfirm('存成规则'));

@@ -1,13 +1,12 @@
-import { Fragment, type CSSProperties } from 'react';
-import { scaleStyle, useUiScale } from '../../components/AppShell/index.js';
+import { Fragment } from 'react';
 import { FloatingCard } from '../../components/HoverCard/index.js';
 import type { CardBox } from '../../maps/positions.js';
 
 export type TmCardProps = {
-  /** A DAG or outline card: the hovered node's box in its map; `FloatingCard` opens the card beside it, inside the canvas. */
+  /** A DAG or outline card: the hovered node's box in its map; the card opens beside it. */
   at?: CardBox | undefined;
-  /** A track or calendar card: its own place in the track (13px design px). */
-  style?: CSSProperties | undefined;
+  /** A track or calendar card: the hovered bar or cell itself; the card opens under it, over it without room there. */
+  anchor?: Element | null | undefined;
   sq: string; name: string; word: string; tx: string; why?: string;
   rows?: ReadonlyArray<{ k: string; v: string; cls?: string }>;
   dlCls?: string;
@@ -20,18 +19,20 @@ export type TmCardProps = {
 
 /**
  * The task map's hover card in the board's DOM (TaskMap.dc.html:230-239, 333-343, 397-417, 430-446, 543-563): the head,
- * the state line, the facts and the hint are always drawn as the board drew them. The DAG's and the outline's cards
- * are placed by `FloatingCard` at the hovered node; the track's and the calendar's keep the place their layout gives
- * (`style`, the 13px design's px drawn at the 字号 scale). The shared `HoverCard` leaves empty blocks out, so it is not
- * used here (same look, different DOM; see the page README).
+ * the state line, the facts and the hint are always drawn as the board drew them. Every card is placed by
+ * `FloatingCard` inside the canvas: the DAG's and the outline's at the hovered node's box, the track's and the
+ * calendar's at the hovered bar or cell (polish 121-178 package 3). The shared `HoverCard` leaves empty blocks out, so
+ * it is not used here (same look, different DOM; see the page README).
  */
-export function TmCard({ at, style = {}, ...card }: TmCardProps) {
-  const scale = useUiScale();
-  return at !== undefined ? <FloatingCard at={at} side="beside" within=".tm-canvas" className="hcard"><TmCardBody {...card} /></FloatingCard>
-    : <div className="hcard" style={scaleStyle(style, scale)} role="tooltip"><TmCardBody {...card} /></div>;
+export function TmCard({ at, anchor, ...card }: TmCardProps) {
+  return (
+    <FloatingCard at={at ?? null} anchor={anchor} side={at === undefined ? 'below' : 'beside'} within=".tm-canvas" className="hcard">
+      <TmCardBody {...card} />
+    </FloatingCard>
+  );
 }
 
-function TmCardBody({ sq, name, word, tx, why = '', rows = [], dlCls = 'hc-dl', tasks, more = '', mem = '', hint, hintAlways = true }: Omit<TmCardProps, 'at' | 'style'>) {
+function TmCardBody({ sq, name, word, tx, why = '', rows = [], dlCls = 'hc-dl', tasks, more = '', mem = '', hint, hintAlways = true }: Omit<TmCardProps, 'at' | 'anchor'>) {
   return (
     <>
       <div className="hc-head"><span className={sq} aria-hidden="true"></span><span className="hc-name">{name}</span></div>

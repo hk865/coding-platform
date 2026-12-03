@@ -132,8 +132,6 @@ export type ArchRepoNode = {
   touched: number;
   /** A possible-only change: at least one changed file is not certain. */
   possible: boolean;
-  /** SYS row grouping only (outer/business/core/shared/band); layout data, not a fact. */
-  group?: string;
 };
 
 /** `count` is `CodeGraphEdge.count`: the references between the two endpoints. */
@@ -287,15 +285,6 @@ function baseName(path: string): string {
 
 function modulePath(module: ModuleDefinition): string {
   return module.paths.length === 1 ? module.paths[0] ?? '' : '';
-}
-
-/** The page's area grouping, used only by `graphLayout`'s SYS rows. */
-function areaOfPath(path: string): string {
-  if (path === 'src/app' || path.startsWith('src/app/') || path === 'src/ui' || path === 'src/composition') return 'outer';
-  if (path === 'src/business/workflow' || path.startsWith('src/business/')) return 'business';
-  if (path.startsWith('src/core/')) return 'core';
-  if (path === 'src/contracts' || path.startsWith('vendor/')) return 'shared';
-  return 'band';
 }
 
 type DraftNode = ArchRepoNode & { area?: Record<string, unknown>; folder?: string };
@@ -954,7 +943,7 @@ export function adaptArchOverview(source: ArchOverviewSource, ui: ArchOverviewUi
     return total;
   };
   /* A file row is definite or possible; a missing row is 0 either way, and the
-     page writes 还没接通 when the read was incomplete (R4). */
+     page says nothing of a change it cannot know when the read was incomplete (R4). */
   const changeOfFile = (path: string): { touched: number; possible: boolean } => {
     const row = changedFiles.get(path);
     if (row === undefined) return { touched: 0, possible: false };
@@ -989,7 +978,7 @@ export function adaptArchOverview(source: ArchOverviewSource, ui: ArchOverviewUi
     const node = push({
       id, name: asText(module.name), kind: parent === null ? 'module' : 'group', parentId: parent,
       path: modulePath(module), responsibility: asText(module.responsibility), taskIds: [],
-      state: 'none', counts: { files: 0, tasks: 0 }, group: areaOfPath(modulePath(module)),
+      state: 'none', counts: { files: 0, tasks: 0 },
       touched: total.changed, possible: total.possible > 0,
     });
     moduleNodes.set(id, node);
@@ -1203,7 +1192,7 @@ export function adaptArchOverview(source: ArchOverviewSource, ui: ArchOverviewUi
 
   /* Only module-to-module edges have a public read (`architecture/query`'s
      module nodes); file-to-file imports have none, so the page never invents
-     them (its file details say 还没接通 instead). Inside one module, B1 also
+     them (its file details say they are not listed). Inside one module, B1 also
      reports `interface_uses` between interface groups, keyed by the group id. */
   const edges: ArchRepoEdge[] = [];
   const endpointOf = (nodeId: string): string | null => {

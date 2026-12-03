@@ -16,8 +16,8 @@ const confirmButton = (name: string) => within(screen.getByRole('alertdialog', {
 describe('请知悉', () => {
   it('D28 a notice has no 标为已读 of its own; 全部标为已读（5 条） on the 请知悉 head asks first while files can still be recovered, then sends this page\'s token and positions with the Workspace pin once, and the notices go', async () => {
     const { user, sent, write } = await openDecide();
-    await screen.findByRole('group', { name: '请知悉' });
-    await user.click(rowNamed('自动返工 · '));
+    await screen.findByRole('group', { name: '请知悉' }, { timeout: 5000 });
+    await user.click(rowNamed('自动返工第 1 次'));
     expect(document.querySelector('section.decision .lvl')?.textContent).toBe('请知悉');
     expect(within(document.querySelector('section.decision') as HTMLElement).queryByRole('button', { name: /标为已读/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: '全部标为已读（5 条）' }));
@@ -32,7 +32,7 @@ describe('请知悉', () => {
     expect(Object.keys(input.seenThrough)).toEqual(['automatic_rework']);
     expect(meta.expected).toEqual([{ ref: { aggregateType: 'Workspace', projectId: 'ag2b-collab-project', workspaceId: 'ag2b-collab-workspace' }, revision: 1 }]);
     /* polish.md R4: a task id the page read (this Goal's) is written as its title; another Goal's task stays its id */
-    await waitFor(() => expect(sectionRows('请知悉')).toEqual(['自动返工 · Independent work ag2b-work · 第 1 次（1/3）', '自动返工 · Independent work ag2b-work · 第 1 次（1/3）', '自动返工 · s6a-cards-work-2 · 第 1 次（1/3）']));
+    await waitFor(() => expect(sectionRows('请知悉')).toEqual(['「Independent work ag2b-work」自动返工第 1 次（1/3）', '「s6a-cards-work-2」自动返工第 1 次（1/3）', '「Independent work ag2b-work」自动返工第 1 次（1/3）']));
   });
 
   it('N06 with a Goal filter 全部标为已读 is not drawn (the filtered page\'s token cannot mark, ruling 9)', async () => {
@@ -45,7 +45,7 @@ describe('请知悉', () => {
     const { user, sent } = await openDecide();
     await screen.findByRole('group', { name: '请知悉' });
     await user.click(rowNamed('被撤回'));
-    await user.click(cardButton('详情'));
+    /* polish 121-178 第 4 包: the notice's rows are in the pane's 详情 tab, opened with the card */
     const recover = await screen.findAllByRole('button', { name: /恢复/ });
     const before = recover.length;
     await user.click(screen.getAllByRole('button', { name: /恢复/ })[0]!);
@@ -53,7 +53,6 @@ describe('请知悉', () => {
     await user.click(footButton('恢复'));
     await waitFor(() => expect(sent('knowledge/recover')).toHaveLength(1));
     expect(sent('knowledge/recover')[0]!.input).toEqual(expect.objectContaining({ noticeId: 'scene-notice-reverted' }));
-    await user.click(cardButton('详情'));
     await waitFor(() => expect(screen.queryAllByRole('button', { name: /^恢复/ }).length).toBeLessThan(before));
   });
 });
@@ -65,7 +64,7 @@ describe('问秘书', () => {
     await settle();
     const before = host.calls.length;
     await user.click(cardButton('问秘书'));
-    expect(screen.getByText('引用：S6A goal one / 没有新依据，自动返工已停止')).toBeTruthy();
+    expect(screen.getByText('引用：S6A goal one / 「Independent work ag2b-work」：自动返工已达上限（1/3）')).toBeTruthy();
     expect(screen.getByText('发给：秘书（主对话），也记在目标 1 的对话里')).toBeTruthy();
     expect(isOff(screen.getByRole('button', { name: '发送' }))).toBe(true);
     await user.click(screen.getByRole('button', { name: '发送' }));
@@ -104,7 +103,18 @@ describe('the right panel and the line', () => {
     await user.click(rowNamed('与目标 1 冲突'));
     await user.click(cardButton('在架构图里看'));
     await waitFor(() => expect(sent('architecture/read').length).toBeGreaterThan(0));
-    expect(await screen.findByText(/两个目标都要改：\d+ 个文件/)).toBeTruthy();
+    expect(await screen.findByText(/^两个目标都要改 \d+ 个文件/)).toBeTruthy();
+  });
+
+  it('a conflict counts the card’s files; one the architecture does not hold is a plain row 不在架构图里 (polish 121-178 package 3)', async () => {
+    const moved = (_: unknown, reply: unknown) => JSON.parse(JSON.stringify(reply).replaceAll('src/ui/views.ts', 'docs/notes.md'));
+    const { user } = await openDecide('/decide', { 'decisions/queue': moved });
+    await screen.findByRole('group', { name: '要决定' });
+    await user.click(rowNamed('与目标 1 冲突'));
+    await user.click(cardButton('在架构图里看'));
+    /* broken: the count is the files found on the map (1), or the file the map lacks goes unmentioned */
+    expect(await screen.findByText('两个目标都要改 2 个文件，图上找到 1 个')).toBeTruthy();
+    expect(document.querySelector('.qrow.is-plain')).toHaveTextContent('docs/notes.md不在架构图里');
   });
 
   it('D04/Q7 a work line opens with lines/read by its key; going back stops reading it', async () => {

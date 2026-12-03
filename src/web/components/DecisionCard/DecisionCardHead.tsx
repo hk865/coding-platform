@@ -33,7 +33,8 @@ export function DecisionCardHead({ square, level, path, locate, pos, allTo, hasN
       <span className="pos">{pos}</span>
       {allTo ? <Link className="btn-text" to={allTo} title="“需要你决定”页：全部目标的待处理和已处理">全部</Link> : null}
       {hasNext ? <Button size="sm" kind="icon" icon="chevRight" aria-label="下一条" title="下一条" busy={busy} onClick={onNext} /> : null}
-      <Button size="sm" kind="icon" icon="close" aria-label="稍后处理" title="稍后处理" busy={busy} onClick={onClose} />
+      {/* the card waits, it is not closed: × means close or remove only (polish 121-178 第 5 包) */}
+      <Button size="sm" kind="icon" icon="wait" aria-label="稍后处理" busy={busy} onClick={onClose} />
     </div>
   );
 }

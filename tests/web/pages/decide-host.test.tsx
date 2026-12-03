@@ -192,7 +192,9 @@ describe('需要你决定 on a real Host: the stop card’s steps (fe2cut item 1
     const { project, goal } = await lib.openWithdrawWorld();
     const page = openOnHost(project.world, '/decide?goal=' + goal.goalId, { close: () => project.close() });
     await page.user.click(await openCardWith(page.user, '撤回这些检查并重新检查'));
-    expect(document.querySelector('dl.dc-facts[aria-label="已知的事实"]')!.textContent).toMatch(/检查false · 全部任务 · 已批准清单/);
+    /* polish 121-178 第 4 包: the command in Code, apart from its range and source */
+    const cell = document.querySelector('dl.dc-facts[aria-label="已知的事实"] > dd')!;
+    expect([cell.firstChild?.textContent, cell.querySelector('.code-box code')?.textContent]).toEqual(['全部任务 · 已批准清单', 'false']);
     await page.user.click(stepConfirm('撤回并重新检查'));
     await waitFor(() => expect(page.callsTo('verification/reverify')).toHaveLength(1), { timeout: 15_000 });
     const withdraw = page.callsTo('settings/checks/withdraw');

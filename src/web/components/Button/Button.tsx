@@ -1,5 +1,7 @@
 import type { ComponentProps, MouseEvent } from 'react';
+import type { KeyId } from '../Help/keys.js';
 import { Icon, type IconName, type IconSize } from '../Icon/index.js';
+import { Tip, type TipSide } from '../Tip/index.js';
 
 export type ButtonSize = 'md' | 'sm' | 'xs';
 export type ButtonKind = 'plain' | 'line' | 'primary' | 'text' | 'icon';
@@ -31,9 +33,13 @@ export type ButtonProps = Omit<ComponentProps<'button'>, 'className'> & ButtonLo
   icon?: IconName | undefined;
   /** Defaults to the button's own size: xs for an xs button, sm otherwise. */
   iconSize?: IconSize | undefined;
+  /** The shortcut that does the same (`Help/keys.ts`): the button's hint says its keys. */
+  keys?: KeyId | undefined;
+  /** Where the hint opens (a strip's icons: beside them). */
+  tipSide?: TipSide | undefined;
 };
 
-export function Button({ size, kind, busy, className, icon, iconSize, onClick, type = 'button', children, ...rest }: ButtonProps) {
+export function Button({ size, kind, busy, className, icon, iconSize, keys, tipSide, onClick, type = 'button', title, children, ...rest }: ButtonProps) {
   const click = (event: MouseEvent<HTMLButtonElement>) => {
     if (busy) {
       event.preventDefault();
@@ -41,10 +47,14 @@ export function Button({ size, kind, busy, className, icon, iconSize, onClick, t
     }
     onClick?.(event);
   };
-  return (
+  /* An icon button's words, and a shortcut's keys, are its hint (polish 121-178 “提示条”): the shared `Tip`, which the
+     keyboard focus shows too, not the browser's title. */
+  const tip = kind === 'icon' || keys !== undefined ? title ?? rest['aria-label'] : undefined;
+  const button = (
     <button
       {...rest}
       type={type}
+      title={tip === undefined ? title : undefined}
       className={buttonClass({ size, kind, busy, className })}
       aria-disabled={busy ? 'true' : rest['aria-disabled']}
       onClick={click}
@@ -53,4 +63,5 @@ export function Button({ size, kind, busy, className, icon, iconSize, onClick, t
       {children}
     </button>
   );
+  return tip === undefined ? button : <Tip text={tip} keys={keys} side={tipSide}>{button}</Tip>;
 }

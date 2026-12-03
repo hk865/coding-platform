@@ -185,10 +185,12 @@ export function pathOf(pts: readonly Point[], dx: number, dy: number): string {
 /**
  * The page's DAG: one 20px node per Task (width from its name), the task spacing, a real Goal gate pulling its
  * single-child predecessors above it. An implied line is routed afterwards through each layer it crosses, at the free
- * x nearest the straight way between its ends (never through a node), and marked `trans`.
+ * x nearest the straight way between its ends (never through a node), and marked `trans`. A name is cut at `nameCap`
+ * (the page widens it while the DAG still fits its canvas, polish 121-178 package 3, M13). Lines into one node join
+ * a short way above it and come down as one (`BUNDLE`), so a row of lines into one node reads as one bundle.
  */
-export function dagLayout(G: DagGraph, nameOf: (id: string) => string, pull: string | null): Layout {
-  const items = G.dag.map((id): LayoutItem => ({ id, w: 31 + Math.min(112, Math.ceil(textWidth(nameOf(id), 12))), h: 20, ax: 10, at0: 3, at1: 17 }));
+export function dagLayout(G: DagGraph, nameOf: (id: string) => string, pull: string | null, nameCap = 112): Layout {
+  const items = G.dag.map((id): LayoutItem => ({ id, w: 31 + Math.min(nameCap, Math.ceil(textWidth(nameOf(id), 12))), h: 20, ax: 10, at0: 3, at1: 17 }));
   const inDag = new Set(G.dag);
   const edges: Array<[string, string]> = []; const later: Array<[string, string]> = [];
   for (const id of G.dag) {
@@ -219,5 +221,17 @@ export function dagLayout(G: DagGraph, nameOf: (id: string) => string, pull: str
     pts.push([xb, b.y + 3]);
     out.edges.push({ a: ea, b: eb, pts: pts.map((p): Point => [rx(p[0]), rx(p[1])]), trans: true });
   }
+  /* every line into a node ends at its square's top; with two or more, each bends to a point BUNDLE above that end
+     and the last stretch is the one shared line (`pathOf` draws it straight down) */
+  const into = new Map<string, number>();
+  for (const e of out.edges) into.set(e.b, (into.get(e.b) ?? 0) + 1);
+  for (const e of out.edges) {
+    if (into.get(e.b)! < 2) continue;
+    const end = e.pts[e.pts.length - 1]!;
+    e.pts.splice(e.pts.length - 1, 0, [end[0], end[1] - BUNDLE]);
+  }
   return out;
 }
+
+/** How far above a node the lines into it join (13px design px; the gap between layers is 30). */
+const BUNDLE = 11;

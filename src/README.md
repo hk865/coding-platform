@@ -58,9 +58,9 @@
 | `web/`（尺寸） | 尺寸跟着字号走：CSS 写 rem（1rem = 16px 在字号 13），JS 布局按 13px 设计稿算、在页面边界乘除比例（决定 121-176，见 `src/web/styles/README.md`）。 | [web/styles/README.md](web/styles/README.md) |
 | `web/api/` | 和 Host 打交道的一层：带类型的客户端、令牌、变化流和 ChangeHub、查询缓存和失效表、读写 hook、失败文字表（只有这一层碰 `fetch`） | [web/api/README.md](web/api/README.md) |
 | `web/components/` | 几页共用的组件；现在是页面状态小件（没连上、加载中、整页读失败、断流横条）和所有页面外面的 `HostGate` | [web/components/README.md](web/components/README.md) |
-| `web/components/AppShell/` | 页面外框：左栏（展开、图标边条、隐藏）、两条可拖分隔、中栏（拖窄收进左边条）、窗格区或右栏、任务图和架构图的大窗格（并排、叠放、整页）；主题、宽度、左栏状态、窗格布局存本机（决定 121-176） | [web/components/AppShell/README.md](web/components/AppShell/README.md) |
-| `web/components/Button/` | 按钮一族：画板拼的类名改成 props | [web/components/Button/README.md](web/components/Button/README.md) |
-| `web/components/Icon/` | 按名字取的内联图标表（53 个：画板 35、左边条 7、窗格区 11） | [web/components/Icon/README.md](web/components/Icon/README.md) |
+| `web/components/AppShell/` | 页面外框：左栏（展开、图标边条、隐藏）、两条可拖分隔、中栏（拖窄收进左边条）、窗格区或右栏、任务图和架构图的大窗格（并排、叠放、整页）；主题、宽度、左栏状态、窗格布局存本机（决定 121-176）；中栏页的正文列，宽度自己拖、各页共用，中栏没拖过时是正文宽加两侧留白（决定 121-178） | [web/components/AppShell/README.md](web/components/AppShell/README.md) |
+| `web/components/Button/` | 按钮一族：画板拼的类名改成 props；纯图标按钮的字是提示条 | [web/components/Button/README.md](web/components/Button/README.md) |
+| `web/components/Icon/` | 按名字取的内联图标表（54 个：画板 33、左边条 7、窗格区 11、照 Lucide 3） | [web/components/Icon/README.md](web/components/Icon/README.md) |
 | `web/components/StateSquare/` | 状态方块、点和状态字 | [web/components/StateSquare/README.md](web/components/StateSquare/README.md) |
 | `web/components/Menu/` | 按钮下的小菜单和菜单行 | [web/components/Menu/README.md](web/components/Menu/README.md) |
 | `web/components/Seg/` | 一排文字开关 | [web/components/Seg/README.md](web/components/Seg/README.md) |
@@ -69,6 +69,8 @@
 | `web/components/FullPageLink/` | “在大窗格里打开”路由链接 | [web/components/FullPageLink/README.md](web/components/FullPageLink/README.md) |
 | `web/components/HoverCard/` | 悬停信息卡、开关它的 hook，和 Floating UI 放卡的 `FloatingCard` | [web/components/HoverCard/README.md](web/components/HoverCard/README.md) |
 | `web/components/Dock/` | 中栏底下的停靠区；开着决定卡时限高，带一条可拖的横线 | [web/components/Dock/README.md](web/components/Dock/README.md) |
+| `web/components/SplitHandle/` | 能拖的分隔（竖线调宽、横线调高），外框、停靠区、两张图和正文列共用；元素的实时尺寸 | [web/components/SplitHandle/README.md](web/components/SplitHandle/README.md) |
+| `web/components/MapFrame/` | 任务图和架构图的框：可拖可收的侧栏、图下面那块上的横线、拖动画布、回到当前（决定 121-178 第 3 包） | [web/components/MapFrame/README.md](web/components/MapFrame/README.md) |
 | `web/components/ConfirmCard/` | 就地确认卡和焦点规则 | [web/components/ConfirmCard/README.md](web/components/ConfirmCard/README.md) |
 | `web/components/Rail/` | 左栏和导航读（左栏、目标栏、自治档菜单共用） | [web/components/Rail/README.md](web/components/Rail/README.md) |
 | `web/components/CenterHead/` | 中栏页头的壳 | [web/components/CenterHead/README.md](web/components/CenterHead/README.md) |
@@ -89,11 +91,13 @@
 | `web/components/AuxPanel/` | 窗格区（原右栏）的内容和状态：每个窗格的页签条、文件、文件页、命令、Diff，页签在哪个窗格、当前窗格，页面持有的状态和连上读写的容器 | [web/components/AuxPanel/README.md](web/components/AuxPanel/README.md) |
 | `web/components/Panes/` | 窗格区的展示层：六种布局的网格和分隔（拖到 320 以下收起；窗口放不下时外框少画最久没用过的一格）、一个窗格、右边条、布局按钮（决定 121-176） | [web/components/Panes/README.md](web/components/Panes/README.md) |
 | `web/components/Strip/` | 左右两条图标边条共用的角标和样子 | [web/components/Strip/README.md](web/components/Strip/README.md) |
+| `web/components/Tip/` | 纯图标控件的提示条（悬停稍等、聚焦马上出现，带快捷键，Floating UI 放） | [web/components/Tip/README.md](web/components/Tip/README.md) |
+| `web/components/Help/` | 快捷键一张表、按 ? 打开的快捷键表、页面上一行可关的说明 | [web/components/Help/README.md](web/components/Help/README.md) |
 | `web/components/NodeDetail/` | 节点详情（主对话、需要你决定、任务图、计划、交付共用一份壳）、任务详情的 graph/detail 读 `readNodeDetail`、树上的详情和读回的叠加、右栏地图下和节点页的详情，和详情里一个路径怎么开 | [web/components/NodeDetail/README.md](web/components/NodeDetail/README.md) |
 | `web/components/MapToolbar/` | 地图工具条：树/大纲、查找、语义联系、图例、在大窗格里打开 | [web/components/MapToolbar/README.md](web/components/MapToolbar/README.md) |
 | `web/components/MapSearch/` | 地图查找框和结果 | [web/components/MapSearch/README.md](web/components/MapSearch/README.md) |
 | `web/components/MapThumb/` | 右栏的树和大纲、行、拖动和滚轮；地图上的字、悬停卡、依赖连线、点和固定、两张图的悬停和层级、graph/hover 的模块名 | [web/components/MapThumb/README.md](web/components/MapThumb/README.md) |
-| `web/components/MapLegend/` | 右栏地图的图例 | [web/components/MapLegend/README.md](web/components/MapLegend/README.md) |
+| `web/components/MapLegend/` | 地图的图例浮层：一个壳，右栏两张图、任务图整页、架构图整页各给内容 | [web/components/MapLegend/README.md](web/components/MapLegend/README.md) |
 | `web/components/Crumbs/` | 地图的层级路径 | [web/components/Crumbs/README.md](web/components/Crumbs/README.md) |
 | `web/components/ScopeSwitch/` | 架构图的“当前工作 / 全部”和完整架构图链接 | [web/components/ScopeSwitch/README.md](web/components/ScopeSwitch/README.md) |
 | `web/components/Text/` | 文字件：智能体正文的 Markdown（不用 innerHTML）、短位置的 InlineText、命令和代码块的 Code、JSON 的 StructuredOutput、平台句子的 TextParts（缩短的 id、路径、时间悬停看全值）（决定 121-178） | [web/components/Text/README.md](web/components/Text/README.md) |

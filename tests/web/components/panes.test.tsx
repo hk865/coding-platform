@@ -249,7 +249,8 @@ describe('the pane area (layout 121-176)', () => {
     /* 1440 − 232 − 360 = 848 < 3 × 320: two and the strip, 2 × 320 + 44 = 684; the conversation at most 1440 − 232 − 684 */
     expect([1, 2].map((n) => tabsIn(pane(n)))).toEqual([['任务图'], ['架构图']]);
     expect(within(strip()!).getAllByRole('button').map((icon) => icon.getAttribute('aria-label'))).toEqual(['窗格 3：文件']);
-    expect(within(strip()!).getByTitle('窗格 3：文件、命令、Diff。窗口放不下，点一下换进来')).toBeInTheDocument();
+    act(() => within(strip()!).getByRole('button', { name: '窗格 3：文件' }).focus());
+    expect(screen.getByRole('tooltip')).toHaveTextContent('窗格 3：文件、命令、Diff。窗口放不下，点一下换进来');
     expect(window.localStorage.getItem('workbench.paneFolds')).toBeNull();
     expect(centreDivider()).toHaveAttribute('aria-valuemax', '524');
     expect(centreDivider()).toHaveAttribute('aria-valuenow', '524');

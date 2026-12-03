@@ -32,6 +32,19 @@ describe('the DAG', () => {
     expect(lay.edges.filter((e) => !e.trans)).toHaveLength(3);
   });
 
+  it('cuts a name at the cap the page gives and joins the lines into one node above it (polish 121-178 package 3, M13)', () => {
+    const long = () => '一'.repeat(30);
+    /* 30 characters at 12px are 360 wide: cut at 112 by default, at 240 when the canvas has room; plus 31 for the square */
+    expect(dagLayout(G, long, null).pos.get('task:a')!.w).toBe(143);
+    expect(dagLayout(G, long, null, 240).pos.get('task:a')!.w).toBe(271);
+    /* c has two lines in (b → c and the implied a → c): both bend to 11 above c's square and share the last stretch */
+    const lay = dagLayout(G, (id) => id, null);
+    const c = lay.pos.get('task:c')!;
+    expect(lay.edges.filter((e) => e.b === 'task:c').map((e) => e.pts.slice(-2)))
+      .toEqual([[[c.x + 10, c.y + 3 - 11], [c.x + 10, c.y + 3]], [[c.x + 10, c.y + 3 - 11], [c.x + 10, c.y + 3]]]);
+    expect(lay.edges.find((e) => e.b === 'task:d')!.pts).toHaveLength(2);
+  });
+
   it('draws an S-curve between layers and a straight line down a column', () => {
     expect(pathOf([[10, 17], [10, 50]], 0, 0)).toBe('M10 17 L10 50');
     expect(pathOf([[10, 17], [30, 53]], 4, 2)).toBe('M6 15 C6 33 26 33 26 51');

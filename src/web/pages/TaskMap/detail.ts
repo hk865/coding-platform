@@ -4,7 +4,7 @@
  * cursor. A Task reads the adapted `graph/detail` (when `detailFor` matches) for its owner, reason, files, participants
  * and the intervention rows. Pure: the buttons are described by `kind`, the page wires them.
  */
-import { crumbsOf } from '../../maps/tree.js';
+import { crumbNameOf, crumbsOf } from '../../maps/tree.js';
 import { stamp, timeText } from '../../maps/time.js';
 import type { TrackModel } from '../../maps/track.js';
 import type { TaskMapData, TaskMapOverlapGate } from '../../view-model/task-map.js';
@@ -33,12 +33,16 @@ export type DetailView = {
   id: string; isTask: boolean; sq: string; name: string; tx: string; word: string; why: string;
   at: { time: string; word: string; tx: string; why: string } | null;
   reviewPending: string; pendingWork: string;
-  crumbs: Array<{ id: string; name: string; cls: string }>;
+  /** The path, the Goal named short (`crumbNameOf`); `tip` its whole name. */
+  crumbs: Array<{ id: string; name: string; tip: string; cls: string }>;
+  /** The Goal node's whole objective (目标原文); empty elsewhere. `facts`: key counts for the summary line. */
+  goalText: string; facts: string[];
   agent: string; sem: string; rel: RelGroup[];
   arch: { sum: string; groups: Array<{ crumb: string; files: Array<{ path: string; name: string; sq: string; tagCls: string; tag: string }> }> } | null;
   lines: { rows: Array<{ id: string; name: string; text: string; archived: boolean; role: string }>; none: boolean; note: string } | null;
   more: { need: string; attempt: string } | null;
-  fail: Array<{ k: string; v: string }>;
+  /** The failure facts; a failed check's command is its `code` (polish 121-178 第 4 包). */
+  fail: Array<{ k: string; v: string; code?: string | undefined }>;
   canHandle: boolean;
   stop: { off: boolean } | null;
   stopConfirm: boolean;
@@ -69,14 +73,14 @@ export function detailView(c: { tree: TmTree; data: TaskMapData; M: TrackModel; 
   const n = tree.byId.get(id);
   if (!n) return null;
   const goalSt = data.goal.st;
-  const crumbs = crumbsOf(tree, id).map((x, i, a) => ({ id: x.id, name: x.name, cls: 'c' + (i === a.length - 1 ? ' is-on' : '') }));
+  const crumbs = crumbsOf(tree, id).map((x, i, a) => ({ id: x.id, name: crumbNameOf(x), tip: x.name, cls: 'c' + (i === a.length - 1 ? ' is-on' : '') }));
   const sqT = (tid: string) => 'sq z8 ' + sqAt(S.map.get(tid)?.st ?? tree.byId.get(tid)?.st ?? 'pending');
   const atRow = (x: { word: string; st: string; why: string }) => (S.live ? null : { time: '在 ' + timeText(S.t), word: x.word, tx: 'tx-' + x.st, why: x.why ? '：' + x.why : '' });
   const real = n.kind === 'task' && data.detailFor === taskIdOf(id) && data.detail ? data.detail : null;
   const out: DetailView = {
     id, isTask: n.kind === 'task', sq: '', name: n.name, tx: '', word: '', why: '', at: null,
     reviewPending: real && real.reviewPending ? real.reviewPendingText : '', pendingWork: n.kind === 'goal' ? pendingWorkText(data) : '',
-    crumbs, agent: '', sem: n.source.sem || '', rel: [], arch: null, lines: null, more: null, fail: [], canHandle: false,
+    crumbs, goalText: n.kind === 'goal' ? data.goal.objective ?? '' : '', facts: [], agent: '', sem: n.source.sem || '', rel: [], arch: null, lines: null, more: null, fail: [], canHandle: false,
     stop: null, stopConfirm: false, confirm: null, acts: [], errors: { hold: '', stop: '', disp: '' },
   };
   if (n.kind === 'task') {
@@ -96,7 +100,7 @@ export function detailView(c: { tree: TmTree; data: TaskMapData; M: TrackModel; 
     out.errors.disp = st.dispError?.id === id ? st.dispError.text : '';
     const run = n.source.running ?? null;
     out.stopConfirm = !!(run && !run.stopping && S.live && st.stopConfirm === id);
-    out.fail = (real?.failure ?? []).map((f) => ({ k: f.k, v: f.v + (S.live ? '' : '（现在）') }));
+    out.fail = (real?.failure ?? []).map((f) => ({ k: f.k, v: f.v + (S.live ? '' : '（现在）'), code: f.code }));
     const confirmState = st.dispConfirm && st.dispConfirm.id === id && S.live ? st.dispConfirm : null;
     const gates = real?.overlapGates ?? [];
     const gate = confirmState?.moduleId ? gates.find((g) => g.ref.moduleId === confirmState.moduleId) ?? null : null;
@@ -161,6 +165,7 @@ export function detailView(c: { tree: TmTree; data: TaskMapData; M: TrackModel; 
     const sum = [nPlan ? '计划要改 ' + nPlan + ' 个文件' : '',
       changed ? '实际改过／可能改过（现在）' + (real!.filesNote ? ' · ' + real!.filesNote : '') : nPlan && idle ? '还没开始改' : ''].filter(Boolean).join(' · ');
     out.arch = groups.length ? { sum, groups } : null;
+    if (nPlan) out.facts.push('计划要改 ' + String(nPlan) + ' 个文件');
     /* 参与: the adapted participants; unread or incomplete says so instead of "none" */
     if (real && real.participantsLoaded) {
       const rows = real.participants.map((p) => ({ id: p.key ? p.key.projectId + '/' + p.key.sessionId : '', name: p.name, text: p.text, archived: p.archived, role: p.role || '' }));

@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 import { useBigPane, useCentreOff, type BigPaneState } from '../AppShell/index.js';
 import { Button, buttonClass } from '../Button/index.js';
 import { Icon } from '../Icon/index.js';
+import { ThemeToggle } from '../ThemeToggle/index.js';
+import { Tip } from '../Tip/index.js';
 
 /** Which page the bar is on: TaskMap (`.tm-bar`), ArchOverview (`.ov-bar`), Goals and Settings (`.head`). */
 export type PageBarVariant = 'tm' | 'ov' | 'gx' | 'st';
@@ -32,9 +34,11 @@ function PaneButtons({ pane, back, toTalk }: { pane: BigPaneState; back: string;
           title={maxed ? '还原：回到对话旁边' : '放大这个窗格：盖住对话和别的窗格'} onClick={pane.toggleMax} />
       )}
       {maxed ? null : (
-        <Link className={buttonClass({ kind: 'icon', size: 'sm' })} to={back} aria-label="关闭大窗格" title="关闭这个窗格，回到对话" onClick={toTalk}>
-          <Icon name="close" size="sm" />
-        </Link>
+        <Tip text="关闭这个窗格，回到对话">
+          <Link className={buttonClass({ kind: 'icon', size: 'sm' })} to={back} aria-label="关闭大窗格" onClick={toTalk}>
+            <Icon name="close" size="sm" />
+          </Link>
+        </Tip>
       )}
     </>
   );
@@ -47,7 +51,7 @@ export type PageBarProps = {
   title: string;
   /** The Goal's name (TaskMap, ArchOverview: real data, ruling 11) or the head's quiet words (Goals, Settings). */
   sub: string;
-  /** The bar's own controls, in order (`<span className="sp" />`, switches, the theme button…). */
+  /** The bar's own controls, in order (`<span className="sp" />`, switches…); the task map's and the architecture's theme button is the bar's. */
   children?: ReactNode;
 };
 
@@ -64,7 +68,8 @@ export function PageBar({ variant, back, title, sub, children }: PageBarProps) {
   const [, setTalkOff] = useCentreOff('main');
   const toTalk = () => setTalkOff(false);
   const link = pane?.where === 'pane' ? null : <BackLink to={back} variant={variant} toTalk={pane !== null} onClick={pane === null ? undefined : toTalk} />;
-  const tail = pane === null ? null : <PaneButtons pane={pane} back={back} toTalk={toTalk} />;
+  /* the theme button only where the rail (and its own one) is not on the page (polish 121-178: no second one) */
+  const tail = pane === null ? null : <>{pane.where === 'pane' ? null : <ThemeToggle />}<PaneButtons pane={pane} back={back} toTalk={toTalk} /></>;
   const own = pane?.where === 'pane' ? ' is-pane' : '';
   if (variant === 'tm') {
     return <header className={'tm-bar' + own}>{link}<span className="head-title">{title}</span><span className="tm-gname" title={sub}>{sub}</span>{children}{tail}</header>;

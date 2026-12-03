@@ -1,1 +1,1 @@
-export { ScopeSwitch, type ScopeSwitchProps } from './ScopeSwitch.js';
+export { ScopeSwitch, workNoteOf, type ScopeSwitchProps } from './ScopeSwitch.js';

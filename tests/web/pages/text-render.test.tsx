@@ -68,6 +68,15 @@ describe('R1, R2, R7: the conversation', () => {
     expect((await screen.findByText('类型检查', {}, { timeout: 4000 })).tagName).toBe('STRONG');
   });
 
+  it('plan: the goal card’s draft Goal is Markdown, the whole of what is confirmed; a version line draws its inline code (polish 第 5 包)', async () => {
+    open('/plan?goal=scene-goal', planScene, (_route, answer) => (answer === undefined ? answer : JSON.parse(JSON.stringify(answer)
+      .replaceAll('把检查链做稳', '把检查链做稳\\n- 先跑 `npm test`').replaceAll('先跑通检查链', '先跑通 `cli-entry` 检查链'))));
+    const card = within(await screen.findByRole('region', { name: '目标卡' }, { timeout: 4000 }));
+    expect(card.getByRole('listitem')).toHaveTextContent('先跑 npm test');
+    expect(card.getByText('npm test').tagName).toBe('CODE');
+    expect(within(screen.getByText(/^第 1 版 · 先跑通/)).getByText('cli-entry').tagName).toBe('CODE');
+  });
+
   it('decide: the secretary’s answer under a card’s 问秘书 is Markdown (B5)', async () => {
     const { user } = await openDecide('/decide', {
       'requests/submit': () => ({ status: 'queued', requestRoot: { queryJobId: 'r1' }, round: { queryJobId: 'q1' } }),

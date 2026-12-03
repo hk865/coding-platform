@@ -7,9 +7,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { CoreScope } from '../../../contracts/host-http.js';
+import { ReadColumn } from '../../components/AppShell/index.js';
+import { Hint } from '../../components/Help/index.js';
 import { AgentProse, SysLine, UserBubble, useStickToBottom } from '../../components/Conversation/index.js';
 import { Icon } from '../../components/Icon/index.js';
 import { densityFlags, RunSteps, useRunSteps, type Density } from '../../components/RunBlock/index.js';
+import { InlineText } from '../../components/Text/index.js';
 import { linePageHref } from '../../hrefs.js';
 import type { MainRunStepStop } from '../../view-model/main.js';
 import type { RoundRun } from './queries.js';
@@ -53,19 +56,20 @@ function ThreadRun({ run, pageScope, goalId, density, saved, onToggle, onOpenPat
           <RunSteps steps={view} live={live} density={density} stopFailures={stopFailures} onOpenPath={onOpenPath}
             onStop={(stop, failKey) => { if (stop.kind === 'query') onStopQuery(stop, failKey); }} />
           {more ? <button className="btn-text plink" type="button" onClick={more}>再看 50 步</button> : null}
-          {view.rawHref ? <Link className="btn-text plink" to={view.rawHref}>看原始记录<Icon name="external" size="xs" /></Link> : null}
+          {view.rawHref ? <Link className="btn-text plink" to={view.rawHref}>看原始记录</Link> : null}
         </div>
       ) : null}
     </div>
   );
 }
 
-/** A plan line (Plan:359-367): a confirmed goal card or an adopted version, one quiet row. */
+/** A plan line (Plan:359-367): a confirmed goal card or an adopted version, one quiet row. A version's reason is the
+ * secretary's words: its inline code is drawn (`InlineText`) and the whole sentence wraps, never cut to one line. */
 export function PlanLine({ text }: { text: string }) {
   return (
     <div className="plan-line">
       <Icon name="checklist" size="sm" />
-      <span>{text}</span>
+      <InlineText text={text} wrap />
     </div>
   );
 }
@@ -98,7 +102,7 @@ export function PlanThread({ rows, readError, children, runs, onRun, ...run }: P
   const stick = useStickToBottom<HTMLDivElement>(rows, run.goalId);
   return (
     <div className="thread" ref={stick}>
-      <div className="col">
+      <ReadColumn>
         {readError ? (
           <SysLine text={readError.text} after={<button className="btn-text" type="button" onClick={readError.onRetry}>重试</button>} />
         ) : null}
@@ -107,7 +111,7 @@ export function PlanThread({ rows, readError, children, runs, onRun, ...run }: P
             : row.kind === 'sys' ? <SysLine key={row.key} text={row.text} />
             : <ThreadRun key={row.key} {...run} run={row.run} saved={runs[row.key]} onToggle={(open) => onRun(row.key, open)} />)}
         {children}
-      </div>
+      </ReadColumn>
     </div>
   );
 }
@@ -124,8 +128,8 @@ export function PlanSysRow({ text, onAskCheck }: { text: string; onAskCheck?: ((
 export function TraceLedger({ rows }: { rows: ReadonlyArray<{ at: string; type: string; id: string; summary: string }> }) {
   return (
     <div className="thread">
-      <div className="col narrow">
-        <p className="pnote">原始记录，按时间排列。编号和枚举只出现在这里。</p>
+      <ReadColumn className="narrow">
+        <Hint id="plan-trace" />
         <div className="lg" aria-label="原始记录列表">
           <div className="lg-row lg-th" aria-hidden="true"><span className="lg-c">时间</span><span className="lg-c">类型</span><span className="lg-c">编号</span><span className="lg-c">摘要</span></div>
           {rows.map((row, index) => (
@@ -135,7 +139,7 @@ export function TraceLedger({ rows }: { rows: ReadonlyArray<{ at: string; type: 
             </div>
           ))}
         </div>
-      </div>
+      </ReadColumn>
     </div>
   );
 }

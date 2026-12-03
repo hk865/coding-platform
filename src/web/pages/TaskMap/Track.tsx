@@ -1,23 +1,27 @@
-import { Fragment, useCallback, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
+import { Fragment, useCallback, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
+import { Button } from '../../components/Button/index.js';
 import { hourCalendar, trackTicks, yearCalendar, type Acts, type CalCard, type CalGrid, type CalTasks } from '../../maps/calendar.js';
 import { hm, stamp } from '../../maps/time.js';
 import type { TrackBy, TrackModel, TrackUnits, TrackWin, TrackWindow, WorkLines } from '../../maps/track.js';
 import type { TaskMapTimeData } from '../../view-model/task-map.js';
 import type { StatesAt, TmTree } from './model.js';
+import { Tip } from '../../components/Tip/index.js';
 import { TmCard } from './TmCard.js';
 import { trackRows, type Frozen, type LaneRow } from './track-view.js';
 
 export type TrackState = {
   wlBy: TrackBy; wlWin: TrackWin; wlCell: string | null; wlDay: string | null; wlClosed: Readonly<Record<string, boolean>>; wlArch: boolean;
-  wlAttn: boolean; wlSort: number; wlSel: string | null; wHover: string | null; sel: string | null; relHover: string | null; legend: boolean;
+  wlAttn: boolean; wlSort: number; wlSel: string | null; wHover: string | null; sel: string | null; relHover: string | null;
   backfillBusy: boolean; backfillError: string | null; pinError: string | null;
 };
 export type TrackProps = {
   full: boolean; tree: TmTree; time: TaskMapTimeData | null | undefined; M: TrackModel; WL: WorkLines; U: TrackUnits; S: StatesAt; acts: Acts;
   /** The window, the calendar's window (a picked hour narrows only the lanes), and whether 全部 is the year view. */
   Wn: TrackWindow; Cal: TrackWindow; long: boolean; day: string | null; cell: string | null;
-  tCur: number; unsched: number; calTasks: CalTasks; st: TrackState; frozen: { current: Frozen }; scrollTop: number;
+  tCur: number; unsched: number; calTasks: CalTasks; st: TrackState; frozen: { current: Frozen };
   canBackfill: boolean;
+  /** The dock under the DAG folds to one line (polish 121-178 package 3); the full track does not fold. */
+  fold?: { off: boolean; toggle(): void } | undefined;
   on: {
     by(by: TrackBy): void; win(win: TrackWin): void; toggleAttn(): void; clearCell(): void; crumb(level: 'all' | 'day'): void; resort(): void; backNow(): void;
     cell(key: string | null): void; day(key: string | null): void; hover(key: string, event?: SyntheticEvent<HTMLElement>): void; unhover(): void;
@@ -46,16 +50,13 @@ function useAxisEm(): [number | null, (box: HTMLDivElement | null) => (() => voi
 const BYL: Record<TrackBy, string> = { role: '角色', module: '模块', task: '任务' };
 const WINS: Array<[TrackWin, string]> = [['today', '今天'], ['week', '本周'], ['all', '全部']];
 
-function Cross() {
-  return <svg className="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"></path></svg>;
+/** A calendar card at the hovered cell (`anchor`, the element the hover came from). */
+function CalCardView({ card, anchor }: { card: CalCard; anchor: Element | null }) {
+  return <TmCard anchor={anchor} sq={card.sq} name={card.name} word={card.word} tx="tx-plain" dlCls="hc-dl k3" tasks={card.tasks} more={card.more}
+    mem={card.mem} hint={card.hint} hintAlways={false} />;
 }
 
-function CalCardView({ card, x }: { card: CalCard; x: 'clamp' | 'px' }) {
-  return <TmCard style={x === 'clamp' ? { left: `clamp(0px, ${card.x}px, calc(100% - 272px))`, top: card.top } : { left: card.x + 'px', top: card.top }}
-    sq={card.sq} name={card.name} word={card.word} tx="tx-plain" dlCls="hc-dl k3" tasks={card.tasks} more={card.more} mem={card.mem} hint={card.hint} hintAlways={false} />;
-}
-
-function HourGrid({ grid, card, on }: { grid: CalGrid; card: CalCard | null; on: TrackProps['on'] }) {
+function HourGrid({ grid, card, anchor, on }: { grid: CalGrid; card: CalCard | null; anchor: Element | null; on: TrackProps['on'] }) {
   return (
     <div className={grid.cls} aria-label="活动日历：每格一小时，越深活动越多">
       <span className="cal-d" aria-hidden="true"></span>
@@ -65,22 +66,37 @@ function HourGrid({ grid, card, on }: { grid: CalGrid; card: CalCard | null; on:
           <span className="cal-d">{row.label}</span>
           {row.cells.map((c) => (
             <button key={c.key} className={c.cls} type="button" aria-label={c.tip} onClick={c.pickable ? () => on.cell(c.on ? null : c.key) : undefined}
-              onMouseEnter={() => on.hover('cell:' + c.key)} onMouseLeave={on.unhover} onFocus={() => on.hover('cell:' + c.key)} onBlur={on.unhover}></button>
+              onMouseEnter={(e) => on.hover('cell:' + c.key, e)} onMouseLeave={on.unhover} onFocus={(e) => on.hover('cell:' + c.key, e)} onBlur={on.unhover}></button>
           ))}
         </Fragment>
       ))}
-      {card ? <CalCardView card={card} x="clamp" /> : null}
+      {card ? <CalCardView card={card} anchor={anchor} /> : null}
     </div>
   );
 }
 
 /** 轨道 (TaskMap.dc.html:348-568): the dock under the DAG, or the whole canvas with the activity calendar. */
 export function Track(p: TrackProps) {
-  const { full, M, Wn, S, st, on, long, day, cell, tCur } = p;
+  const { full, M, Wn, S, st, long, day, cell, tCur } = p;
   const [em, watchAxis] = useAxisEm();
+  /* the bar or cell a card opens at: the element the hover (mouse or focus) came from */
+  const hovered = useRef<Element | null>(null);
+  const on: TrackProps['on'] = { ...p.on, hover: (key, event) => { hovered.current = event?.currentTarget ?? null; p.on.hover(key, event); } };
   const now = M.now; const replay = tCur < now;
+  const at = replay ? '竖条在 ' + stamp(tCur) : '竖条在现在 ' + hm(now);
+  if (p.fold?.off) {
+    return (
+      <div className="wl-block is-dock is-folded">
+        <div className="tl-tools wl-tools">
+          <Button kind="icon" size="xs" icon="chevUp" aria-label="展开轨道" title="展开轨道" aria-expanded={false} onClick={p.fold.toggle} />
+          <span className="wl-at">{['轨道', '按' + BYL[st.wlBy], WINS.find(([k]) => k === st.wlWin)![1], at].join(' · ')}</span>
+          {replay ? <button className="btn btn-sm btn-line" type="button" onClick={on.backNow}>回到现在</button> : null}
+        </div>
+      </div>
+    );
+  }
   const R = trackRows({ M, WL: p.WL, U: p.U, Wn, S, std: p.tree.std, time: p.time, by: st.wlBy, full, tCur, win: st.wlWin, day, cell,
-    st: { wlArch: st.wlArch, wlAttn: st.wlAttn, wlClosed: st.wlClosed, wlSel: st.wlSel, wHover: st.wHover, sel: st.sel, relHover: st.relHover, wlSort: st.wlSort, scrollTop: p.scrollTop } }, p.frozen);
+    st: { wlArch: st.wlArch, wlAttn: st.wlAttn, wlClosed: st.wlClosed, wlSel: st.wlSel, wHover: st.wHover, sel: st.sel, relHover: st.relHover, wlSort: st.wlSort } }, p.frozen);
   const hover = st.wHover;
   const hourCal = long ? null : hourCalendar(p.acts, p.Cal, now, { win: st.wlWin, cell, hover, tasks: p.calTasks, WL: p.WL, unsched: p.unsched });
   const yr = long ? yearCalendar(p.acts, p.time, now, { day, cell, hover, tasks: p.calTasks, WL: p.WL, unsched: p.unsched }) : null;
@@ -114,12 +130,10 @@ export function Track(p: TrackProps) {
     onPointerCancel: (e: PointerEvent<HTMLElement>) => { dragging.on = false; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* released */ } },
   };
   const card = R.card;
-  const cardBody = card ? <TmCard style={card.below ? { left: `clamp(0px, calc(${card.x}% - 8px), calc(100% - 272px))`, top: card.top }
-    : { left: `clamp(0px, calc(${card.x}% - 8px), calc(100% - 272px))`, bottom: '6px' }} sq={card.sq} name={card.name} word={card.word}
-    tx={card.tx} why={card.why} rows={card.rows} dlCls="hc-dl k3" hint={card.hint} /> : null;
   return (
     <div className={'wl-block ' + (full ? 'is-full' : 'is-dock')}>
       <div className="tl-tools wl-tools">
+        {p.fold ? <Button kind="icon" size="xs" icon="chevDown" aria-label="收起轨道" title="收起轨道" aria-expanded onClick={p.fold.toggle} /> : null}
         <div className="seg" role="group" aria-label="工作线按什么分组">
           {(['role', 'module', 'task'] as const).map((k) => (
             <button key={k} className={'seg-btn' + (st.wlBy === k ? ' is-on' : '')} type="button" aria-pressed={st.wlBy === k} onClick={() => on.by(k)}>{BYL[k]}</button>
@@ -136,7 +150,7 @@ export function Track(p: TrackProps) {
         </div>
         {hourCal && cell ? (
           <span className="tl-cell">只看 {hourCal.cellLabel}
-            <button className="btn btn-icon btn-xs" type="button" onClick={on.clearCell} aria-label="不再只看这一小时" title="回到整段时间"><Cross /></button>
+            <Button kind="icon" size="xs" icon="close" onClick={on.clearCell} aria-label="不再只看这一小时" title="回到整段时间" />
           </span>
         ) : null}
         {yr && yr.crumbs.length ? (
@@ -152,7 +166,7 @@ export function Track(p: TrackProps) {
         ) : null}
         {R.stale ? <button className="btn-text wl-stale" type="button" onClick={on.resort} title="打开视图、换分组或时间范围、固定时排好的顺序，看的时候不动；点一下按现在的情况重新排">顺序已变 · 重新排序</button> : null}
         <span className="sp"></span>
-        <span className="wl-at">{replay ? '竖条在 ' + stamp(tCur) + '，任务图显示那时的状态' : '竖条在现在 ' + hm(now) + '；拖动它回放'}</span>
+        <span className="wl-at">{replay ? at + '，任务图显示那时的状态' : at}</span>
         {replay ? <button className="btn btn-sm btn-line" type="button" onClick={on.backNow}>回到现在</button> : null}
       </div>
       {full ? (
@@ -166,14 +180,15 @@ export function Track(p: TrackProps) {
                   <span className="yr-m" aria-hidden="true">{wk.label}</span>
                   {wk.days.map((d) => (d.on
                     ? <button key={d.key} className={d.cls} type="button" aria-label={d.tip} onClick={d.pickable ? () => on.day(d.picked ? null : d.key) : undefined}
-                      onMouseEnter={() => on.hover('day:' + d.key)} onMouseLeave={on.unhover} onFocus={() => on.hover('day:' + d.key)} onBlur={on.unhover}></button>
+                      onMouseEnter={(e) => on.hover('day:' + d.key, e)} onMouseLeave={on.unhover} onFocus={(e) => on.hover('day:' + d.key, e)} onBlur={on.unhover}></button>
                     : <span key={d.key} className={d.cls} aria-hidden="true"></span>))}
                 </Fragment>
               ))}
-              {yr.card ? <CalCardView card={yr.card} x="px" /> : null}
+              {yr.card ? <CalCardView card={yr.card} anchor={hovered.current} /> : null}
             </div>
           ) : null}
-          {hourCal ? <HourGrid grid={hourCal.grid} card={hourCal.card} on={on} /> : yr?.day ? <HourGrid grid={yr.day} card={yr.dayCard} on={on} /> : null}
+          {hourCal ? <HourGrid grid={hourCal.grid} card={hourCal.card} anchor={hovered.current} on={on} />
+            : yr?.day ? <HourGrid grid={yr.day} card={yr.dayCard} anchor={hovered.current} on={on} /> : null}
           <div className="tm-act-side">
             <p className="tl-sum">{hourCal ? hourCal.sum : yr?.sum}</p>
             {p.canBackfill ? <button className="btn-text" type="button" disabled={st.backfillBusy} onClick={on.backfill}>补算这一段</button> : null}
@@ -182,13 +197,12 @@ export function Track(p: TrackProps) {
           </div>
         </div>
       ) : null}
-      {st.legend && full ? <TrackLegend /> : null}
       {sel ? (
         <div className="wl-selbar">
           <span className="t3">已选</span><span className="wl-selname">{sel.name}</span><span className="t3">{selSub}</span>
           <span className="sp"></span>
           {st.wlBy !== 'task' && sel.line ? <button className="btn-text" type="button" onClick={on.selPin} aria-pressed={sel.line.pinned}>{sel.line.pinned ? '取消固定' : '固定'}</button> : null}
-          <button className="btn btn-icon btn-xs" type="button" onClick={on.selClear} aria-label="取消选中这条工作线" title="取消选中"><Cross /></button>
+          <Button kind="icon" size="xs" icon="close" onClick={on.selClear} aria-label="取消选中这条工作线" title="取消选中" />
         </div>
       ) : null}
       <div className={'tl full wl now-row' + (R.focus ? ' focus' : '') + (replay ? ' is-replay' : '')}>
@@ -221,8 +235,8 @@ export function Track(p: TrackProps) {
             </div>
           </div>
         </div>
-        {card && card.below ? <div className="wl-over2">{cardBody}</div> : null}
-        {card && !card.below ? <div className="wl-pop">{cardBody}</div> : null}
+        {card ? <TmCard anchor={hovered.current} sq={card.sq} name={card.name} word={card.word} tx={card.tx} why={card.why} rows={card.rows}
+          dlCls="hc-dl k3" hint={card.hint} /> : null}
       </div>
       <p className="wl-note"></p>
     </div>
@@ -243,10 +257,12 @@ function Lane({ l, on }: { l: LaneRow; on: TrackProps['on'] }) {
       {l.kind === 'line' ? (
         <span className="lane-name wl-lname"><span className="wl-ln" title={l.title}>{l.name}</span>
           {l.pin ? (
-            <button className={'btn btn-icon btn-xs wl-pin' + (l.pinned ? ' is-on' : '')} type="button" onClick={() => on.pin(l)} aria-pressed={l.pinned}
-              aria-label={l.pinned ? '取消固定这条工作线' : '固定这条工作线（排在最前）'} title={l.pinned ? '取消固定这条工作线' : '固定这条工作线（排在最前）'}>
-              <svg className="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.25h4l-.6 4.25 2.35 2.25H4.25L6.6 6.5Z"></path><path d="M8 8.75v5"></path></svg>
-            </button>
+            <Tip text={l.pinned ? '取消固定这条工作线' : '固定这条工作线（排在最前）'}>
+              <button className={'btn btn-icon btn-xs wl-pin' + (l.pinned ? ' is-on' : '')} type="button" onClick={() => on.pin(l)} aria-pressed={l.pinned}
+                aria-label={l.pinned ? '取消固定这条工作线' : '固定这条工作线（排在最前）'}>
+                <svg className="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.25h4l-.6 4.25 2.35 2.25H4.25L6.6 6.5Z"></path><path d="M8 8.75v5"></path></svg>
+              </button>
+            </Tip>
           ) : null}
         </span>
       ) : null}
@@ -263,21 +279,6 @@ function Lane({ l, on }: { l: LaneRow; on: TrackProps['on'] }) {
         {l.marks.map((m, i) => <span key={'m' + i} className={m.cls} style={{ left: m.x + '%' }} title={m.tip}></span>)}
         {l.kind !== 'grp' && l.sub ? <span className="lane-sub">{l.sub}</span> : l.kind === 'grp' && !l.closed ? <span className="lane-sub">{l.sub}</span> : null}
       </div>
-    </div>
-  );
-}
-
-function TrackLegend() {
-  return (
-    <div className="legend" aria-label="轨道的图例">
-      <span className="wide">每一行是一条工作线：一个工作记录，加上中断后接着它的工作记录；不是角色，也不是人。执行者的工作线按任务开，同一行里先后的几条互不重叠，所以行数等于最多同时有几条</span>
-      <span><span className="tl-b-key k-run r-ok"></span>一次执行</span>
-      <span><span className="tl-b-key k-check s-satisfied"></span>一轮正式检查</span>
-      <span><span className="tl-b-key k-query r-q"></span>咨询或对话</span>
-      <span><span className="wl-key-c wl-c1"></span><span className="wl-key-c wl-c2"></span><span className="wl-key-c wl-c3"></span><span className="wl-key-c wl-c4"></span>收起的组：同时在做的工作线越多越深</span>
-      <span className="wide">排序：固定的在前，然后需要你决定、失败、受阻、待核对，然后最近有活动的；按任务分组时按计划的顺序。打开视图、换分组、换时间范围、筛选或固定时排一次，看的时候不重排。“只看需要关注的”只留下这四种</span>
-      <span className="wide">日历每格一小时，步骤、编辑和检查次数越多越深；点一格只看那一小时</span>
-      <span className="wide">全部超过 14 天时，日历每列一周、每格一天（周一在上）：点一天看那一天的 24 小时和轨道，再点一小时只看那一小时；上面的“全部 › 日 › 时”一层层退回</span>
     </div>
   );
 }

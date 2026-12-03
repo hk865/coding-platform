@@ -4,18 +4,19 @@
  * commit. Port of ArchOverview.dc.html: the same DOM, classes and words. The page state is this page's own (the
  * board's `state`); the level and the selected node go into the address (replace, ruling 4, lead Q3), `?sem=` only
  * opens the semantic layer on that link, on arrival or when a new one comes while the page stays open (a link from the
- * pane beside the big pane), and is never written back (B9-02). The search reads on its own once typing
+ * pane beside the big pane), and is never written back (B9-02); `#flow=` opens that flow the same way. A `node` put in
+ * the address from outside (a jump from the conversation beside the big pane) is shown. The search reads on its own once typing
  * pauses (lead Q2). Reads are `queries.ts`, writes `actions.ts`, the drawing `view.ts` over `maps/arch-layout.ts`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { useRootFontSize, useTheme } from '../../components/AppShell/index.js';
+import { MapLegend } from '../../components/MapLegend/index.js';
 import { MoreMenu } from '../../components/MoreMenu/index.js';
 import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { Crumbs } from '../../components/Crumbs/index.js';
 import { MapSearch } from '../../components/MapSearch/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
-import { ThemeToggle } from '../../components/ThemeToggle/index.js';
 import { pageTextOf } from '../../api/error-text.js';
 import { hrefOf, lineQueryOf } from '../../hrefs.js';
 import type { ArchMap } from '../../maps/arch-layout.js';
@@ -24,6 +25,7 @@ import { goalLabelOf } from '../../view-model/text.js';
 import { useArchActions } from './actions.js';
 import { ArchCanvas, type CaptionRow } from './ArchCanvas.js';
 import { ArchSide, type CommitBox } from './ArchSide.js';
+import { archLegendOf } from './legend.js';
 import type { ArchUi, Nav } from './facts.js';
 import { useArchReads } from './queries.js';
 import { buildView, showHit, showOf, type ArchView } from './view.js';
@@ -43,6 +45,13 @@ function initState(params: URLSearchParams): ArchUi {
 const keyed = (m: Readonly<Record<string, boolean>>, key: string, on: boolean) => { const n = { ...m }; if (on) n[key] = true; else delete n[key]; return n; };
 const without = (m: Readonly<Record<string, string>>, key: string) => { const n = { ...m }; delete n[key]; return n; };
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** What the side shows for the person's last move (the commit box, a selection, a semantic pair or flow, the semantic
+ * list, the search's hits), or null: a new one opens a folded side (polish 121-178 package 3). */
+function sidePickOf(s: ArchUi): string | null {
+  const key = [s.commitOpen, s.asel, s.semPair, s.semFlow, s.semOn ? '语义联系' : null, s.q.trim() || null]
+    .filter((part) => part !== null).join('|');
+  return key === '' ? null : key;
+}
 
 /** The note a selection reads (`noteAnchorOf`, AO:547-558): a file by its path, a module or group by its module. */
 function anchorOf(map: ArchMap, id: string | null): string | null {
@@ -63,6 +72,15 @@ export function ArchOverviewPage() {
   if (semParam !== null && semParam !== semPickParam) {
     setSemPickParam(semParam);
     setS((p) => ({ ...p, semOn: true, semPick: undefined, semPair: null, semFlow: null, semError: '' }));
+  }
+  /* `#flow=<noteId>` (B9-M3) opens the layer on that flow on each arrival, as on Main: the jump to a flow while this
+     page is the big pane beside the conversation */
+  const { hash, key: arrival } = useLocation();
+  const flow = new URLSearchParams(hash.replace(/^#/, '')).get('flow') || null;
+  const [flowSeen, setFlowSeen] = useState<string | null>(null);
+  if (flow !== null && arrival !== flowSeen) {
+    setFlowSeen(arrival);
+    setS((p) => ({ ...p, semOn: true, semFlow: flow, semPick: null, semPair: null, semError: '' }));
   }
   const set = useCallback((p: Patch) => setS((prev) => ({ ...prev, ...(typeof p === 'function' ? p(prev) : p) })), []);
   const [needle, setNeedle] = useState('');
@@ -87,17 +105,6 @@ export function ArchOverviewPage() {
   /* the selected file or module reads its note */
   const nextAnchor = ready ? anchorOf(ready.map, s.asel) : null;
   useEffect(() => { setAnchor(nextAnchor); }, [nextAnchor]);
-  /* ruling 4: the level and the selection go into the address (replace); `sem` is left as it came */
-  useEffect(() => {
-    const level = s.aroot === 'SYS' ? null : s.aroot;
-    if (params.get('level') === level && params.get('node') === s.asel) return;
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (level === null) next.delete('level'); else next.set('level', level);
-      if (s.asel === null) next.delete('node'); else next.set('node', s.asel);
-      return next;
-    }, { replace: true });
-  }, [s.aroot, s.asel, params, setParams]);
 
   const deepen = useCallback((row: ArchDeepenRow) => {
     const key = row.moduleId;
@@ -121,6 +128,30 @@ export function ArchOverviewPage() {
   const map = ready?.map ?? null; const data = ready?.data ?? null;
   const ctx = useMemo(() => (map && data ? { map, data } : null), [map, data]);
   const nav = useMemo((): Nav | null => (ctx ? { set, show: (id) => showOf(ctx, set)(id), deepen } : null), [ctx, set, deepen]);
+  /* ruling 4: the level and the selection go into the address (replace); `sem` is left as it came. When the address
+     itself turns to another node (a jump from the conversation beside the big pane, P3b ①), that node is shown instead,
+     on its level, once the map is read. One effect decides which way: two would undo each other's writes. */
+  const seen = useRef(params);
+  useEffect(() => {
+    if (ctx === null) return;
+    const node = params.get('node');
+    const level = params.get('level');
+    const shown = s.aroot === 'SYS' ? null : s.aroot;
+    const moved = params !== seen.current;
+    seen.current = params;
+    if (moved && (node !== s.asel || level !== shown)) {
+      if (node === null) set({ asel: null, aroot: level ?? 'SYS' });
+      else showOf(ctx, set)(node)();
+      return;
+    }
+    if (level === shown && node === s.asel) return;
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (shown === null) next.delete('level'); else next.set('level', shown);
+      if (s.asel === null) next.delete('node'); else next.set('node', s.asel);
+      return next;
+    }, { replace: true });
+  }, [s.aroot, s.asel, params, setParams, ctx, set]);
   const view: ArchView | null = useMemo(() => (ctx && nav ? buildView(ctx, s, { nav, sem: { set, check, reload: semReload, mainHref } }) : null),
     [ctx, nav, s, set, check, semReload, mainHref]);
 
@@ -200,13 +231,13 @@ export function ArchOverviewPage() {
           ))}
         </div>
         <MoreMenu className="head-more" groups={[{ rows: switches.map((x) => ({ label: x.label, checked: x.on, toggle: true, title: x.title, onSelect: x.go })) }]} />
-        <ThemeToggle />
+        {s.legend && view !== null ? <MapLegend body={archLegendOf(view.legend)} within="[data-page]" under=".ov-cap" onClose={() => set({ legend: false })} /> : null}
       </PageBar>
       <div className="ov-body">
         <ArchCanvas view={view} blank={blank} explore={explore} commits={commits} unhover={() => set({ hover: null })} unhoverE={() => set({ hoverE: null })}
           onView={(v) => set((p) => (v === 'sem' ? { view: 'sem', hover: null, hoverE: null, asel: p.asel && ready?.map.repo.dirById[p.asel] ? null : p.asel }
             : { view: 'dir', hover: null, hoverE: null }))} />
-        <ArchSide view={view} commit={commit} legend={s.legend} mainHref={mainHref} semReload={semReload} />
+        <ArchSide view={view} commit={commit} mainHref={mainHref} semReload={semReload} pick={sidePickOf(s)} />
       </div>
     </div>
   );

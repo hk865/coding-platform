@@ -12,7 +12,7 @@ import { archSquare, taskSquare } from '../../maps/squares.js';
 import { STATE_RANK, sqClassOf } from '../../maps/state.js';
 import { thumbCardAt, type ThumbLayout } from '../../maps/thumb.js';
 import { fmtCount } from '../../view-model/text.js';
-import { crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
+import { crumbNameOf, crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 
 /** The boards' state words (`words()`). */
 export const STATE_WORDS: Readonly<Record<string, string>> = {
@@ -43,10 +43,12 @@ function cardCount(n: MapNode, map: 'task' | 'arch'): string {
   return [map === 'arch' ? '改动 ' + fmtCount(n.touched) + ' / ' + fmtCount(n.leaves) + ' 个文件' : String(n.sat) + '/' + String(n.leaves) + ' 已满足', ...parts].join(' · ');
 }
 
-/** The levels between the root and the node (`shortPath`), else its parent's name. */
+/** The levels between the root and the node (`shortPath`), else its parent: the Goal named short
+ * (`crumbNameOf`, polish 121-178 package 3). */
 function shortPath<S extends MapSource>(tree: MapTree<S>, n: MapNode<S>): string {
   const up = crumbsOf(tree, n.id).slice(1, -1).map((c) => c.name);
-  return up.length > 0 ? up.join(' / ') : n.parent !== null ? tree.byId.get(n.parent)?.name ?? '' : '';
+  const parent = n.parent === null ? undefined : tree.byId.get(n.parent);
+  return up.length > 0 ? up.join(' / ') : parent !== undefined ? crumbNameOf(parent) : '';
 }
 
 /** The Goal the task map belongs to: its display state and word. */

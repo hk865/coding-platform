@@ -1,15 +1,32 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import type { IconName } from '../Icon/index.js';
+import { keyIs } from '../Help/keys.js';
+import { Icon, type IconName } from '../Icon/index.js';
+import { Tip } from '../Tip/index.js';
 import {
   BIG_MIN, BIG_STACK_MIN, PANE_MIN_H, PANE_STRIP_W, bigFitOf, paneAreaOf, shownPanesOf, type BigFit, type PaneArea,
 } from './panes.js';
 import {
-  useBigSplit, usePaneFolds, usePaneLayout, usePanelShown, useCentreOff, useRailMode, useRootFontSize, useTheme, useUiScale, useWidth,
+  usePaneFolds, usePaneLayout, usePanelShown, useCentreOff, useRailMode, useRootFontSize, useShare, useSize, useTheme, useUiScale,
   type RailMode,
 } from './prefs.js';
 import { px } from './scale.js';
-import { SplitHandle } from './SplitHandle.js';
+import { SplitHandle, type SplitHandleProps } from '../SplitHandle/index.js';
 import './app-shell.css';
+
+/**
+ * The shell's dividers. rail: the rail's width; centre: the centre's width, the panel takes the rest (the pages with a
+ * rail, layout 121-176), the same divider between the centre and the panel, so it keeps `for-panel`; panel: the panel's
+ * width (Goals, which has no rail); rest: the other panes' width beside the big pane; stack: the big pane's height over
+ * the other panes, a horizontal line (↑ ↓; lead ruling 12-01).
+ */
+const SPLITS = {
+  rail: { axis: 'x', dir: 1, className: 'for-rail', label: '调整左栏宽度', title: '拖动或用左右方向键调整宽度，双击恢复' },
+  centre: { axis: 'x', dir: 1, className: 'for-panel', label: '调整中栏宽度', title: '拖动或用左右方向键调整中栏宽度，拖到最窄以下收进左边条；双击恢复' },
+  panel: { axis: 'x', dir: -1, className: 'for-panel', label: '调整右栏宽度', title: '拖动或用左右方向键调整宽度，双击恢复' },
+  rest: { axis: 'x', dir: -1, className: 'for-rest', label: '调整大窗格旁窗格的宽度', title: '拖动或用左右方向键调整宽度，双击恢复' },
+  stack: { axis: 'y', dir: 1, className: 'for-stack', label: '调整大窗格和下面窗格的高度',
+    title: '拖动或用上下方向键调整高度，下面的窗格拖到 160 以下收进右边条；双击恢复' },
+} as const satisfies Record<string, Pick<SplitHandleProps, 'axis' | 'dir' | 'className' | 'label' | 'title'>>;
 
 export type PanelState = {
   shown: boolean;
@@ -57,8 +74,9 @@ export function useRailShell(): RailShell | null {
   return useContext(RailContext);
 }
 
-/** A page shown as the big pane in Main's frame (layout 121-176): its content, its name, and whether it is 放大. */
-export type BigPaneSlot = { node: ReactNode; label: string; max: boolean };
+/** A page shown as the big pane in Main's frame (layout 121-176): its content, its name, whether it is 放大, and the
+ * pane-area map it is (that tab gives way while it shows, polish 121-178 package 3). */
+export type BigPaneSlot = { node: ReactNode; label: string; max: boolean; map: 'task' | 'arch' };
 
 /**
  * How the task map's or the architecture's page stands (layout 121-176): `pane` beside the conversation (its bar is
@@ -70,13 +88,31 @@ export type BigPaneState = { where: 'pane' | 'max' | 'page'; toggleMax: (() => v
 const BigPaneContext = createContext<BigPaneState | null>(null);
 /** Puts a page in the big pane (`pages/workbench.tsx`). */
 export const BigPaneProvider = BigPaneContext.Provider;
+
+/** The reading column (polish 121-178 第 5 包), the 13px design's px: at least 28rem, 40rem until its edges are
+ * dragged, and 5.5rem of the centre's margin around it (44 each side, outside the column's own 2rem padding). */
+export const READ_MIN = 448;
+export const READ_DEFAULT = 640;
+export const READ_GAP = 88;
+
+/**
+ * How the shell holds the reading column (`ReadColumn`): `follow`, while the centre has never been dragged (its width
+ * is then the column and its margins), the widest centre the column can take along — what the panes leave at their
+ * own width before a drag, or beside the big pane what leaves it 640; null while the centre is as wide as it is drawn
+ * (dragged, without the panes, Goals, one column). `dragging`: a column edge is being dragged (no text selection).
+ */
+export type ReadRoom = { follow: number | null; dragging(on: boolean): void };
+const ReadRoomContext = createContext<ReadRoom | null>(null);
+/** The reading column's room in the shell; null outside one (the column's edges move it within its centre). */
+export function useReadRoom(): ReadRoom | null {
+  return useContext(ReadRoomContext);
+}
 /** The big pane's state for the page's own bar; null on a page that is never one (Goals, Settings). */
 export function useBigPane(): BigPaneState | null {
   return useContext(BigPaneContext);
 }
 
-/** The shortcut that steps the rail through open → strip → hidden → open (Ctrl or ⌘ with \, which no browser binds). */
-export const RAIL_KEYS = 'Ctrl+\\';
+/** Ctrl+\ (`Help/keys.ts` `rail`, which no browser binds) steps the rail through open → strip → hidden → open. */
 const NEXT_MODE: Record<RailMode, RailMode> = { open: 'strip', strip: 'hidden', hidden: 'open' };
 /** The focus is on the rail, its edge or its divider, which go away with the state they change. */
 const onRail = () => Boolean(document.activeElement?.closest('nav.rail, .rail-edge, .split-handle.for-rail'));
@@ -170,7 +206,7 @@ function useBigRoom(): { vw: number; room: number; fit: BigFit } {
   const vw = useViewport();
   const scale = useUiScale();
   const [mode] = useRailMode();
-  const [railWidth] = useWidth('rail');
+  const [railWidth] = useSize('rail');
   const [off] = useCentreOff('main');
   const [shown] = usePanelShown();
   const [chosen] = usePaneLayout();
@@ -186,6 +222,18 @@ function useBigRoom(): { vw: number; room: number; fit: BigFit } {
 /** Where the big pane goes in this window (layout 121-176): beside the other panes, over them, or the whole page. */
 export function useBigFit(): BigFit {
   return useBigRoom().fit;
+}
+
+/** Whether panes are on screen beside the page (polish 121-178 第 4 包): the right panel shown, not every pane folded,
+ * and a window wider than one column (≤ 960px puts the panel under the page). A decision card's 详情 goes into a pane
+ * then; else the card opens it in place. Read from this browser's preferences, so it holds outside a shell too; a page
+ * using it redraws when the window crosses one column, not on every resize. */
+export function usePanesBeside(): boolean {
+  const [shown] = usePanelShown();
+  const [chosen] = usePaneLayout();
+  const [folds] = usePaneFolds();
+  const wide = useSyncExternalStore(onResize, () => window.innerWidth > NARROW);
+  return shown && wide && shownPanesOf(chosen, folds).layout !== null;
 }
 
 /** The centre's width at 1440 before a drag (728 beside the rail, Goals 960): wider panes take only room beyond it. */
@@ -244,14 +292,17 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
   const scale = useUiScale();
   useRootFontSize();
   const [shown, setShown] = usePanelShown();
-  const [railWidth, setRailWidth] = useWidth('rail');
-  const [centreWidth, setCentreWidth] = useWidth('centre');
-  const [panelWidth, setPanelWidth] = useWidth('panel');
+  const [railWidth, setRailWidth] = useSize('rail');
+  const [centreWidth, setCentreWidth] = useSize('centre');
+  const [panelWidth, setPanelWidth] = useSize('panel');
   const [mode, setMode] = useRailMode();
   const [off, setOff] = useCentreOff(page);
   const [chosen] = usePaneLayout();
   const [folds, setFolds] = usePaneFolds();
-  const [bigSplit, setBigSplit] = useBigSplit();
+  const [bigSplit, setBigSplit] = useShare('big');
+  const [readWidth] = useSize('read');
+  /* the centre before a drag (polish 121-178 第 5 包): the reading column and its margins */
+  const centreRead = (readWidth ?? READ_DEFAULT) + READ_GAP;
   const bigRoom = useBigRoom();
   const vh = useViewportHeight();
   const [max, setMax] = useState(false);
@@ -278,7 +329,7 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
     const to = refocus.current;
     refocus.current = null;
     if (to === null || document.activeElement !== document.body) return;
-    const at = to === 'centre' ? CENTRE_FIRST : shows === 'open' ? '.rail-toggle' : shows === 'strip' ? 'nav.rail .strip-sec button' : '.rail-edge';
+    const at = to === 'centre' ? CENTRE_FIRST : shows === 'open' ? '.rail-toggle' : shows === 'strip' ? 'nav.rail .strip-sec button' : '.rail-grip';
     root.current?.querySelector<HTMLElement>(at)?.focus();
   }, [shows, mode, folded]);
   const railNow = (width: number) => (hasRail ? railDrawnOf(shows, railWidth, width) : 0);
@@ -340,8 +391,7 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
   useEffect(() => {
     if (!hasRail) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      if (event.code !== 'Backslash' && event.key !== '\\') return;
+      if (!keyIs('rail', event)) return;
       event.preventDefault();
       pickMode(NEXT_MODE[mode]);
     };
@@ -352,7 +402,10 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
   const centreRange = (width: number) => [CENTRE_MIN, Math.max(CENTRE_MIN, width / scale - railNow(width) - areaMin)] as const;
   /* the panel before a drag: two or three panes take the room beyond the centre's 1440 width (the CSS --panel-w below) */
   const areaDefault = (width: number) => (wide === null ? panelDefault(width) : Math.round(wideAreaOf(width / scale - railNow(width), hasRail, wide)));
-  const centreDefault = (width: number) => Math.max(CENTRE_MIN, Math.round(width / scale - railNow(width) - areaDefault(width)));
+  /* the centre beside the panes at their own width before a drag; a centre never dragged is the reading column and its
+     margins up to that (polish 121-178 第 5 包: a wider window gives the rest to the panes; kit.css §15.1 says the same) */
+  const centreKept = (width: number) => Math.max(CENTRE_MIN, Math.round(width / scale - railNow(width) - areaDefault(width)));
+  const centreDefault = (width: number) => Math.min(centreRead, centreKept(width));
   const panelRange = (width: number) => [areaMin, Math.max(areaMin, width / scale - 360)] as const;
 
   /* The big pane (layout 121-176). Stacked only over panes there are (all folded, their strip stays a column beside).
@@ -365,7 +418,12 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
   const restW = big === undefined || stack ? 0 : panesOff ? PANE_STRIP_W
     : panelThere ? Math.round(Math.max(areaMin, Math.min(restRoom, panelWidth ?? areaDefault(bigRoom.vw)))) : 0;
   const centreTop = Math.max(CENTRE_MIN, bigRoom.room - railW - (stack ? Math.max(BIG_MIN, areaMin) : BIG_MIN + restW));
-  const centreW = folded ? 0 : Math.round(Math.min(centreTop, Math.max(CENTRE_MIN, centreWidth ?? keep)));
+  const centreW = folded ? 0 : Math.round(Math.min(centreTop, Math.max(CENTRE_MIN, centreWidth ?? centreRead)));
+  /* the reading column's room (polish 121-178 第 5 包): a centre never dragged follows the column, as far as it can go */
+  const follow = !hasRail || narrow || folded || max ? null
+    : big !== undefined ? (centreWidth === null ? centreTop : null)
+    : hasCentreWidth || !panelThere ? null : centreKept(bigRoom.vw);
+  const readRoom = useMemo<ReadRoom>(() => ({ follow, dragging: (on) => setDragging(on ? 'v' : false) }), [follow]);
   /* with every pane folded the centre takes the rest: its divider moves nothing until a pane comes back (it stays, out of
      the tab order, so a drag that folded the last pane still ends on it) */
   const idle = panesOff && big === undefined;
@@ -373,12 +431,12 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
   /* beside the big pane the centre's divider moves within what leaves the big pane 640 (its start is the width drawn) */
   const handle = (side: 'rail' | 'centre' | 'panel') => (
     <SplitHandle
-      side={side}
+      {...SPLITS[side]}
       value={side === 'rail' ? railWidth : side === 'centre' ? (big !== undefined && centreWidth !== null ? centreW : centreWidth) : panelWidth}
       total={total}
       scale={scale}
       range={side === 'rail' ? () => RAIL_RANGE : side === 'centre' ? (big !== undefined ? () => [CENTRE_MIN, centreTop] as const : centreRange) : panelRange}
-      defaultOf={side === 'rail' ? railDefault : side === 'centre' ? (big !== undefined ? () => Math.min(centreTop, keep) : centreDefault) : areaDefault}
+      defaultOf={side === 'rail' ? railDefault : side === 'centre' ? (big !== undefined ? () => Math.min(centreTop, centreRead) : centreDefault) : areaDefault}
       onChange={side === 'rail' ? setRailWidth : idle ? still : side === 'centre' ? setCentreWidth : setPanelWidth}
       onMeasure={setTotal}
       onDragging={dragV}
@@ -390,7 +448,7 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
   /* past the panes' smallest width it folds the first of them, like the centre's divider without the big pane; the last
      one folded takes this divider away mid-drag, so the drag's look ends here */
   const restHandle = big !== undefined && !bigMax && !stack && panelThere ? (
-    <SplitHandle side="rest" value={panelWidth === null ? null : restW} total={total} scale={scale}
+    <SplitHandle {...SPLITS.rest} value={panelWidth === null ? null : restW} total={total} scale={scale}
       range={() => [areaMin, Math.max(areaMin, restRoom)] as const} defaultOf={restDefault}
       onChange={setPanelWidth} onMeasure={setTotal} onDragging={dragV} spill={() => { foldFirst(); setDragging(false); }} />
   ) : null;
@@ -399,10 +457,10 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
   const tall = Math.max(vh / scale, APP_MIN_H);
   const share = bigSplit === null ? null : Math.min(Math.max(bigSplit, BIG_STACK_MIN / tall), 1 - PANE_MIN_H / tall);
   const stackHandle = stack && !max && !bigMax ? (
-    <SplitHandle side="stack" value={share === null ? null : Math.round(share * tall)} total={tall * scale} scale={scale}
+    <SplitHandle {...SPLITS.stack} value={share === null ? null : Math.round(share * tall)} total={tall * scale} scale={scale}
       range={(h) => [BIG_STACK_MIN, Math.max(BIG_STACK_MIN, h / scale - PANE_MIN_H)] as const}
       defaultOf={(h) => Math.round((h / scale) * BIG_SHARE)}
-      onChange={(height) => setBigSplit(height === null ? null : height / tall)} onMeasure={() => undefined}
+      onChange={(height) => setBigSplit(height === null ? null : height / tall)}
       onDragging={(on) => setDragging(on ? 'h' : false)}
       spill={() => { foldWith(area.slots); setDragging(false); }} />
   ) : null;
@@ -417,19 +475,21 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
      the 字号, 100% is the shell); the dragged centre leaves them at least their smallest width (--panes-min) */
   const wideCss = wide === null ? null
     : 'clamp(' + rem(wide.min) + ', calc(100% - ' + (hasRail ? 'var(--rail-w, 14.5rem) - ' : '') + rem(keep) + '), ' + rem(wide.max) + ')';
+  /* the reading column's width once its edges were dragged (rem: it follows the 字号); the CSS has 40rem until then */
+  const readCss: Record<string, string> = readWidth === null ? {} : { '--read-w': rem(readWidth) };
   const style = big !== undefined
     ? ({
-      '--rail-w': railCss, '--rail-x': px(railW, scale), '--centre-x': px(centreW, scale), '--rest-w': px(restW, scale),
+      '--rail-w': railCss, '--rail-x': px(railW, scale), '--centre-x': px(centreW, scale), '--rest-w': px(restW, scale), ...readCss,
       ...(share === null ? {} : { '--big-rows': 'minmax(0, ' + String(share) + 'fr) 0 minmax(0, ' + String(1 - share) + 'fr)' }),
     } as CSSProperties)
     : hasRail
     ? ({
-      '--rail-w': railCss,
+      '--rail-w': railCss, ...readCss,
       ...(hasCentreWidth ? { '--centre-w': px(centreWidth, scale), ...(hasPanes ? { '--panes-min': px(areaMin, scale) } : {}) } : {}),
       ...(wideCss !== null && !hasCentreWidth ? { '--panel-w': wideCss } : {}),
     } as CSSProperties)
     /* a width set by hand is at least the panes' smallest (another layout may need more) */
-    : ({ '--panel-w': panelWidth === null ? wideCss ?? 'initial' : px(Math.max(areaMin, panelWidth), scale) } as CSSProperties);
+    : ({ '--panel-w': panelWidth === null ? wideCss ?? 'initial' : px(Math.max(areaMin, panelWidth), scale), ...readCss } as CSSProperties);
 
   return (
     <PanelContext.Provider value={panelState}>
@@ -438,10 +498,15 @@ export function AppShell({ rail, centre, panel, panelLabel, className, page, cen
           {hasRail ? <nav className={'rail' + (shows === 'strip' ? ' is-strip' : '')} aria-label="项目、目标与工作线">{rail}</nav> : null}
           {hasRail && shows === 'open' ? handle('rail') : null}
           {hasRail && shows === 'hidden' ? (
-            <button className="rail-edge" type="button" aria-label="展开左栏" title={'展开左栏（' + RAIL_KEYS + ' 在展开、图标边条、隐藏之间切换）'}
-              onClick={() => pickMode('open')}></button>
+            /* the pointer near the left edge shows a small grip, the keyboard's way back too (polish 121-178 “隐藏的左栏”);
+               a click anywhere on the edge also brings the rail back */
+            <div className="rail-edge" onClick={() => pickMode('open')}>
+              <Tip text="展开左栏" keys="rail" side="beside">
+                <button className="rail-grip" type="button" aria-label="展开左栏"><Icon name="rail" size="sm" /></button>
+              </Tip>
+            </div>
           ) : null}
-          <main className="main">{centre}</main>
+          <main className="main"><ReadRoomContext.Provider value={readRoom}>{centre}</ReadRoomContext.Provider></main>
           {handle(hasRail ? 'centre' : 'panel')}
           {big !== undefined ? <section className="big-pane" aria-label={big.label}>{big.node}</section> : null}
           {restHandle}

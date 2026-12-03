@@ -1,15 +1,8 @@
 import { Fragment } from 'react';
 import { DecisionOptions } from '../../components/DecisionCard/DecisionOptions.js';
 import { Icon } from '../../components/Icon/index.js';
-import type { GoalsConflict } from '../../view-model/goals.js';
+import { CONFLICT_HOW, type GoalsConflict } from '../../view-model/goals.js';
 import { localShortAt } from '../../view-model/task-map.js';
-
-/** What each answer does (GB:1799-1803). */
-const HOW: Readonly<Record<string, string>> = {
-  wait: '先只做方案，等另一个目标完成再开始执行。',
-  order: '把后面的目标调到前面，先改重叠的文件。',
-  parallel: '两个目标同时进行；同一个文件同一时间只让一条工作线改。',
-};
 
 const partsOf = (path: string) => path.split('/').map((x, i, a) => (i < a.length - 1 ? x + '/' : x));
 
@@ -76,7 +69,7 @@ export function ConflictSection({ conflict: c, err, picked, facts, fileSq, on }:
               ))}
             </dl>
           ) : null}
-          <DecisionOptions items={c.options.map((o) => ({ id: o.id, title: o.label, how: HOW[o.id] ?? '' }))} picked={picked} onPick={on.pick} />
+          <DecisionOptions items={c.options.map((o) => ({ id: o.id, title: o.label, how: CONFLICT_HOW[o.id] ?? '' }))} picked={picked} onPick={on.pick} conflict />
           <div className="plan-foot">
             <button className="btn" type="button" onClick={on.ask}><Icon name="talk" size="sm" />问秘书</button>
             <span className="note">{err || (picked !== null ? '' : '先选一种处理办法')}</span>

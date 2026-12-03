@@ -111,6 +111,13 @@ export function crumbsOf<S extends MapSource>(tree: MapTree<S>, id: string): Map
   return out;
 }
 
+/** A node's name in a path or a card's 归属 (polish 121-178 package 3): the Goal as “目标 n” when it has a number (its
+ * name is the page's own and can be long), anything else its name. */
+export function crumbNameOf<S extends MapSource>(n: MapNode<S>): string {
+  const ordinal = (n.source as { ordinal?: number | null }).ordinal;
+  return n.kind === 'goal' && typeof ordinal === 'number' ? '目标 ' + String(ordinal) : n.name;
+}
+
 /** Whether `id` is `rootId` or below it. */
 export function isUnder<S extends MapSource>(tree: MapTree<S>, id: string, rootId: string): boolean {
   return crumbsOf(tree, id).some((n) => n.id === rootId);

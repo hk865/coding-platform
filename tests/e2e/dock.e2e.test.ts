@@ -15,14 +15,16 @@ beforeAll(async () => {
 });
 afterAll(async () => { await browser?.close(); });
 
+/** The card opens its own 详情 with the right panel hidden (polish 121-178 第 4 包: beside the page it is the pane's tab). */
+const PANEL_HIDDEN = { 'workbench.panel': 'hidden' };
 const openCard = async (page: Page) => {
   await page.getByRole('region', { name: '要决定' }).waitFor();
-  await page.getByRole('button', { name: '详情' }).first().click();
+  await page.getByRole('button', { name: '详情', exact: true }).first().click();
 };
 
 describe('the dock with a decision card', () => {
   it.each([[1024, 600], [1280, 720], [1280, 600]] as const)('%i×%i, filtered to a long-named Goal, two sections, 详情 open: every button of the card is in the window and the queue shows three whole rows', async (width, height) => {
-    const page = await openScene(browser, longTitles(twoDecisions(DECIDE)), '/decide?goal=ag2b-goal', { width, height });
+    const page = await openScene(browser, longTitles(twoDecisions(DECIDE)), '/decide?goal=ag2b-goal', { width, height }, PANEL_HIDDEN);
     await openCard(page);
     /* the filter is one line: the long name is cut, the whole of it on hover */
     expect(await page.locator('.dq-filter > span').evaluate((span) => span.scrollWidth > span.clientWidth && span.getAttribute('title') === span.textContent)).toBe(true);
@@ -36,7 +38,7 @@ describe('the dock with a decision card', () => {
   });
 
   it('↓ twice on the line takes 32 off the card’s height, and the next visit keeps it', async () => {
-    const page = await openScene(browser, DECIDE, '/decide?goal=ag2b-goal', { width: 1280, height: 720 });
+    const page = await openScene(browser, DECIDE, '/decide?goal=ag2b-goal', { width: 1280, height: 720 }, PANEL_HIDDEN);
     await openCard(page);
     const line = page.getByRole('separator', { name: '调整决定卡的高度' });
     const dock = page.locator('.dock');

@@ -35,7 +35,7 @@ export function MoreMenu({ groups, className, label = '更多', trigger = '更�
   };
   return (
     <span className={className}>
-      <Menu label={label} open={open} onOpenChange={setOpen} trigger={{ size: 'sm', title: '更多', 'aria-label': trigger, children: '…' }}>
+      <Menu label={label} open={open} onOpenChange={setOpen} trigger={{ kind: 'icon', size: 'sm', title: trigger, 'aria-label': trigger, children: '…' }}>
         {groups.map((group, index) => (
           <Fragment key={index}>
             {group.label === undefined ? null : <span className="menu-note">{group.label}</span>}

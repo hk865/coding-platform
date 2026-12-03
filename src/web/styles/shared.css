@@ -30,7 +30,7 @@ textarea.dc-input { min-height: 3.25rem; }
 .tp-view { position: relative; flex: none; }
 /* the map pans by offsets, never by scrolling: it clips, so focus on a square cannot scroll it off its offsets */
 .tp-view.is-pan { flex: 1 1 0; min-height: 8.75rem; overflow: clip; touch-action: none; user-select: none; }
-/* nothing to pan: the viewport is as tall as the tree, so what follows it (the legend, a note) stays right under the tree */
+/* nothing to pan: the viewport is as tall as the tree, so what follows it (a note, the detail) stays right under the tree */
 .tp-view.is-pan:not(.can-pan) { flex: none; overflow: visible; }
 .tp-view.can-pan { cursor: grab; }
 .tp-view.can-pan:active { cursor: grabbing; }

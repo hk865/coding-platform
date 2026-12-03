@@ -33,8 +33,9 @@ describe('what gives way', () => {
   });
 
   it('a long 任务书 file name at 1024×600 wraps: a plan candidate card’s body and the plan page do not scroll sideways', async () => {
-    const decide = await openScene(browser, longTaskbook(DECIDE), '/decide?goal=ag2b-goal', { width: 1024, height: 600 });
-    await decide.getByRole('button', { name: /计划候选/ }).first().click();
+    /* the card's own 详情, with the right panel hidden (polish 121-178 第 4 包; the pane's is measured in detail.e2e) */
+    const decide = await openScene(browser, longTaskbook(DECIDE), '/decide?goal=ag2b-goal', { width: 1024, height: 600 }, { 'workbench.panel': 'hidden' });
+    await decide.getByRole('button', { name: /^改计划/ }).first().click();
     await decide.locator('section.decision').getByRole('button', { name: '详情' }).click();
     await decide.locator('.dc-body .d-file').waitFor();
     expect(await decide.locator('.dc-body').evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(0);
@@ -109,7 +110,8 @@ describe('what gives way', () => {
 
   it('a tab strip short of room lists the hidden tabs under …n; picking one opens it', async () => {
     const page = await openScene(browser, MAIN, '/main?goal=scene-goal', { width: 1024, height: 768 });
-    for (let opened = 0; opened < 3; opened += 1) {
+    /* tabs not open are their icons alone in a pane this narrow (polish 121-178 第 5 包): it takes six more to run short */
+    for (let opened = 0; opened < 6; opened += 1) {
       await page.getByRole('button', { name: '新建页签' }).click();
       await page.getByRole('menu', { name: '新建页签' }).getByRole('menuitem').filter({ hasNotText: '已打开' }).first().click();
     }
@@ -119,7 +121,24 @@ describe('what gives way', () => {
     expect(await rows.count()).toBeGreaterThan(0);
     const name = (await rows.first().textContent())!;
     await rows.first().click();
-    expect(await page.getByRole('tab', { name }).getAttribute('aria-selected')).toBe('true');
+    /* exact: a tab under the open one is listed too, and 命令 is a part of 命令 2 */
+    expect(await page.getByRole('tab', { name, exact: true }).getAttribute('aria-selected')).toBe('true');
+    await page.close();
+  });
+
+  it('1920×1080, three panes side by side: a long-named node page moved to pane 3 stays drawn, its name cut, its × a Tab away; …n lists the others (review R-1)', async () => {
+    const page = await openScene(browser, longTask(MAIN, '改重叠文件一'), '/main?goal=scene-goal', { width: 1920, height: 1080 }, { 'workbench.paneLayout': 'cols3' });
+    const panes = page.locator('.panes > .pane');
+    await panes.first().getByRole('button', { name: new RegExp('^' + LONG_TASK) }).click({ button: 'right' });
+    await panes.first().getByRole('button', { name: '新建或移动页签' }).click();
+    await page.getByRole('menuitem', { name: /移到窗格 3$/ }).click();
+    const open = panes.nth(2).getByRole('tab', { name: LONG_TASK, includeHidden: true });
+    expect(await open.evaluate((name) => [name.closest('[data-tab]')!, name.closest('[data-tab]')!.querySelector('.x')!].map((el) => { // the tab, its ×
+      const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }))).toEqual([true, true]);
+    await open.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toMatch(new RegExp('^关闭 .*' + LONG_TASK + '$'));
+    await panes.nth(2).getByRole('button', { name: '还有 3 个页签' }).click();
+    expect(await page.getByRole('menu', { name: '还有 3 个页签' }).getByRole('menuitem').allInnerTexts()).toEqual(['文件', '命令', 'Diff']);
     await page.close();
   });
 });

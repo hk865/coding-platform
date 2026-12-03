@@ -1,8 +1,10 @@
 import { Link } from 'react-router';
-import { RAIL_KEYS, type RailShell, type StripCount } from '../AppShell/index.js';
+import type { RailShell, StripCount } from '../AppShell/index.js';
 import { Button, buttonClass } from '../Button/index.js';
+import { HelpButton } from '../Help/index.js';
 import { Icon, type IconName } from '../Icon/index.js';
 import { StripBadge } from '../Strip/index.js';
+import { Tip } from '../Tip/index.js';
 import type { RailInboxRow, RailTarget, RailView } from './rail-view.js';
 import { RailRowControl } from './RailTarget.js';
 import './rail-strip.css';
@@ -16,6 +18,8 @@ type StripItem = {
   name: string;
   icon: IconName;
   badge: Badge | null;
+  /** The icon's name when its number needs words (目标，n 个有要你决定的事); else the name and the number. */
+  label?: string | undefined;
   /** The hover's words after the name. */
   tip: string;
   current: boolean;
@@ -48,8 +52,12 @@ function itemsOf(view: RailView | null, shell: RailShell, open: (sec: StripSec) 
       current: row.current, act: own ?? { kind: 'target', target: row.target },
     };
   };
-  const goals = view?.goals.rows.length ?? 0;
-  const lines = view?.lines.rows.length ?? 0;
+  /* Goals and lines count only what waits for you (polish 121-178 第 5 包, user 12-03): the Goals with cards to decide,
+     the lines waiting on you, warm; the totals are in the hover. None waiting, no count. */
+  const goals = view?.goals.rows ?? [];
+  const lines = view?.lines.rows ?? [];
+  const goalsWaiting = goals.filter((row) => row.waits).length;
+  const linesWaiting = lines.filter((row) => row.waits).length;
   return [
     ...(folded === null || back !== null ? [] : [{
       key: 'centre', name: folded.name + '已收起', icon: folded.icon, badge: countOf(folded.count), tip: '点一下恢复',
@@ -57,18 +65,23 @@ function itemsOf(view: RailView | null, shell: RailShell, open: (sec: StripSec) 
     } satisfies StripItem]),
     inbox('decide', '需要你决定', 'decide'),
     inbox('notice', '请知悉', 'notice'),
-    { key: 'goals', name: '目标', icon: 'goal', badge: goals > 0 ? { text: String(goals), warm: false } : null,
-      tip: String(goals) + ' 个。点一下展开左栏', current: false, act: { kind: 'here', onClick: () => open('goals') } },
-    { key: 'lines', name: '工作线', icon: 'lines', badge: lines > 0 ? { text: String(lines), warm: false } : null,
-      tip: String(lines) + ' 条。点一下展开左栏', current: false, act: { kind: 'here', onClick: () => open('lines') } },
+    { key: 'goals', name: '目标', icon: 'goal', badge: goalsWaiting > 0 ? { text: String(goalsWaiting), warm: true } : null,
+      label: goalsWaiting > 0 ? '目标，' + String(goalsWaiting) + ' 个有要你决定的事' : '目标',
+      tip: String(goals.length) + ' 个' + (goalsWaiting > 0 ? '，' + String(goalsWaiting) + ' 个有要你决定的事' : '') + '。点一下展开左栏',
+      current: false, act: { kind: 'here', onClick: () => open('goals') } },
+    { key: 'lines', name: '工作线', icon: 'lines', badge: linesWaiting > 0 ? { text: String(linesWaiting), warm: true } : null,
+      label: linesWaiting > 0 ? '工作线，' + String(linesWaiting) + ' 条等你决定' : '工作线',
+      tip: String(lines.length) + ' 条' + (linesWaiting > 0 ? '，' + String(linesWaiting) + ' 条等你决定' : '') + '。点一下展开左栏',
+      current: false, act: { kind: 'here', onClick: () => open('lines') } },
   ];
 }
 
 /**
  * The icon strip (layout 121-176): 展开 and 隐藏 at the top; the folded centre (when it is; 需要你决定's own is that
  * icon), 需要你决定, 请知悉, 目标 and 工作线, each with its count in the corner (warm for what waits for you, grey for the
- * rest); 设置 at the foot. The inbox icons do what their rail rows do (open the first card here, or go to the page that
- * has it); 目标 and 工作线 open the rail at their section; the folded centre comes back.
+ * unread notices; the totals in the hints); ? and 设置 at the foot. The inbox icons do what their rail rows do (open the
+ * first card here, or go to the page that has it); 目标 and 工作线 open the rail at their section; the folded centre comes
+ * back. Every icon's name is its hint (`Tip`, beside it).
  */
 export function RailStrip({ view, settingsTo, shell, open }: {
   view: RailView | null;
@@ -80,36 +93,41 @@ export function RailStrip({ view, settingsTo, shell, open }: {
   return (
     <>
       <div className="strip-sec">
-        <Button kind="icon" icon="rail" aria-label="展开左栏" title={'展开左栏（' + RAIL_KEYS + ' 在展开、图标边条、隐藏之间切换）'}
-          onClick={() => shell.setMode('open')} />
+        <Button kind="icon" icon="rail" aria-label="展开左栏" keys="rail" tipSide="beside" onClick={() => shell.setMode('open')} />
         {/* a rail hidden already (it is the strip while the centre is folded) has nothing to hide */}
         {shell.mode === 'strip' ? (
           <Button kind="icon" icon="railHide" className="strip-hide" aria-label="隐藏左栏" title="隐藏左栏：不占地方，左边缘点一下回来"
-            onClick={() => shell.setMode('hidden')} />
+            keys="rail" tipSide="beside" onClick={() => shell.setMode('hidden')} />
         ) : null}
       </div>
       <div className="strip-sec" role="group" aria-label="导航">
         {items.map((item) => {
           const className = buttonClass({ kind: 'icon', className: 'strip-btn' + (item.current ? ' is-on' : '') });
-          const label = item.name + (item.badge === null ? '' : ' ' + item.badge.text);
-          const title = item.name + (item.tip === '' ? '' : '：' + item.tip);
+          const label = item.label ?? item.name + (item.badge === null ? '' : ' ' + item.badge.text);
+          const tip = item.name + (item.tip === '' ? '' : '：' + item.tip);
           const content = (
             <>
               <Icon name={item.icon} />
               {item.badge !== null ? <StripBadge text={item.badge.text} warm={item.badge.warm} /> : null}
             </>
           );
-          return item.act.kind === 'target' ? (
-            <RailRowControl key={item.key} target={item.act.target} className={className} title={title} label={label}
-              current={item.current ? 'page' : undefined}>{content}</RailRowControl>
-          ) : (
-            <button key={item.key} className={className} type="button" title={title} aria-label={label} onClick={item.act.onClick}>{content}</button>
+          return (
+            <Tip key={item.key} text={tip} side="beside">
+              {item.act.kind === 'target' ? (
+                <RailRowControl target={item.act.target} className={className} label={label}
+                  current={item.current ? 'page' : undefined}>{content}</RailRowControl>
+              ) : (
+                <button className={className} type="button" aria-label={label} onClick={item.act.onClick}>{content}</button>
+              )}
+            </Tip>
           );
         })}
       </div>
       <div className="strip-sec strip-foot">
-        <Link className={buttonClass({ kind: 'icon', className: 'strip-btn' })} to={settingsTo} aria-label="设置"
-          title="设置：工作区权限、自动化与规则、运行上限"><Icon name="settings" /></Link>
+        <HelpButton strip />
+        <Tip text="设置：工作区权限、自动化与规则、运行上限" side="beside">
+          <Link className={buttonClass({ kind: 'icon', className: 'strip-btn' })} to={settingsTo} aria-label="设置"><Icon name="settings" /></Link>
+        </Tip>
       </div>
     </>
   );

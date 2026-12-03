@@ -224,11 +224,15 @@ describe('GAPA1 1a T4 the stale candidate tip', () => {
   /* review A5: 全部标为已读 counts the 请知悉 of every page and sends the window of the last page showing one (the Host
      marks up to a position; a later page's seenThrough covers the pages before it) */
   const seenAt = (key: string) => ({ kind: 'commit', cursor: 'c-' + key, itemKey: key }) as NoticeItemV1['position'];
-  const page = (token: string, keys: string[]): DecisionQueueReadV1 => ({ ...makeQueue([]), displayToken: token,
-    notices: keys.map((key) => ({ itemKey: key, category: 'automatic_rework', subject: makeCard({}).subject, position: seenAt(key),
-      summary: key, objects: [], rework: null })), seenThrough: keys.length === 0 ? {} : { automatic_rework: seenAt(keys.at(-1)!) } });
+  const page = (token: string, keys: string[], goalOf = (_key: string) => 'g'): DecisionQueueReadV1 => ({ ...makeQueue([]), displayToken: token,
+    notices: keys.map((key) => ({ itemKey: key, category: 'automatic_rework', position: seenAt(key), summary: key, objects: [], rework: null,
+      subject: { kind: 'goal', goalRef: { aggregateType: 'Goal', projectId: 'p', goalId: goalOf(key) } } })),
+    seenThrough: keys.length === 0 ? {} : { automatic_rework: seenAt(keys.at(-1)!) } });
   it.each([
     ['two pages of 请知悉', [page('t1', ['a', 'b']), page('t2', ['c'])], { n: 3, recoverable: 0, window: { displayToken: 't2', seenThrough: { automatic_rework: seenAt('c') } } }],
+    /* wave-2 B1: drawn by Goal (a, c, b), the last row is not the last page's */
+    ['two pages drawn by Goal', [page('t1', ['a', 'b'], (key) => (key === 'b' ? 'h' : 'g')), page('t2', ['c'])],
+      { n: 3, recoverable: 0, window: { displayToken: 't2', seenThrough: { automatic_rework: seenAt('c') } } }],
     ['a last page without one', [page('t1', ['a', 'b']), page('t2', [])], { n: 2, recoverable: 0, window: { displayToken: 't1', seenThrough: { automatic_rework: seenAt('b') } } }],
   ])('A5 全部标为已读 over %s', (_, queue, shown) => {
     const nav = { goals: [], lines: [], archived: [], scope: null } as unknown as NavData;
@@ -238,5 +242,54 @@ describe('GAPA1 1a T4 the stale candidate tip', () => {
   it('B15, B9: a card of a Goal without an ordinal has no gap in its path, and its name drops the inline marks', () => {
     const nav = { goals: [{ goalId: 'g', ordinal: null, objective: '改 `isEmail` 的 **上限**', phase: null, displayPhase: null }], lines: [], archived: [], scope: null } as unknown as NavData;
     expect(adaptDecide({ ...sourceOf([makeCard({})]), nav }, UI).history[0]!.view?.path).toBe('目标 / 改 isEmail 的 上限');
+  });
+});
+
+/* wave-2 D1 (polish 121-178 第 4 包, 3a-3/3a-4): a row's two lines from what the card carries (B8 what is asked, B7 the
+   requester's reason, B12 the sender's line without its range, B5 no count without the cap, D5 a change_pending whose
+   candidate is not in the queue), and a rewritten notice's own sentence (B6). */
+describe('wave-2 a row’s two lines', () => {
+  const goalRef = { aggregateType: 'Goal' as const, projectId: 'p', goalId: 'g' };
+  const nav = { goals: [{ goalId: 'g', ordinal: 1, objective: '目标一', order: 0, phase: null, displayPhase: null }], archived: [], scope: null, projectName: '',
+    lines: [{ key: { projectId: 'p', sessionId: 's' }, name: '执行者 甲' }] } as unknown as NavData;
+  const card = (kind: DecisionCardV1['source']['kind'], key: string, extra: Partial<DecisionCardV1> = {}) => makeCard({ cardKey: kind,
+    state: 'waiting_answer', source: { kind, key, subject: { kind: 'goal', goalRef }, pins: [] }, ...extra });
+  const release = (action: 'dispatch' | 'stop') => card('action_release', '', { taskRef: { projectId: 'p', goalId: 'g', taskId: 't' },
+    options: [{ id: 'approve', label: 'approve', effect: 'apply' }], actionRelease: { action, reason: '报告到齐了',
+      requester: { session: { projectId: 'p', sessionId: 's' }, duty: 'adviser' }, planVersion: null, preferredLine: null,
+      stopRun: null, blockedBy: [], targetLoopBlockers: 'not_read', claimedPlanRef: null } });
+  const nodes = [{ task: { taskId: 't', title: '接口任务' }, pending: true, files: [], reduction: null, draft: null }];
+  it.each<[string, DecisionCardV1, unknown, string[]]>([
+    ['B8/B7 a dispatch release', release('dispatch'), {}, ['请求派活「接口任务」', '报告到齐了']],
+    ['B8 a stop release', release('stop'), {}, ['请求叫停「接口任务」', '报告到齐了']],
+    ['B8/B12 a rework request', card('rework_request', JSON.stringify({ kind: 'rework_request', requestRef: { taskId: 't' } }),
+      { senderSessionRef: { projectId: 'p', sessionId: 's' } }), {}, ['请求返工「接口任务」', '来自 执行者 甲']],
+    ['B8 a node review its delivery read names', card('node_review', ''), { nodeReviews: { g: { delivery: { nodes }, files: [] } } },
+      ['「接口任务」做完了，等你审', '']],
+    ['B5 an automatic rework without its Task row', card('goal_cause', '{"code":"auto_rework_count"}'), {}, ['「一个任务」自动返工', '']],
+    ['D5 a change_pending whose candidate is not in the queue', card('goal_cause', '{"code":"change_pending"}'), {},
+      ['有一份计划改动等你决定', '目标因此暂停']],
+    ['RC-D1 a command rerun request, from the card text core writes', card('command_rerun_request', '', { objects: [{ kind: 'aggregate',
+      pin: { ref: { aggregateType: 'Task' }, revision: 1 }, label: '#2@0a1b2c3d\n原命令：npm test\n这次请求：npm test -- --run a.test.ts\n'
+        + '命中：npm test -- --run a.test.ts\n原因：只想重跑没过的那一个文件\n批准后只重跑这一条。' }] as unknown as DecisionCardV1['objects'] }), {},
+    ['请求重跑：npm test -- --run a.test.ts', '只想重跑没过的那一个文件']],
+    ['RC-D1 a structural proposal, from the files the page read', card('structural_proposal', ''), { proposalFiles: { structural_proposal: [
+      { workspaceId: 'w', path: 'docs/architecture.json', moduleId: null, action: 'modify', source: 'platform', willRevert: false },
+      { workspaceId: 'w', path: 'm/core.json', moduleId: 'm', action: 'modify', source: 'uncommitted', willRevert: true }, // the detail's first
+      { workspaceId: 'w', path: null, moduleId: 'm', action: 'create', source: null, willRevert: false }] } },
+    ['改架构：会改回 m/core.json 等 3 个文件', '']],
+  ])('%s', (_, waiting, extra, lines) => {
+    const data = adaptDecide({ ...sourceOf([], { g: { tasks: [{ ref: { taskId: 't' }, definition: { title: '接口任务' } }] } }), nav,
+      queue: [{ ...makeQueue([]), waitingAnswer: [waiting] }], ...extra as Partial<DecideSource> }, { ...UI, tab: 'open' });
+    expect([data.sections[0]!.rows[0]!.label, data.sections[0]!.rows[0]!.sub]).toEqual(lines);
+  });
+
+  it('B6 a notice the page rewrote keeps the platform’s sentence under 原文; one drawn as it came has none', () => {
+    const notice = (itemKey: string, category: NoticeItemV1['category'], rework: unknown) => ({ itemKey, category, rework,
+      summary: 'requeued t-x', subject: { kind: 'goal', goalRef }, position: { kind: 'commit', cursor: 'c', itemKey }, objects: [] }) as unknown as NoticeItemV1;
+    const queue = [{ ...makeQueue([]), notices: [notice('r', 'automatic_rework', { taskRef: { taskId: 't-x' }, count: 1, cap: 3, requestedAt: null }),
+      notice('p', 'plan_notice', null)] }];
+    const { noticeFacts } = adaptDecide({ ...sourceOf([]), nav, queue }, { ...UI, tab: 'open' });
+    expect([noticeFacts.r, noticeFacts.p]).toEqual([[{ k: '原句', v: 'requeued t-x', parts: [{ text: 'requeued t-x' }], sec: '原文' }], undefined]);
   });
 });

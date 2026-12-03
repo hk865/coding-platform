@@ -98,7 +98,8 @@ describe('Goals page: the order (E3G-1)', () => {
     const { host, user } = await open();
     const [up] = rows()[0]!.querySelectorAll<HTMLElement>('.order-acts button');
     const [, down] = rows()[5]!.querySelectorAll<HTMLElement>('.order-acts button');
-    expect(up).toHaveAttribute('title', '已经在第 1 位');
+    act(() => up!.focus());
+    expect(screen.getByRole('tooltip')).toHaveTextContent('已经在第 1 位');
     for (const arrow of [up!, down!]) {
       expect(arrow).toHaveClass('is-off');
       expect(arrow).toHaveAttribute('aria-disabled', 'true');
@@ -292,6 +293,7 @@ describe('Goals page: the maps (E3G-4)', () => {
     const before = host.calls.length;
     const overlap = screen.getByRole('button', { name: '重叠的文件' });
     expect(overlap).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('2 个文件两个目标都要改')).toHaveAttribute('title', '2 个文件两个目标都要改');
     await user.click(screen.getByRole('button', { name: '两个目标的文件' }));
     expect(overlap).toHaveAttribute('aria-pressed', 'false');
     await user.click(screen.getByRole('tab', { name: '任务图' }));
@@ -299,6 +301,16 @@ describe('Goals page: the maps (E3G-4)', () => {
     expect(screen.getByRole('tab', { name: '架构图' })).toHaveAttribute('aria-selected', 'true');
     expect(document.querySelector('.detail')!.textContent).toContain('views.ts');
     expect(host.calls.length).toBe(before);
+  });
+
+  it('W3 the conflict’s architecture holds the files the two plans change and the overlapping ones, also those the catalog does not list', async () => {
+    const moved: Reply = (route, input) => (route === 'tasks/query' || route === 'goals/conflicts'
+      ? JSON.parse(JSON.stringify(scene.reply(route, input)).replaceAll('src/ui/views.ts', 'src/ui/panel.ts').replaceAll('src/ui/hooks.ts', 'src/ui/list.ts')) : undefined);
+    const { user } = await open('/goals?goal=scene-goal', moved);
+    const file = (await screen.findByText('panel.ts', { selector: 'aside .tr-name' })).closest('.tr')!;
+    expect(file.querySelector('.sq')!.className).toContain('s-decide');
+    await user.click(screen.getByRole('button', { name: '两个目标的文件' }));
+    expect(await screen.findByText('list.ts', { selector: 'aside .tr-name' })).toBeInTheDocument();
   });
 
   /* also lead 12-01 item 8: 负责 is a stub here, so neither the card nor the detail draws it (catches a “—” row) */
@@ -321,6 +333,8 @@ describe('Goals page: the maps (E3G-4)', () => {
     const conflictRel = [...detail.querySelectorAll('.d-rel .k')].find((k) => k.textContent === '冲突')!.nextElementSibling!;
     expect(conflictRel.textContent).toContain('src/ui/views.ts');
     expect(conflictRel.textContent).toContain('也要改：改重叠文件一');
+    /* A6, A7: the path starts at the project's name, the Goal short as 目标 n (catches the project id or the whole name) */
+    expect([...detail.querySelectorAll('.d-crumbs .c')].map((c) => c.textContent)).toEqual(['E3G scene', '目标 1', '重叠一', '改重叠文件一']);
     expect(detail.textContent).not.toContain('负责的 Agent');
     expect(calls(host, 'graph/detail')).toHaveLength(0);
     expect(calls(host, 'graph/hover')).toHaveLength(0);

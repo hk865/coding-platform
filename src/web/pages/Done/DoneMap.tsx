@@ -11,10 +11,11 @@ import { pageTextOf } from '../../api/error-text.js';
 import { useCoreQueries, usePageQuery } from '../../api/hooks.js';
 import { Crumbs } from '../../components/Crumbs/index.js';
 import { HoverCard } from '../../components/HoverCard/index.js';
+import { ARCH_STATES, SHADES_READ, SHADES_ROW, squares, type LegendBody } from '../../components/MapLegend/index.js';
 import { MapSearch, MapSearchResults } from '../../components/MapSearch/index.js';
 import { MapThumb, usePanZoom } from '../../components/MapThumb/index.js';
 import { MapToolbar } from '../../components/MapToolbar/index.js';
-import { NodeDetail, readNodeDetail, type NodeDetailProps, type NodeDetailRelation } from '../../components/NodeDetail/index.js';
+import { crumbRow, NodeDetail, readNodeDetail, type NodeDetailProps, type NodeDetailRelation } from '../../components/NodeDetail/index.js';
 import { ScopeSwitch } from '../../components/ScopeSwitch/index.js';
 import type { SegOption } from '../../components/Seg/index.js';
 import { hrefOf } from '../../hrefs.js';
@@ -28,7 +29,7 @@ import { archSquare, taskSquare } from '../../maps/squares.js';
 import { sqClassOf, STATE_RANK } from '../../maps/state.js';
 import { fmtCount as fmt } from '../../view-model/text.js';
 import { thumbBar, thumbCardAt, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
-import { crumbsOf, findUnder, finishTree, isUnder, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
+import { crumbNameOf, crumbsOf, findUnder, finishTree, isUnder, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import { auxTaskDetailOf } from '../../view-model/aux-panel.js';
 import { catalogArchTree, goalTaskTree, type GoalsArchNode, type GoalsTaskNode } from '../../view-model/goals.js';
 import type { NavData } from '../../view-model/nav.js';
@@ -81,7 +82,8 @@ function cardHint(rows: readonly MapRow[], id: string, sel: string | null): stri
 /** A card's 归属 (Done `shortPath`): the levels between the root and the node, or the parent when there are none. */
 function shortPath(tree: MapTree, n: MapNode): string {
   const up = crumbsOf(tree, n.id).slice(1, -1).map((c) => c.name);
-  return up.length > 0 ? up.join(' / ') : tree.byId.get(n.parent ?? '')?.name ?? '';
+  const parent = tree.byId.get(n.parent ?? '');
+  return up.length > 0 ? up.join(' / ') : parent !== undefined ? crumbNameOf(parent) : '';
 }
 const tipOf = (map: 'task' | 'arch') => (n: MapNode) => n.name + '，' + (leaf(n) ? (W[n.st] ?? n.st) + (n.why ? '：' + n.why : '') : countLine(n, map));
 
@@ -126,8 +128,8 @@ function pinPatch(m: MapUi, kind: 'task' | 'arch', id: string, openIds: readonly
 }
 
 /** The tool row, the search's hits and (架构图) the range above the map body (Done:1131-1185). */
-function Tools({ m, patch, arch, note, hits, tree, sq, go, goalId, scopeRow }: {
-  m: MapUi; patch: DoneMapProps['patch']; arch: boolean; note: string; hits: readonly string[]; tree: MapTree | null;
+function Tools({ m, patch, arch, work = false, note, hits, tree, sq, go, goalId, scopeRow }: {
+  m: MapUi; patch: DoneMapProps['patch']; arch: boolean; work?: boolean; note: string; hits: readonly string[]; tree: MapTree | null;
   sq(n: MapNode): string; go(id: string): void; goalId: string | null; scopeRow?: ReactNode;
 }) {
   const q = arch ? m.aq : m.q;
@@ -136,7 +138,7 @@ function Tools({ m, patch, arch, note, hits, tree, sq, go, goalId, scopeRow }: {
     <>
       <MapToolbar<View> view={arch ? m.aview : m.view} views={VIEWS}
         onView={(view) => patch(arch ? { aview: view, hover: null, relHover: null } : { view, hover: null, relHover: null })}
-        legend={{ on: m.legend, onToggle: () => patch((was) => ({ legend: !was.legend })) }}
+        legend={{ on: m.legend, onToggle: () => patch((was) => ({ legend: !was.legend })), body: doneLegendOf(work) }}
         fullPageTo={arch ? null : hrefOf('tasks', { goal: goalId })}
         search={<MapSearch placeholder={arch ? '查找模块或文件' : '查找任务'} value={q} note={note === '' ? null : note} onChange={setQ}
           clearable={q.trim() !== ''} onClear={() => setQ('')} onEnter={() => { if (hits[0] !== undefined) go(hits[0]); }} />} />
@@ -149,21 +151,15 @@ function Tools({ m, patch, arch, note, hits, tree, sq, go, goalId, scopeRow }: {
   );
 }
 
-function DoneLegend({ work }: { work: boolean }) {
-  const sq = (cls: string, z = 'z10') => <span className={'sq ' + z + ' ' + cls}></span>;
-  return (
-    <div className="legend" aria-label="图例">
-      <span>{sq('s-decide')}需要你决定</span><span>{sq('s-failed')}失败</span><span>{sq('s-blocked')}受阻</span><span>{sq('s-running')}执行中</span>
-      <span>{sq('s-verifying')}验证中</span><span>{sq('s-waiting')}已暂停</span><span>{sq('s-claimable')}可领取</span><span>{sq('s-satisfied')}已满足</span>
-      <span>{sq('s-notyet')}待执行</span><span>{sq('s-future')}未来意图</span><span>{sq('s-deferred')}已延后、目标已取消</span><span>{sq('s-none')}本目标未改动</span>
-      <span className="wide">{sq('s-satisfied')}{sq('s-done-2')}{sq('s-done-1')}{sq('s-pending')}一组的格子：子项都看得见时，按已满足的比例由深到浅，一项都没满足是半填的灰格；收起时显示其中最紧急的状态。还没开始的任务是空心的</span>
-      <span className="wide">根上的格子是目标自己的状态，和左栏、目标条上的一样：已完成、运行中、已暂停、已取消、规划中或等待中</span>
-      {work ? (
-        <span className="wide">{sq('s-satisfied', 'z8')}{sq('s-pending', 'z8')}{sq('s-none', 'z8')}当前工作（交付）：每个改过的子模块一行，分支上的小格子是它的文件，绿色是改过的；悬停看名字，点一下画出它的路径</span>
-      ) : null}
-      <span className="wide">运行中的目标里单独取消或被替代的任务不画，只在详情里计数</span>
-    </div>
-  );
+/** Done's legend (its own words): the squares, a group's shades and, on 当前工作, the compact squares of its files. */
+function doneLegendOf(work: boolean): LegendBody {
+  return {
+    states: ARCH_STATES.map(([cls, word]) => [cls, cls === 's-deferred' ? '已延后、目标已取消' : word] as const),
+    rows: [SHADES_ROW, ...(work ? [{ sample: squares(['s-satisfied', 's-pending', 's-none'], 'z8'), text: '当前工作：改过的文件' }] : [])],
+    read: [SHADES_READ + '还没开始的任务是空心的。', '根上的格子是目标自己的状态，和左栏、目标条上的一样：已完成、运行中、已暂停、已取消、规划中或等待中。',
+      ...(work ? ['当前工作（交付）：每个改过的子模块一行，分支上的小格子是它的文件，绿色是改过的；悬停看名字，点一下画出它的路径。'] : []),
+      '运行中的目标里单独取消或被替代的任务不画，只在详情里计数。'],
+  };
 }
 
 /** The detail's own acts and pins (Done:3338-3357): 进入这一层 on a group below the drawn root, 固定 / 取消固定, the others pinned. */
@@ -191,7 +187,7 @@ const fileOf = (path: string, open: DoneMapProps['open']) => ({
 /** The shown Goal's task tree (goal → stages → tasks), shared by both maps. */
 function useTaskTree(nav: NavData) {
   const goal = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
-  const raw = useMemo(() => (goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title }, nav.tasks as never)), [goal, nav.tasks]);
+  const raw = useMemo(() => (goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title, ordinal: goal.ordinal }, nav.tasks as never)), [goal, nav.tasks]);
   const tree = useMemo(() => (raw === null ? null : finishTree<GoalsTaskNode & MapSource>(raw, 'task')), [raw]);
   return { goal, raw, tree };
 }
@@ -234,7 +230,7 @@ export function DoneTaskMap({ m, patch, nav, scope, open }: DoneMapProps) {
   const note = q !== '' ? (hits.length ? String(hits.length) + ' 个' : m.drill !== null ? '本层没有匹配' : '没有匹配') : noPlan ? '这个目标还没有采用的计划' : '';
   const tools = <Tools m={m} patch={patch} arch={false} note={note} hits={hits} tree={tree} sq={(n) => sqOf(n, 'collapsed')} go={go} goalId={nav.selectedGoalId} />;
   if (tree === null || layout === null || root === null) {
-    return <>{tools}<div className="pbody">{m.legend ? <DoneLegend work={false} /> : null}</div></>;
+    return <>{tools}<div className="pbody"></div></>;
   }
   const hoverN = m.hover !== null ? byId!.get(m.hover) ?? null : null;
   let card = null;
@@ -280,7 +276,6 @@ export function DoneTaskMap({ m, patch, nav, scope, open }: DoneMapProps) {
           on={{ pick: (row, square) => (row.kind === 'fold' ? patch({ fold: { ...m.fold, [row.id]: true } }) : pick(square?.id ?? row.id)),
             pin: (id) => patch((was) => pinPatch(was, 'task', id, leaf(byId!.get(id)!) ? [] : [id])),
             tab: (id, name) => { patch({ hover: null }); open.tab('task', id, name); }, hover: (id) => patch({ hover: id }) }} />
-        {m.legend ? <DoneLegend work={false} /> : null}
       </div>
       {detN !== null && raw !== null ? <TaskDetail n={detN} tree={tree} raw={raw} root={root} page={false} m={m} patch={patch} nav={nav} scope={scope} open={open} /> : null}
     </>
@@ -312,7 +307,7 @@ function TaskDetail({ n, tree, raw, root, page, m, patch, nav, scope, open }: Ta
     tx: leaf(n) ? 'tx-' + n.st : n.kind === 'goal' ? 'tx-' + goalSt : 'tx-plain',
     word: leaf(n) ? W[n.st] ?? '' : n.kind === 'goal' ? nav.selectedDisplay?.word ?? '' : countLine(n, 'task'),
     why: leaf(n) ? (n.why ? '：' + n.why : '') : n.kind === 'goal' ? ' · ' + countLine(n, 'task') : '',
-    crumbs: crumbsOf(tree, n.id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => go(c.id) })),
+    crumbs: crumbRow(tree, n.id, go),
     sem: '—', rel: taskRelations(tree, n, deps, nextOf, go, relOver),
   };
   if (detailQ.data != null) {
@@ -363,8 +358,8 @@ const DELIVERY_WORK_TIP = '交付还没接受：画出本目标改过的子模�
 /** The adopted architecture as a tree (read once; `on` false: not read). */
 function useArchTree(scope: CoreScope, nav: NavData, on = true) {
   const [archQ] = useCoreQueries<unknown>('architecture/read', on ? [{ scope, input: { selection: { kind: 'current' } } }] : [], { orNull: true });
-  const raw = useMemo(() => (archQ?.data == null ? null : catalogArchTree(archQ.data, scope.projectId, nav.tasks as never, null)),
-    [archQ?.data, scope.projectId, nav.tasks]);
+  const raw = useMemo(() => (archQ?.data == null ? null : catalogArchTree(archQ.data, nav.projectName, nav.tasks as never, null)),
+    [archQ?.data, nav.projectName, nav.tasks]);
   const tree = useMemo(() => (raw === null ? null : finishTree<GoalsArchNode & MapSource>(raw, 'file')), [raw]);
   return { archQ, tree };
 }
@@ -392,9 +387,9 @@ export function DoneArchMap({ m, patch, nav, scope, archChanged, open }: DoneMap
       workTitle={work ? DELIVERY_WORK_TIP : undefined}
       note={work && workFiles.length > 0 ? '本目标改了 ' + String(workFiles.length) + ' 个源码文件，在 ' + String(mods.size) + ' 个模块' : null} />
   );
-  const tools = <Tools m={m} patch={patch} arch note={note} hits={hits} tree={tree} sq={(n) => archSquare(n, 'collapsed')} go={go}
+  const tools = <Tools m={m} patch={patch} arch work={work} note={note} hits={hits} tree={tree} sq={(n) => archSquare(n, 'collapsed')} go={go}
     goalId={nav.selectedGoalId} scopeRow={scopeRow} />;
-  if (tree === null || root === null) return <>{tools}<div className="pbody">{m.legend ? <DoneLegend work={work} /> : null}</div></>;
+  if (tree === null || root === null) return <>{tools}<div className="pbody"></div></>;
   const forced = forcedOpen(tree, root, [sel, ...(hits.length <= 12 ? hits : [])]);
   const o: MapRowOptions = {
     tree, root, sel, hits, rel: new Set(), fold: m.fold, unit: '个文件', sqOf: (n, mode) => archSquare(n, mode), tip: tipOf('arch'),
@@ -456,7 +451,6 @@ export function DoneArchMap({ m, patch, nav, scope, archChanged, open }: DoneMap
         {work && workFiles.length === 0 && sel === null && hits.length === 0 ? (
           <p className="pnote">现在没有执行中、需要你决定或失败的任务在改文件。<button className="link" type="button" onClick={() => patch({ ascope: 'all', hover: null })}>切到全部看整棵树</button></p>
         ) : null}
-        {m.legend ? <DoneLegend work={work} /> : null}
       </div>
       {detN !== null ? <ArchDetail n={detN} tree={tree} taskTree={taskTree} m={m} patch={patch} root={root} go={go} open={open} page={false} /> : null}
     </>
@@ -487,7 +481,7 @@ function ArchDetail({ n, tree, taskTree, m, patch, root, go, open, page }: { n: 
   return (
     <NodeDetail {...frame} sq={'sq ' + (group ? 's-' + n.worstAll : sqClassOf(n.st))} name={n.name} tx={group ? 'tx-plain' : 'tx-' + n.st}
       word={group ? countLine(n, 'arch') : W[n.st] ?? ''} why={!group && changers > 0 ? '：' + String(changers) + ' 个任务改动它' : ''}
-      crumbs={crumbsOf(tree, n.id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => go(c.id) }))}
+      crumbs={crumbRow(tree, n.id, go)}
       sem={n.source.sem || '—'} rel={rel} page={page}
       acts={[...(n.kind === 'file' ? [{ label: '打开文件', onGo: () => open.file(n.id) }] : []), ...(frame.acts ?? [])]} />
   );

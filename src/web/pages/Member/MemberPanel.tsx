@@ -10,9 +10,11 @@ import type { CoreScope } from '../../../contracts/host-http.js';
 import { usePanel } from '../../components/AppShell/index.js';
 import { Button } from '../../components/Button/index.js';
 import { AgentProse } from '../../components/Conversation/index.js';
+import { Hint } from '../../components/Help/index.js';
 import { HoverCard, useHoverCard } from '../../components/HoverCard/index.js';
 import { Icon } from '../../components/Icon/index.js';
 import { useLineRead } from '../../components/LineView/index.js';
+import { stepObjClassOf } from '../../components/RunBlock/index.js';
 import { hrefOf, linePageHref } from '../../hrefs.js';
 import type { MemberLine } from '../../view-model/member.js';
 import type { NavData, NavLine } from '../../view-model/nav.js';
@@ -59,7 +61,7 @@ function PanelBody({ scope, nav, row, tab, onTab, ui, setUi, onChat }: MemberPan
       <div className="ptabs" role="tablist" aria-label="工作线辅助页">{tabButton('sess', '工作记录')}{tabButton('chg', '改动')}</div>
       {tab === 'sess' ? (
         <div className="pbody">
-          <p className="pnote">这条工作线的工作记录。派生的咨询和临时分支只读：不改文件，也不打扰正在进行的工作。</p>
+          <Hint id="member-record" />
           {startup.view.show ? (
             <>
               <div className="rail-label sg-other">
@@ -131,7 +133,7 @@ function ChangesTab({ scope, title }: { scope: CoreScope; title: string }) {
         {changes.files.map((file) => (
           <div className="step" key={file.path}>
             <Icon name="edit" size="sm" />
-            <span className="step-verb">编辑</span><span className="step-dot">·</span><span className="step-obj is-path">{file.path}</span>
+            <span className="step-verb">编辑</span><span className="step-dot">·</span><span className={stepObjClassOf({ path: true })}>{file.path}</span>
             <span className="step-meta"><span className="add">{file.added === null ? '读不到' : '+' + String(file.added)}</span> <span className="del">{file.deleted === null ? '' : '−' + String(file.deleted)}</span></span>
           </div>
         ))}

@@ -25,7 +25,7 @@ sc-for, sc-if { display: contents; }
   /* surfaces */
   --side: #181818;        /* rail, right panel, header bars */
   --ground: #1F1F1F;      /* conversation */
-  --surface: #262626;     /* in-flow surfaces: user bubble, plan, decision, composer, code */
+  --surface: #262626;     /* in-flow surfaces: user bubble, plan, decision, composer */
   --raised: #262626;      /* floating: pop-over, menu */
   --hover: #2A2A2A;
   --active: #2E2E2E;      /* selected row */
@@ -59,6 +59,8 @@ sc-for, sc-if { display: contents; }
   --font-ui: "IBM Plex Sans", "Noto Sans SC", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
   --dur: 120ms; --dur-2: 160ms; --ease: cubic-bezier(.2, .7, .2, 1);
+  /* the reading column's and the dock's side padding: the composer lines up with the text by it (1rem in one column, §14) */
+  --col-pad: 2rem;
 
   font-family: var(--font-ui);
   font-size: 0.8125rem;
@@ -201,6 +203,8 @@ body:has(.kit.t-light) { background: #FFFFFF; }
 .qlist { flex: none; display: flex; flex-direction: column; padding: 0 0.5rem 0.5rem; }
 .qrow { display: flex; align-items: center; gap: 0.5rem; height: 1.625rem; padding: 0 0.5rem; border-radius: 0.3125rem; font-size: 0.75rem; color: var(--text-2); width: 100%; text-align: left; }
 .qrow:hover { background: var(--hover); color: var(--text); }
+.qrow.is-plain { margin: 0; }
+.qrow.is-plain:hover { background: none; color: var(--text-2); }
 .qrow .qname { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qrow .qpath { margin-left: auto; min-width: 0; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qmore { padding: 2px 0.5rem 0; font-size: 0.75rem; color: var(--text-3); }
@@ -236,6 +240,12 @@ body:has(.kit.t-light) { background: #FFFFFF; }
 .row-sub { font-size: 0.75rem; line-height: 1.125rem; color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-meta { margin-left: auto; flex: none; font-size: 0.75rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .row-main + .row-meta { margin-left: 0; }
+/* a count of what waits for you is warm, the one colour kept for that (polish 121-178 第 5 包) */
+.row .row-meta.is-warm, .row.is-on .row-meta.is-warm { color: var(--yellow-text); }
+[data-sec="inbox"] .row-lead > .ico { color: var(--text-3); }
+[data-sec="inbox"] .row-lead > .ico.tx-decide { color: var(--yellow-text); }
+/* a rail section's name after the icon the strip shows for it */
+.rail-label .ico { margin-right: 0.375rem; vertical-align: -0.0625rem; }
 .row-ord { width: 0.875rem; flex: none; text-align: center; font-size: 0.75rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .row .hover-only { opacity: 0; }
 .row:hover .hover-only, .row:focus-visible .hover-only { opacity: 1; }
@@ -272,7 +282,7 @@ body:has(.kit.t-light) { background: #FFFFFF; }
    8. Conversation (DSH style: one line per step, folded groups)
    --------------------------------------------------------------------- */
 .thread { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.col { width: 100%; max-width: 40rem; margin: 0 auto; padding: 1.75rem 2rem 2rem; display: flex; flex-direction: column; gap: 1.375rem; }
+.col { width: 100%; max-width: 40rem; margin: 0 auto; padding: 1.75rem var(--col-pad) 2rem; display: flex; flex-direction: column; gap: 1.375rem; }
 .col.narrow { gap: 1rem; }
 
 /* automatic action / system line: quiet, before what it caused */
@@ -298,8 +308,8 @@ body:has(.kit.t-light) { background: #FFFFFF; }
 .step > .ico { color: var(--text-3); }
 .step-verb { color: var(--text-2); flex: none; }
 .step-dot { color: var(--text-4); flex: none; }
+/* a path or a command is in the mono face (`.mono`, put on by RunBlock's stepObjClassOf; polish 121-178 “文字件”) */
 .step-obj { color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
-.step-obj.is-path { font-family: var(--font-mono); font-size: 0.75rem; }
 .step-meta { margin-left: auto; padding-left: 0.75rem; font-size: 0.75rem; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .step.is-fail .step-verb, .step.is-fail .step-obj { color: var(--red-text); }
 .step-detail { flex: 1 0 100%; margin: 2px 0 0.5rem 1.375rem; padding: 0.5rem 0.75rem; border-radius: 0.375rem; background: var(--surface); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.125rem; color: var(--text-2); white-space: pre-wrap; }
@@ -311,7 +321,9 @@ body:has(.kit.t-light) { background: #FFFFFF; }
 .msg-agent { display: flex; flex-direction: column; gap: 0.625rem; }
 .msg-from { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--text-3); }
 .prose { font-size: 0.875rem; line-height: 1.5rem; color: var(--text); text-wrap: pretty; }
-.prose code, .code { font-family: var(--font-mono); font-size: 0.78125rem; color: var(--text); padding: 0 0.25rem; border-radius: 0.25rem; background: var(--surface); }
+/* code and ids are never filled chips (polish 121-178 “文字件”; DESIGN.md: no chips): the mono face alone; a code block
+   has a hairline (Text/text.css `.code-box`) */
+.prose code { font-family: var(--font-mono); font-size: 0.78125rem; color: var(--text); }
 .ref { display: inline-flex; align-items: center; gap: 0.3125rem; padding: 0 0.25rem; margin: 0 1px; border-radius: 0.25rem; color: var(--text-strong); text-decoration: underline; text-decoration-color: var(--text-4); text-underline-offset: 0.25rem; }
 .ref:hover { background: var(--hover); }
 .ref .sq { width: 0.5rem; height: 0.5rem; }
@@ -379,7 +391,7 @@ button.lg-row:hover { color: var(--text); }
 /* ---------------------------------------------------------------------
    10. Dock: goal bar, composer, decision card (takes the composer's place)
    --------------------------------------------------------------------- */
-.dock { flex: none; padding: 0 2rem 1.125rem; }
+.dock { flex: none; padding: 0 var(--col-pad) 1.125rem; }
 .dock-col { max-width: 36rem; margin: 0 auto; display: flex; flex-direction: column; gap: 0.5rem; }
 .goalbar { display: flex; align-items: center; gap: 0.875rem; height: 2rem; padding: 0 0.25rem 0 0.75rem; font-size: 0.75rem; color: var(--text-2); container: goalbar / inline-size; }
 .gb-state { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--text); min-width: 0; white-space: nowrap; }
@@ -416,7 +428,8 @@ button.lg-row:hover { color: var(--text); }
 .dc-head .pos { margin-left: auto; font-variant-numeric: tabular-nums; }
 .dc-title { font-size: 0.875rem; line-height: 1.375rem; color: var(--text-strong); }
 .dc-line { font-size: 0.8125rem; line-height: 1.375rem; color: var(--text-2); }
-.dc-facts { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.25rem 0.75rem; margin: 0; font-size: 0.75rem; line-height: 1.125rem; }
+/* the label column is as wide as its longest label, up to 8rem: 会装上的检查 keeps one line (polish 121-178 第 4 包) */
+.dc-facts { display: grid; grid-template-columns: fit-content(8rem) minmax(0, 1fr); gap: 0.25rem 0.75rem; margin: 0; font-size: 0.75rem; line-height: 1.125rem; }
 .dc-facts dt { color: var(--text-3); }
 .dc-facts dd { margin: 0; color: var(--text-2); }
 .dc-foot { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
@@ -436,7 +449,7 @@ button.lg-row:hover { color: var(--text); }
    11. Right panel: tabs, tools, crumbs, body, detail, legend
    --------------------------------------------------------------------- */
 .ptabs { flex: none; height: 3rem; display: flex; align-items: stretch; gap: 1.25rem; padding: 0 1rem; border-bottom: 1px solid var(--line); }
-.ptools { flex: none; display: flex; align-items: center; gap: 0.875rem; height: 2.5rem; padding: 0 1rem; }
+.ptools { position: relative; flex: none; display: flex; align-items: center; gap: 0.875rem; height: 2.5rem; padding: 0 1rem; }
 .ptools .search { flex: 1 1 auto; min-width: 6rem; }
 /* a narrow pane (polish 121-178 rule 4, the pane is the query container): 语义联系, 图例 and 在大窗格里打开 fold into … */
 .ptools > .pt-2nd { display: contents; }
@@ -455,14 +468,24 @@ button.lg-row:hover { color: var(--text); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0.375rem 0.875rem; font-size: 0.75rem; color: var(--text-3); padding-top: 0.5rem; }
 .legend span { display: inline-flex; align-items: center; gap: 0.375rem; }
-.legend .wide { flex-basis: 100%; }
 
-/* click detail: quiet, one hairline on top, exactly four rows */
-.detail { flex: none; max-height: 48%; overflow-y: auto; border-top: 1px solid var(--line); padding: 0.875rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; background: var(--side); }
+/* click detail: quiet, one hairline on top; summary first (polish 121-178 package 3): the whole title, the state, who
+   and how many, the short path, the long fields two lines, then the parts that fold */
+.detail { flex: none; max-height: 48%; overflow-y: auto; border-top: 1px solid var(--line); padding: 0.875rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; background: var(--side); container: detail / inline-size; }
 .detail.is-page { max-height: none; flex: 1 1 auto; border-top: 0; padding-top: 1.125rem; }
 .d-pins { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.75rem; color: var(--text-3); margin-bottom: -2px; }
-.d-head { display: flex; align-items: center; gap: 0.5rem; }
-.d-title { color: var(--text-strong); font-size: 0.875rem; font-weight: 500; min-width: 0; }
+.d-head { display: flex; align-items: flex-start; gap: 0.5rem; }
+.d-head > .sq { margin-top: 0.1875rem; }
+.d-title { color: var(--text-strong); font-size: 0.875rem; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.d-facts { font-size: 0.75rem; line-height: 1.125rem; color: var(--text-2); margin-top: -0.375rem; overflow-wrap: anywhere; }
+/* a long field (`Fold`) in a node detail: its Markdown blocks without the gap between them */
+.d-dl .md > * { margin: 0; }
+.d-part > summary { display: flex; align-items: center; gap: 0.375rem; list-style: none; cursor: pointer; font-size: 0.75rem; color: var(--text-3); }
+.d-part > summary::-webkit-details-marker { display: none; }
+.d-part > summary:hover { color: var(--text-strong); }
+.d-part > summary .num { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.d-part:not([open]) > summary .ico { transform: rotate(-90deg); }
+.d-part[open] > summary { margin-bottom: 0.5rem; }
 .d-pinned { font-size: 0.75rem; color: var(--text-3); flex: none; }
 .d-head .btn { margin-left: auto; }
 .d-state { font-size: 0.75rem; line-height: 1.125rem; color: var(--text-3); margin-top: -0.375rem; }
@@ -471,7 +494,7 @@ button.lg-row:hover { color: var(--text); }
 .d-dl dd { margin: 0; color: var(--text-2); min-width: 0; }
 .d-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.375rem; }
 .d-crumbs .sep { color: var(--text-4); }
-.d-crumbs .c { color: var(--text-2); }
+.d-crumbs .c { color: var(--text-2); text-align: left; overflow-wrap: anywhere; }
 .d-crumbs .c:hover { color: var(--text-strong); }
 .d-crumbs .c.is-on { color: var(--text-strong); }
 .d-rel { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: 0.375rem 0.5rem; }
@@ -485,13 +508,19 @@ button.lg-row:hover { color: var(--text); }
 .d-file > span { white-space: nowrap; }
 .d-acts { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.75rem; }
 .d-acts .btn-text:first-child { color: var(--text-2); }
+/* a narrow side: each label over its value */
+@container detail (max-width: 22rem) {
+  .d-dl, .d-rel { grid-template-columns: minmax(0, 1fr); }
+  .d-dl dd + dt, .d-rel .d-items + .k { margin-top: 0.25rem; }
+  .d-dl { row-gap: 0.125rem; }
+}
 
 /* hover info card (every node of both maps, 树 and 大纲, and ArchOverview): name; state word + reason
    (or the count line of a group); 归属 (short crumb); 负责 (agent + status); 语义 (one sentence, two lines
    at most); for a file the tasks that change it; one quiet hint line. Raised, ringed, never over the
    hovered square: Floating UI places it (`FloatingCard`, fixed, inside its pane or canvas, its height capped to the
-   room there; it takes no pointer, so what does not fit is cut, never scrolled); the track's and calendar's cards keep
-   their absolute place.
+   room there; it takes no pointer, so what does not fit is cut, never scrolled), the track's and calendar's at the
+   hovered bar or cell.
    It appears after a short delay (animation delay, not a timer) and on keyboard focus; never takes the pointer. */
 .hcard { position: absolute; z-index: 10; width: 17rem; max-width: 100%; display: flex; flex-direction: column; gap: 0.375rem; padding: 0.625rem 0.75rem; border-radius: 0.5rem; background: var(--raised); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line); font-size: 0.75rem; line-height: 1.125rem; color: var(--text-2); pointer-events: none; overflow: hidden; animation: kit-fade var(--dur-2) var(--ease) 280ms both; }
 /* where the hovered thing is, in the card's own box: what Floating UI places the card against */
@@ -638,8 +667,9 @@ button.lg-row:hover { color: var(--text); }
   .rail { order: 3; border-right: 0; border-top: 1px solid var(--line); overflow: visible; }
   .main { order: 1; min-height: 100vh; }
   .panel { order: 2; border-left: 0; border-top: 1px solid var(--line); min-height: 40rem; }
-  .col { padding: 1.25rem 1rem 1.5rem; }
-  .dock { padding: 0 1rem 1rem; }
+  .kit { --col-pad: 1rem; }
+  .col { padding: 1.25rem var(--col-pad) 1.5rem; }
+  .dock { padding: 0 var(--col-pad) 1rem; }
   .head { padding: 0 0.75rem 0 1rem; }
   .head-sub { display: none; }
 }
@@ -650,8 +680,10 @@ button.lg-row:hover { color: var(--text); }
    --------------------------------------------------------------------- */
 
 /* 15.1 split shell (G2): rail | divider | centre | divider | panel. The widths are state, set on the root as
-   style="--rail-w: …px; --panel-w: …px;". The panel has no fixed cap: it may take all but 360px of the centre. */
-.app.is-split { grid-template-columns: var(--rail-w, 14.5rem) 0 minmax(0, 1fr) 0 min(var(--panel-w, 30rem), calc(100% - var(--rail-w, 14.5rem) - 22.5rem)); }
+   style="--rail-w: …px; --panel-w: …px;". The panel has no fixed cap: it may take all but 360px of the centre.
+   Before a drag the centre is at most the reading column and its margins (--read-w + 5.5rem, polish 121-178 第 5 包):
+   a wider window gives the rest to the panel, a narrower one leaves the panel its width (--panel-w). */
+.app.is-split { grid-template-columns: var(--rail-w, 14.5rem) 0 minmax(0, 1fr) 0 min(max(var(--panel-w, 30rem), calc(100% - var(--rail-w, 14.5rem) - var(--read-w, 40rem) - 5.5rem)), calc(100% - var(--rail-w, 14.5rem) - 22.5rem)); }
 .app.is-split > .rail { grid-column: 1; grid-row: 1; }
 .app.is-split > .split-handle.for-rail { grid-column: 2; grid-row: 1; }
 .app.is-split > .main { grid-column: 3; grid-row: 1; }
@@ -835,15 +867,26 @@ button.lg-row:hover { color: var(--text); }
    shrink-and-stick rule and its Diff-note padding, Main's .pt-q). */
 /* the strip: 12px between tabs; a file page's name ends in "…" at 88px (its full path is the tab's title and heads the
    page). When the tabs still do not fit, inactive tabs give up width first, down to an ellipsis, and the active tab never
-   shrinks; with even more tabs the active tab sticks to the strip's edge over its neighbour, so it and its × stay in view.
+   shrinks; with even more tabs the active tab sticks to the strip's edge over its neighbour, so it and its × stay in view
+   (it is never listed under …n; wider than the strip, its name gives way and the × stays, review R-1).
    Its two side shadows sit in the gaps (unseen until it overlaps) and keep a covered neighbour's letters off its name. */
 .ptabs.aux .pt-list { gap: 0.75rem; }
 /* tabs keep their names (no “任…”, “D”); the ones the strip cannot show whole are listed under …n */
 .ptabs.aux .pt-list .tab { flex: none; }
 .ptabs.aux .pt-list .tab .nm { min-width: 0; }
-.ptabs.aux .pt-list .tab.is-file .nm { max-width: 5.5rem; }
-.ptabs.aux .pt-list .tab.is-on { flex: none; position: sticky; left: 0; right: 0; z-index: 1; background: var(--side);
+/* a tab is its icon and its name (polish 121-178 第 5 包; the icon is the one the right strip shows for it); a pane
+   narrower than one at its 480 (the 420 of a window up to 1240, two or three side by side) keeps only the icons of the
+   tabs not open, so the usual five still fit (their names stay for screen readers and in the hint) */
+.ptabs.aux .pt-list .tab .nm > .ico { margin-right: 0.375rem; vertical-align: -0.0625rem; }
+@container pane (max-width: 28rem) {
+  .ptabs.aux .pt-list .tab:not(.is-on) .tab-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ptabs.aux .pt-list .tab:not(.is-on) .nm > .ico { margin-right: 0; }
+}
+.ptabs.aux .pt-list .tab.is-file .nm { max-width: 6.625rem; }
+.ptabs.aux .pt-list .tab.is-on { flex: none; max-width: 100%; position: sticky; left: 0; right: 0; z-index: 1; background: var(--side);
   box-shadow: inset 0 -1px 0 var(--text-strong), -0.625rem 0 0 var(--side), 0.625rem 0 0 var(--side); }
+/* a tab listed under …n is not drawn half: it keeps its box (the measure stays put), nothing of it shows or takes Tab */
+.ptabs.aux .pt-list .tab[data-hidden='true'] { visibility: hidden; }
 /* while 放大 hides the composer, the quotes waiting there are counted beside the strip's buttons (a click restores) */
 .pt-acts .pt-q { margin-right: 0.375rem; font-size: 0.75rem; white-space: nowrap; }
 /* Diff: .diff-body runs its rows edge to edge, so a note under them ("逐行内容在原型里没有收录") gets the side padding back */
@@ -853,7 +896,7 @@ button.lg-row:hover { color: var(--text); }
 /* the split shell keeps the approved ≤ 1240px widths (rail 208, panel 420) until a divider moves: the boards leave the two
    widths unset ("initial", so var() falls back) until then; the ≤ 960px one-column rule of §15 is untouched */
 @media (min-width: 961px) and (max-width: 1240px) {
-  .kit.app.is-split { grid-template-columns: var(--rail-w, 13rem) 0 minmax(0, 1fr) 0 min(var(--panel-w, 26.25rem), calc(100% - var(--rail-w, 13rem) - 22.5rem)); }
+  .kit.app.is-split { grid-template-columns: var(--rail-w, 13rem) 0 minmax(0, 1fr) 0 min(max(var(--panel-w, 26.25rem), calc(100% - var(--rail-w, 13rem) - var(--read-w, 40rem) - 5.5rem)), calc(100% - var(--rail-w, 13rem) - 22.5rem)); }
   .kit.app.is-split.no-panel { grid-template-columns: var(--rail-w, 13rem) 0 minmax(0, 1fr) 0 0; }
   .kit.app.is-split.panel-max { grid-template-columns: var(--rail-w, 13rem) 0 0 0 minmax(0, 1fr); }
 }
@@ -875,13 +918,14 @@ button.lg-row:hover { color: var(--text); }
 /* 17.1 DAG: nodes and lines are placed elements (left / top from renderVals); one <svg> per line, sized to its box */
 .dg-tools { flex: none; display: flex; align-items: center; gap: 1rem; min-height: 2.5rem; padding: 0.375rem 1.5rem 0; font-size: 0.75rem; min-width: 0; }
 .dg-hint { color: var(--text-3); min-width: 0; }
-.dg-legend { padding: 0 1.5rem 0.25rem; }
 .dg-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0.875rem 1.5rem 1.5rem; display: flex; flex-direction: column; gap: 1.375rem; }
 .dg { position: relative; flex: none; }
+/* the DAG sits in the middle of a canvas wider than it (its names already as wide as the page lets them, M13) */
+.dg.is-main { margin: 0 auto; }
 .dg-node { position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 0.375rem; height: 1.25rem; padding: 0 0.5rem 0 0.1875rem; border-radius: 0.25rem; font-size: 0.75rem; line-height: 1.25rem; color: var(--text-2); white-space: nowrap; }
 .dg-node > .sq { width: 0.875rem; height: 0.875rem; }
 .dg-node:hover, .dg-node:focus-visible { background: var(--hover); color: var(--text); }
-.dg-name { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; }
+.dg-name { max-width: var(--dg-name, 7rem); overflow: hidden; text-overflow: ellipsis; }
 .dg-node.is-gate { color: var(--text-strong); }
 .dg-node.is-gate .dg-name { font-weight: 500; }
 /* active at the cursor's time (running, checking, paused, waiting for you): a lit ring, the name strong */
@@ -942,7 +986,6 @@ button.lg-row:hover { color: var(--text); }
 .wl-stale { font-size: 0.75rem; color: var(--text-2); }
 .tl.full.wl { --lane-w: 12.5rem; padding-bottom: 0; }
 .wl-scroll { position: relative; overflow-x: hidden; overflow-y: auto; }
-.is-dock .wl-scroll { max-height: 14.75rem; }
 .is-full .wl-scroll { max-height: max(17.5rem, calc(100vh - 25rem)); }
 .wl-axrow { position: sticky; top: 0; z-index: 4; display: flex; height: 2.5rem; background: var(--ground); }
 .wl-axname { width: var(--lane-w); flex: none; padding-top: 1.25rem; font-size: 0.75rem; line-height: 1rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -999,8 +1042,6 @@ button.lg-row:hover { color: var(--text); }
 .wl-start { position: absolute; top: 0.3125rem; height: 1.125rem; margin-left: -0.1875rem; border-left: 1px solid var(--text-4); }
 .wl-axis .tl-tick.is-under { opacity: .25; }
 /* bar cards live outside the lanes' scroll: in the dock above the dock, on the full page under the bar's row */
-.wl-pop { position: absolute; left: calc(1.5rem + var(--lane-w)); right: 1.5rem; bottom: 100%; height: 0; z-index: 12; }
-.wl-over2 { position: absolute; left: var(--lane-w); right: 0; top: 0; height: 0; z-index: 12; }
 .wl-note { font-size: 0.75rem; line-height: 1.125rem; color: var(--text-3); }
 .hc-dl.k3 { grid-template-columns: 2.5rem minmax(0, 1fr); }
 
@@ -1038,8 +1079,6 @@ button.lg-row:hover { color: var(--text); }
 /* the right column folds to its head line while a node is selected, so the detail is in view */
 .dg-now.is-folded { padding-top: 0.75rem; padding-bottom: 0.625rem; }
 .dg-now.is-folded .dg-now-head { margin-bottom: 0; }
-/* the dock keeps one height whatever its groups do (the DAG above never shifts) */
-.is-dock .wl-scroll { height: 14.75rem; max-height: none; }
 /* the cursor can be grabbed on its stem too: a 9px strip over the lanes */
 .wl-grab { position: absolute; top: 0; bottom: 1.125rem; width: 0.5625rem; margin-left: -0.28125rem; pointer-events: auto; cursor: ew-resize; touch-action: none; }
 /* 600 tasks: the cursor stays at now */
@@ -1051,12 +1090,11 @@ button.lg-row:hover { color: var(--text); }
 .wl-archrow.is-lit .wl-arch { color: var(--text-strong); }
 
 @media (max-width: 960px) {
-  .dg-tools, .dg-legend { padding-left: 1rem; padding-right: 1rem; }
+  .dg-tools { padding-left: 1rem; padding-right: 1rem; }
   .dg-scroll { padding: 0.875rem 1rem 1.5rem; max-height: 70vh; }
   .wl-block { --lane-w: 7.5rem; }
   .tl.full.wl { --lane-w: 7.5rem; }
   .wl-block.is-dock { padding: 0.625rem 1rem 0.5rem; }
-  .wl-pop { left: calc(1rem + var(--lane-w)); right: 1rem; }
 }
 
 /* ---------------------------------------------------------------------
@@ -1245,8 +1283,8 @@ button.rail-arch-ln.is-current { color: var(--text-strong); background: var(--ac
 .lv-headbar .plink { margin-left: 0; }
 .lv-headbar .btn-icon, .lv-headbar .plink { flex: none; }
 /* the centre of the app shell is a query container: the rules below follow its width — the narrow layout (961–1240px: centre
-   333–612px) and a divider you drag alike (a media query sees only the window) */
-.kit.app > .main { container-type: inline-size; }
+   333–612px) and a divider you drag alike (a media query sees only the window); Goals' centre too (its reading column) */
+.kit.is-split > .main { container-type: inline-size; }
 /* a centre of 640px or less: two rows instead of a cut name or a goal squeezed to a sliver — "‹ 回到主对话" with 整页查看 and
    the panel button, then the line's name and its goal (the goal drops under the name when both do not fit). Nothing is cut or
    hidden. Wider, every line's name and its goal fit on one row (the longest, 40 and 600 tasks, measured at a 641px centre) */

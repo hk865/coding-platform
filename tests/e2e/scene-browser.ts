@@ -53,6 +53,10 @@ const LONG_ID = 'goal-confirm:goal.confirmDraft:' + '7cfcec0868c1201dfb9c8e22281
 export const longTitles = (scene: Scene): Scene =>
   rewrite(scene, (json) => json.replace(/"objective":"((?:[^"\\]|\\.)*)"/g, (_all, text: string) => '"objective":"' + text + TAIL + '"'));
 
+/** The same scene with every Goal's objective made this text (a long field of a chosen length: the node detail's 目标原文). */
+export const withObjective = (scene: Scene, text: string): Scene =>
+  rewrite(scene, (json) => json.replace(/"objective":"(?:[^"\\]|\\.)*"/g, () => '"objective":' + JSON.stringify(text)));
+
 /** The same scene with a Task's title made long (45 characters, as long as the G6 Tasks' titles: review M5). */
 export const LONG_TASK = '把执行链页头的标题和浅字的收缩顺序改对，任务名很长时轨迹和标准两颗按钮也都点得到';
 export const longTask = (scene: Scene, title: string): Scene => rewrite(scene, (json) => json.replaceAll(title, LONG_TASK));
@@ -77,13 +81,15 @@ export const twoDecisions = (scene: Scene): Scene => ({ reply: (route, input, bo
 export const withoutBusiness = (scene: Scene): Scene => rewrite(scene, (json) => json.replaceAll('src/business/', 'src/flows/'));
 
 /** The centre head's controls and the pane area's top row whose centre is not the control itself (covered, or off screen
- * where the page cannot scroll: one column puts the pane area under the centre, a scroll away). */
+ * where the page cannot scroll: one column puts the pane area under the centre, a scroll away). A tab the strip lists
+ * under …n is reached there (polish 121-178 rule 4), not counted. */
 export const blockedControls = (page: Page) => page.evaluate(() => {
   const scrolls = document.documentElement.scrollHeight > window.innerHeight;
   const panel = document.querySelector('aside.panel');
   const top = panel === null ? 0 : panel.getBoundingClientRect().top + 52;
   const controls = [...document.querySelectorAll('.main .head :is(button, a)'),
-    ...(panel === null ? [] : [...panel.querySelectorAll('button, a')].filter((el) => el.getBoundingClientRect().bottom <= top))];
+    ...(panel === null ? [] : [...panel.querySelectorAll('button, a')].filter((el) => el.getBoundingClientRect().bottom <= top
+      && el.closest('[data-hidden="true"]') === null))];
   return controls.flatMap((el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || (scrolls && r.top >= window.innerHeight)) return [];

@@ -59,7 +59,7 @@ export function MainRunRow({ source, pageScope, goalId, open, density, onToggle,
         <div className="steps">
           <RunSteps steps={view} live={view.live} density={density} stopFailures={stopFail} onOpenPath={onOpenPath} onStop={onStop} />
           {more ? <button className="btn-text plink" type="button" onClick={more}>再看 50 步</button> : null}
-          {view.rawHref ? <Link className="btn-text plink" to={view.rawHref}>看原始记录<Icon name="external" size="xs" /></Link> : null}
+          {view.rawHref ? <Link className="btn-text plink" to={view.rawHref}>看原始记录</Link> : null}
         </div>
       ) : null}
     </div>

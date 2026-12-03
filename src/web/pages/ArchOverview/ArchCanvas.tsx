@@ -4,9 +4,10 @@
  * absolutely placed stage: semantic boxes, the level head, edges, nodes with their combs, counts, semantic lines
  * and labels, or the file list with its arcs, and the hover card.
  */
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { px, scalePath, useBigPane, useUiScale } from '../../components/AppShell/index.js';
 import { HoverCard } from '../../components/HoverCard/index.js';
+import { bringNowIntoView, keepNowInView, useCanvasPan } from '../../components/MapFrame/index.js';
 import { Seg } from '../../components/Seg/index.js';
 import { ConnectionNote } from '../../components/status/ConnectionNote.js';
 import type { ArchView, BoundItem, EdgeView, FilesView, GraphView } from './view.js';
@@ -58,7 +59,7 @@ function Graph({ g, unhover, unhoverE }: { g: GraphView; unhover(): void; unhove
       </button>
       <Lines list={g.edges} />
       {g.nodes.map((n) => (
-        <div key={n.id} className={n.cls} style={at(s, n.x, n.y, n.w, n.h)}>
+        <div key={n.id} className={n.cls} style={at(s, n.x, n.y, n.w, n.h)} data-now={n.id === g.now || undefined}>
           <button className="ov-head" type="button" onClick={n.pick} onMouseEnter={n.hover} onMouseLeave={unhover} onFocus={n.hover} onBlur={unhover}
             aria-pressed={n.on}>
             <span className={n.sq} aria-hidden="true"></span>
@@ -101,7 +102,7 @@ function Files({ f, unhover }: { f: FilesView; unhover(): void }) {
     <div className="ov-ftree" style={at(s, f.x, f.y, f.w)}>
       <div className={f.cls}>
         {f.rows.map((r) => (
-          <div key={r.id} className={r.cls}>
+          <div key={r.id} className={r.cls} data-now={r.id === f.now || undefined}>
             <span className={r.elb}><i></i></span>
             <button className={r.nb} type="button" onClick={r.pick} onMouseEnter={r.hover} onMouseLeave={unhover} onFocus={r.hover} onBlur={unhover}
               aria-expanded={r.ex ?? undefined} aria-pressed={r.on ?? undefined}>
@@ -122,13 +123,20 @@ export function ArchCanvas({ view: v, blank, explore, commits, onView, unhover, 
   const card = v?.card ?? null;
   /* the page's main, on its own and 放大; a pane beside the conversation leaves that to the conversation (one main) */
   const beside = useBigPane()?.where === 'pane';
+  /* dragged by its blank space; 回到当前 while there is a selection or current work at this level (polish 121-178 package 3) */
+  const pan = useCanvasPan();
+  const box = useRef<HTMLElement | null>(null);
+  const now = v?.graph?.now ?? v?.files?.now ?? null;
+  /* a new current node (a pick, which may open the side over it) is brought back when it is not wholly in view; picking
+     the node already current for the work (read on the first screen) is a new pick too */
+  const nowKey = (now ?? '') + (v?.det ? ' picked' : '');
+  useLayoutEffect(() => { keepNowInView(box.current); }, [nowKey]);
   return (
-    <section className="ov-canvas" aria-label="分层架构图" role={beside ? undefined : 'main'}>
+    <section className={'ov-canvas ' + pan.className} aria-label="分层架构图" role={beside ? undefined : 'main'} ref={box} {...pan.bind}>
       <ConnectionNote />
       <div className="ov-cap">
         <div className="ov-cap-l">
-          <p className="ov-cap-main">{v?.cap.main ?? ''}</p>
-          <p>{v?.cap.src ?? ''}</p>
+          <p className="ov-cap-main">{v?.cap ?? ''}</p>
           {explore.map((x) => (
             <p key={x.key} className="ov-wk">{x.text} <button className={'btn-text' + (x.busy ? ' is-off' : '')} type="button" disabled={x.busy}
               onClick={x.go}>{x.label}</button>{x.error ? <span className="tx-failed">{x.error}</span> : null}</p>
@@ -136,6 +144,9 @@ export function ArchCanvas({ view: v, blank, explore, commits, onView, unhover, 
           {v?.workNote ? <p className="ov-wk">{v.workNote}</p> : null}
           {commits.map((c) => <p key={c.key} className="ov-wk">{c.text} <button className="btn-text" type="button" onClick={c.go}>{c.label}</button></p>)}
         </div>
+        {now !== null ? (
+          <button className="btn-text ov-now" type="button" title="把选中的或正在处理的节点放回视野" onClick={() => bringNowIntoView(box.current)}>回到当前</button>
+        ) : null}
         {v?.vsw ? (
           <Seg className="ov-view" label="分组方式" value={v.view} onChange={onView}
             options={[{ value: 'sem', label: '语义分组（声明）' }, { value: 'dir', label: '按文件夹观测' }]} />

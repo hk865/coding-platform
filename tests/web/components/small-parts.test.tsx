@@ -40,14 +40,15 @@ describe('Button and Icon', () => {
     expect(container.querySelector('svg path')).toHaveAttribute('d', 'm4.5 4.5 7 7M11.5 4.5l-7 7');
   });
 
-  it('the icon table has the boards\' 35 shapes, the left strip\'s 7 and the panes\' 11 (layout 121-176), decorative, at 16 units (catches a lost or renamed icon)', () => {
-    expect(Object.keys(ICONS)).toHaveLength(53);
-    const { container } = render(<Icon name="external" size="xs" />);
+  it('the icon table has the boards\' 35 shapes less ↗ and the second right-panel icon (polish 121-178), the left strip\'s 7, the panes\' 11 (layout 121-176) and 3 after Lucide, decorative, at 16 units (catches a lost or renamed icon)', () => {
+    expect(Object.keys(ICONS)).toHaveLength(54);
+    expect(Object.keys(ICONS)).not.toContain('external');
+    const { container } = render(<Icon name="help" size="xs" />);
     const svg = container.querySelector('svg')!;
     expect(svg).toHaveAttribute('viewBox', '0 0 16 16');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
-    expect([...svg.querySelectorAll('path')].map((path) => path.getAttribute('d')))
-      .toEqual(['M9.25 2.75h4v4M13.25 2.75 7.75 8.25', 'M11.75 9.5v3.75h-9V4.25h3.75']);
+    expect([...svg.querySelectorAll('circle, path')].map((shape) => shape.getAttribute('r') ?? shape.getAttribute('d')))
+      .toEqual(['5.25', 'M6.47 6.43a1.58 1.58 0 0 1 3.06.53c0 1.05-1.58 1.58-1.58 1.58M8 10.63h.01']);
   });
 
   it('state squares, dots and words take the kit classes (catches a size class on the 12px square)', () => {

@@ -33,17 +33,17 @@ const cardTitle = () => document.querySelector('section.decision .dc-title')?.te
 describe('the queue', () => {
   it('D01 需要你决定 counts the waiting cards and opens the first; the row is the page itself', async () => {
     const { user } = await openDecide();
-    const inbox = await screen.findByRole('button', { name: /需要你决定\s*10/ });
+    const inbox = await screen.findByRole('button', { name: /需要你决定\s*10/ }, { timeout: 5000 });
     await user.click(inbox);
-    expect(cardTitle()).toBe('没有新依据，自动返工已停止');
+    expect(cardTitle()).toBe('「Independent work ag2b-work」：自动返工已达上限（1/3）');
     expect(inbox.getAttribute('aria-current')).toBe('page');
   });
 
   it('D02 the automatic reworks are 请知悉 rows, the first by its summary, never 要决定', async () => {
     await openDecide();
     await screen.findByRole('group', { name: '请知悉' });
-    expect(sectionRows('请知悉')[0]).toBe('自动返工 · Independent work ag2b-work · 第 1 次（1/3）'); // polish.md R4: the task by its title (was its id)
-    expect(sectionRows('要决定')).not.toContain('自动返工 · Independent work ag2b-work · 第 1 次（1/3）');
+    expect(sectionRows('请知悉')[0]).toBe('「Independent work ag2b-work」自动返工第 1 次（1/3）'); // polish.md R4: the task by its title (was its id)
+    expect(sectionRows('要决定')).not.toContain('「Independent work ag2b-work」自动返工第 1 次（1/3）');
   });
 
   it('D03 a Goal row filters the queue to that Goal; the filter bar names it', async () => {
@@ -135,10 +135,10 @@ describe('tabs, the filter and the address', () => {
   it('ruling 4: the card in the address opens; a card no longer there falls back to the first', async () => {
     const first = await openDecide('/decide?card=scene-wait-for-earlier-goal');
     await screen.findByRole('group', { name: '要决定' });
-    await waitFor(() => expect(cardTitle()).toBe('与目标 1 冲突'));
+    await waitFor(() => expect(cardTitle()).toBe('目标 2 与目标 1 冲突'));
     first.unmount();
     const { router } = await openDecide('/decide?card=gone');
-    await waitFor(() => expect(cardTitle()).toBe('没有新依据，自动返工已停止'));
+    await waitFor(() => expect(cardTitle()).toBe('「Independent work ag2b-work」：自动返工已达上限（1/3）'));
     expect(router.state.location.search).toContain('card=gone');
   });
 

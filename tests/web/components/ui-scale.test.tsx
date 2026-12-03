@@ -8,7 +8,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AppShell, px, scalePath, scalePx, scaleStyle } from '../../../src/web/components/AppShell/index.js';
+import { AppShell, px, scalePath } from '../../../src/web/components/AppShell/index.js';
 import { HoverCard } from '../../../src/web/components/HoverCard/index.js';
 import { MapThumb, usePanZoom } from '../../../src/web/components/MapThumb/index.js';
 
@@ -20,11 +20,8 @@ beforeEach(() => {
 
 describe('the scale helpers', () => {
   it('hand everything back unchanged at 13 and scale only the lengths at another size (catches a rounding at 13, or a % or a path flag scaled)', () => {
-    expect([px(12.5), scalePx('calc(100% - 272px)'), scalePath('M3.5 6 C3.5 20 9 20 9 40')]).toEqual(['12.5px', 'calc(100% - 272px)', 'M3.5 6 C3.5 20 9 20 9 40']);
-    const style = { left: 'clamp(0px, calc(40% - 8px), calc(100% - 272px))', bottom: 'auto', order: 2 };
-    expect(scaleStyle(style)).toBe(style);
+    expect([px(12.5), scalePath('M3.5 6 C3.5 20 9 20 9 40')]).toEqual(['12.5px', 'M3.5 6 C3.5 20 9 20 9 40']);
     expect(px(13, 0.5)).toBe('6.5px');
-    expect(scaleStyle(style, 0.5)).toEqual({ left: 'clamp(0px, calc(40% - 4px), calc(100% - 136px))', bottom: 'auto', order: 2 });
     expect(scalePath('M10 20 C10 30 -40 50 40 60 Q1 2 3 4', 0.5)).toBe('M5 10 C5 15 -20 25 20 30 Q0.5 1 1.5 2');
   });
 });

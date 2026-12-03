@@ -136,7 +136,7 @@ describe('主对话 on a real Host: the card slot', () => {
     const candidate = (await lib.waitingCards(opened.world)).find((entry) => entry.source.kind === 'candidate')!;
     const page = openOnHost(opened.world, `/main?goal=${GOAL}`, { close: () => opened.world.close() });
     let slot = await openFirstCard(page.user);
-    for (let turns = 0; turns < 5 && slot.queryByText(/计划候选/) === null; turns += 1) {
+    for (let turns = 0; turns < 5 && slot.queryByText(/改计划|定第一版计划/) === null; turns += 1) {
       await page.user.click(slot.getByRole('button', { name: '下一条' }));
       slot = await card();
     }

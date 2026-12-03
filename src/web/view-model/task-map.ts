@@ -106,7 +106,8 @@ export type TaskMapDag = {
 
 export type TaskMapData = {
   /** `ordinal`: the Host's number only; never counted from the Goal list. */
-  goal: { id: string; name: string; st: string; word: string; ordinal?: number | null };
+  /** `name` is the title (`goalTitleOf`); `objective` the whole text with its 完成标准, for the Goal's own detail. */
+  goal: { id: string; name: string; st: string; word: string; ordinal?: number | null; objective?: string };
   /** boot stamps this read's own workspace scope; `publish` hands it to the one
    * `tasks/hold/release` write, so the TaskMap card releases holds without a
    * second navigation read. */
@@ -717,7 +718,7 @@ export function adaptTaskMap(
   const goalRef = goalBody.ref;
   const state = goalDisplayState(display.display.phase);
   const goalData = { id: asText(goalRef.goalId), name: goalTitleOf(asText(goalBody.objective)), st: state.st, word: state.word,
-    ordinal: typeof goal.ordinal === 'number' ? goal.ordinal : null };
+    ordinal: typeof goal.ordinal === 'number' ? goal.ordinal : null, objective: asText(goalBody.objective) };
   const owners = ownersOf(extra);
   const anchors = anchorWhyOf(extra);
   const l46 = l46WhyOf(extra);
@@ -729,8 +730,8 @@ export function adaptTaskMap(
   }
 
   const plan = graph.plan;
-  /* a rework reason names this page's Goal and Tasks (polish.md R4) */
-  const names = idNamesFrom({ goals: [{ goalId: goalData.id, ordinal: goalData.ordinal, objective: asText(goalBody.objective) }],
+  /* a rework reason names this page's Goal (目标 n alone: its name is the bar's, polish 121-178 package 3) and Tasks (R4) */
+  const names = idNamesFrom({ goals: [{ goalId: goalData.id, ordinal: goalData.ordinal, objective: asText(goalBody.objective), own: true }],
     lines: [], projects: [], tasks: graph.tasks.map((entry) => asRecord(asRecord(entry).definition))
       .map((definition) => ({ taskId: asText(definition.taskId), title: asText(definition.title) })) });
   const stages = plan.stages.map((entry) => {
@@ -1018,8 +1019,9 @@ export type TaskMapNodeDetailData = {
   stop: { lines: string[]; cardStatus: string } | null;
   /** §2.8: the mini card's one status line: the current holds, the waiting stop card and the dispatch request. */
   cardStatus: string;
-  /** T5: the failure facts and the round chain, worded; [] when there are none. */
-  failure: Array<{ k: string; v: string }>;
+  /** T5: the failure facts and the round chain, worded (a failed check's command apart, polish 121-178 第 4 包); [] when
+   * there are none. */
+  failure: Array<{ k: string; v: string; code?: string | undefined }>;
   /** T7: one line per anomaly anchor, already worded; [] when there are none. */
   anchors: string[];
 };

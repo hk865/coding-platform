@@ -4,15 +4,19 @@ import {
   DecisionCard, nodeReviewFactsOf, SeenAllConfirm, useAnswerCard, useCandidateWrite, useNodeReviewWrite, useSeenAll,
   type CardWriteError, type DecisionCardProps, type NodeWriteInput,
 } from '../../components/DecisionCard/index.js';
+import { usePanesBeside } from '../../components/AppShell/index.js';
 import { TextParts } from '../../components/Text/index.js';
 import { decideHrefOf } from '../../hrefs.js';
-import type { DecideData, DecideRow } from '../../view-model/decide.js';
+import { rowDetailOf, type DecideData, type DecideRow } from '../../view-model/decide.js';
 import type { MainData } from '../../view-model/main.js';
 import type { GoalLocal, GoalLocalPatch } from './local.js';
 
 /** The queue rows the card slot steps through: 要决定, then 请知悉 (Main `mainDecisionRows`). */
 export const cardRowsOf = (decisions: DecideData | null): DecideRow[] => (decisions?.sections ?? [])
   .filter((section) => section.level === 'decide' || section.level === 'notice').flatMap((section) => section.rows);
+/** The row the slot shows: the card it holds (always a row's own key, wave-2 B3), unless a Goal card holds the slot. */
+export const slotRowOf = (rows: readonly DecideRow[], local: Pick<GoalLocal, 'card' | 'goalCard'>): DecideRow | null =>
+  (local.goalCard ? null : rows.find((row) => row.key === local.card) ?? null);
 
 const REPROPOSE_GUIDE = '要写一句哪里不对：在上面的框里写原因，写完再点确定。';
 const ASK_CHECK_TIP = '在下面的输入框里预填一句，你补上要查什么再发；秘书会起草带新检查的计划，采用后生效。';
@@ -40,6 +44,8 @@ export type MainCardSlotProps = {
   page: CardSlotPage;
   nodeGoalRevision: number | null;
   retryNode(): void;
+  /** The pane's 详情 tab was closed: the card's quiet 详情 opens it again (`useCardDetailTab`, wave-2 W5). */
+  reopenDetail: (() => void) | null;
 };
 
 type Edit = { pick?: string | undefined; note?: string | undefined; annotations?: Record<string, string> | undefined };
@@ -53,10 +59,11 @@ type NodeRetry = { taskId: string; input: NodeWriteInput; report: string | null 
  * Controls the board only drew greyed as 还没接通 (the card's secondary acts, a step primary, 问秘书 on a notice) are
  * not drawn (ruling 9).
  */
-export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision, retryNode }: MainCardSlotProps) {
+export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision, retryNode, reopenDetail }: MainCardSlotProps) {
   const answer = useAnswerCard();
   const candidate = useCandidateWrite();
   const node = useNodeReviewWrite();
+  const beside = usePanesBeside();
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -67,7 +74,7 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
   const [nrSent, setNrSent] = useState<{ taskId: string; files: Array<{ path: string; blob: string | null }> } | null>(null);
 
   const rows = cardRowsOf(data.decisions);
-  const row = local.card === null || local.goalCard ? null : rows.find((entry) => entry.key === local.card) ?? null;
+  const row = slotRowOf(rows, local);
   const v = row?.view ?? null;
   /* 全部标为已读 on a notice: the card closes after the write, and a failure is the composer's footnote */
   const seenAll = useSeenAll(data.decisions, scope, (failed) => patch((was) => ({
@@ -80,7 +87,7 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
   const rowKey = row?.key ?? null;
   useEffect(() => { seenAll?.keep(); }, [rowKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A card the queue no longer has leaves the slot (answered, committed, or reviewed elsewhere). */
-  const gone = local.card !== null && data.decisions !== null && !rows.some((entry) => entry.key === local.card);
+  const gone = local.card !== null && data.decisions !== null && rows.every((row) => row.key !== local.card);
   useEffect(() => { if (gone) patch({ card: null, facts: false }); }, [gone, patch]);
   const nodeGoal = nodeCard?.goalId ?? null;
   const { onNodeGoal, diffOnly } = page;
@@ -233,6 +240,9 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
   /* X9/X7.3: a knowledge notice whose file can still be recovered says where the recovery lives */
   const recovery = v === null && (data.decisions?.noticeFacts?.[key] ?? []).some((fact) => fact.recover !== undefined)
     ? (row.sub === '' ? '' : /[。！？；.!?;]$/.test(row.sub) ? ' ' : '。') + '要恢复文件，到“需要你决定”页。' : '';
+  /* polish 121-178 第 4 包: the 详情 is the pane's tab while the panes are beside the page (MainPage), else the card's own,
+     the same rows and sections as Decide's (decision 37) */
+  const detail = data.decisions === null ? null : rowDetailOf(row, data.decisions);
   if (v === null && seenAll?.asking === true) return <SeenAllConfirm model={seenAll} />;
   return (
     <DecisionCard placement="dock" head={head} title={row.parts === undefined ? row.label : <TextParts parts={row.parts} />} line={v !== null ? v.line : row.sub + recovery}
@@ -245,16 +255,13 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
       } : null}
       replyFailed={errs[key] || null}
       options={isChoice ? {
-        items: v.options.map((option) => ({ id: option.id, title: option.label, how: option.id === 'repropose' ? REPROPOSE_GUIDE : '' })),
-        picked, onPick: (id) => putEdit({ pick: id }),
+        items: v.options.map((option) => ({ id: option.id, title: option.label, how: option.id === 'repropose' ? REPROPOSE_GUIDE : option.how })),
+        picked, onPick: (id) => putEdit({ pick: id }), conflict: v.source.kind === 'goal_conflict',
       } : null}
-      facts={v !== null && v.facts.length > 0 ? {
-        rows: v.facts.map((fact) => {
-          const files = (fact.files ?? []).map((file) => file.path).join('、');
-          return { k: fact.k, v: files === '' ? fact.v : fact.v === '' ? files : fact.v + '：' + files };
-        }),
-        open: local.facts, onToggle: () => patch((was) => ({ facts: !was.facts })),
+      facts={detail !== null && !beside ? {
+        rows: detail.rows, goal: detail.goal, open: local.facts, onToggle: () => patch((was) => ({ facts: !was.facts })),
       } : null}
+      reopenDetail={reopenDetail}
       foot={{
         ask: v === null ? undefined : { off: cardBusy, onAsk: () => { if (!cardBusy) ask(); } },
         primary,

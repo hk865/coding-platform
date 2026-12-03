@@ -23,7 +23,7 @@ export type AutonomyMenuProps = {
 export function AutonomyMenu({ label, desc, items, note, error, open, onOpenChange, onPick }: AutonomyMenuProps) {
   return (
     <Menu label="自治档位" open={open} onOpenChange={onOpenChange} align="left"
-      trigger={{ size: 'sm', title: desc, children: <>{label}<Icon name="chevDown" size="xs" /></> }}>
+      trigger={{ size: 'sm', icon: 'gauge', title: '自治档位：' + desc, children: <>{label}<Icon name="chevDown" size="xs" /></> }}>
       {items.map((item) => (
         <MenuItem key={item.value} className="two" checked={item.on} disabled={item.off} title={item.tip} onSelect={() => onPick(item.value)}>
           <span className="mi-t">{item.label}{item.on ? <Icon name="check" size="xs" /> : null}</span>

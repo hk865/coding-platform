@@ -18,7 +18,7 @@ export type ArchNode = {
   st: string; tasks: string[]; kids: ArchNode[]; parent: string | null; depth: number;
   leaves: number; sat: number; touched: number; possible: boolean;
   /** Code files under the node (`src/**.ts…`). */
-  code: number; cnt: Record<string, number>; worstAll: string; group?: string | undefined;
+  code: number; cnt: Record<string, number>; worstAll: string;
 };
 
 /** A file reference: [the other end, type-only, count]. */
@@ -41,7 +41,7 @@ export function repoFromData(model: ArchRepoModel): ArchRepo {
   model.nodes.forEach((n) => {
     const node: ArchNode = { id: n.id, name: n.name, kind: n.kind, path: n.path, sem: n.responsibility,
       st: n.state || 'none', tasks: (n.taskIds || []).slice(), kids: [], parent: n.parentId || null, depth: 0,
-      leaves: 0, sat: 0, touched: n.touched ?? 0, possible: n.possible === true, code: 0, cnt: {}, worstAll: 'none', group: n.group };
+      leaves: 0, sat: 0, touched: n.touched ?? 0, possible: n.possible === true, code: 0, cnt: {}, worstAll: 'none' };
     byId[n.id] = node; all.push(node);
   });
   const top = byId['SYS']!;
@@ -52,8 +52,6 @@ export function repoFromData(model: ArchRepoModel): ArchRepo {
     const p = n.parent ? byId[n.parent] : undefined;
     if (p) { p.kids.push(n); n.parent = p.id; } else { n.parent = top.id; top.kids.push(n); }
   });
-  /* the adapter's group is only the SYS row grouping */
-  all.forEach((n) => { if (!n.group && n.parent === 'SYS') n.group = 'band'; });
   const idx = (n: ArchNode, p: ArchNode | null, d: number) => { n.parent = p ? p.id : null; n.depth = d; n.kids.forEach((k) => idx(k, n, d + 1)); };
   idx(top, null, 0);
   const agg = (n: ArchNode) => {
@@ -121,8 +119,8 @@ export function repoFromData(model: ArchRepoModel): ArchRepo {
     dirById, fileDir: model.fileDir, code, edgeKind, declared: model.declared };
 }
 
-/** How a level edge sits in the layout (set by the graph layout): to the shared layer, wiring, along, against. */
-export type EdgeKind = 'none' | 'base' | 'wire' | 'fwd' | 'back';
+/** How a level edge sits in the layout (set by the graph layout): along the layering, against it, or not drawn. */
+export type EdgeKind = 'none' | 'fwd' | 'back';
 
 /** An edge between two children of one level (`id` = `E|level|from|to`), or a semantic line routed like one. */
 export type LevelEdge = {
@@ -163,7 +161,7 @@ export function levelEdges(R: ArchRepo, lid: string, view: 'sem' | 'dir'): Level
   R.fedges.forEach((x) => {
     const ra = rep(x[0]); const rb = rep(x[1]);
     /* The fourth slot is `ArchRepoEdge.count`; an edge whose count is missing (an old scene) is unknown, not 1: it
-       adds nothing and its label says 还没接通; `lpLayers`'s `e.n || 1` still gives it the layout weight 1. */
+       adds nothing and its line carries no count; `lpLayers`'s `e.n || 1` still gives it the layout weight 1. */
     const weight = x[3] === undefined ? 0 : x[3];
     if (ra && rb) {
       if (ra === rb) return;

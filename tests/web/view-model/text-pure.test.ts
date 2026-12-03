@@ -6,7 +6,7 @@
 process.env.TZ = 'Asia/Shanghai';
 import { describe, expect, it } from 'vitest';
 import {
-  goalLabelOf, goalNameOf, goalTitleOf, idNamesFrom, idPartsOf, idTextOf, pathTextOf, shortCommitOf, shortIdOf, structuredOf, textOf,
+  conflictTitleOf, goalLabelOf, goalNameOf, goalTitleOf, idNamesFrom, idPartsOf, idTextOf, pathTextOf, shortCommitOf, shortIdOf, structuredOf, textOf,
   textPartsOf,
 } from '../../../src/web/view-model/text.js';
 import {
@@ -67,7 +67,7 @@ describe('names and machine formats', () => {
 
   const names = idNamesFrom({
     goals: [{ goalId: 'goal-confirm:goal.confirmDraft:' + HEX, ordinal: 3, objective: '加 `上限`\n\n完成标准：\n- x' },
-      { goalId: 'g-null', ordinal: null, objective: '无序号目标' }],
+      { goalId: 'g-null', ordinal: null, objective: '无序号目标' }, { goalId: 'g6-e05-mx0blvsw-27', ordinal: 2, objective: '邮箱校验' }],
     lines: [{ sessionId: 'session-' + HEX, name: '顾问 1' }],
     projects: [{ projectId: '9713eb2aca7ea6579021c8c32995cb33', name: 'g6-e05' }],
     tasks: [{ taskId: 't-rules-254', title: '改 isEmail' }, { taskId: 'rules', title: '规则任务' }],
@@ -101,6 +101,17 @@ describe('names and machine formats', () => {
   it('idPartsOf names the ids inside a platform sentence and leaves the words', () => {
     const text = '队列分配：goal-confirm:goal.confirmDraft:' + HEX + ' → 顾问 session-' + HEX + '（项目 9713eb2aca7ea6579021c8c32995cb33）';
     expect(idPartsOf(text, names).map((part) => part.text).join('')).toBe('队列分配：目标 3「加 上限」 → 顾问 顾问 1（项目 g6-e05）');
+  });
+
+  it('wave-2 D6: an id the names know is named as it stands, whatever its shape; inside a path it stays', () => {
+    expect(textOf(idPartsOf('队列分配：g6-e05-mx0blvsw-27 → 顾问；src/g6-e05-mx0blvsw-27.md', names)))
+      .toBe('队列分配：目标 2「邮箱校验」 → 顾问；src/g6-e05-mx0blvsw-27.md');
+  });
+
+  it('wave-2 E7: a conflict names the later Goal first, by its ordinal or else its name without marks', () => {
+    expect([conflictTitleOf({ ordinal: 3, objective: 'a' }, { ordinal: 2, objective: 'b' }),
+      conflictTitleOf({ ordinal: null, objective: '修 `登录页`\n\n完成标准：\n- x' }, { ordinal: 2, objective: 'b' })])
+      .toEqual(['目标 3 与目标 2 冲突', '目标 修 登录页 与目标 2 冲突']);
   });
 
   it('paths: decoded, relative inside the workspace, a file name outside it', () => {

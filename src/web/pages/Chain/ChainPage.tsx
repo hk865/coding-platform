@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { SessionRef } from '../../../contracts/core/identity.js';
-import { AppShell, useDensity, usePanel } from '../../components/AppShell/index.js';
+import { AppShell, ReadColumn, useDensity, usePanel } from '../../components/AppShell/index.js';
 import { CenterHead } from '../../components/CenterHead/index.js';
 import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { ConvTabs } from '../../components/ConvTabs/index.js';
@@ -142,12 +142,12 @@ function ChainCentre({ read, ui, set, density, ownKey, onDensity, openLine }: {
         <ChainTrace data={data} filter={ui.filter} selected={ui.rsel} onFilter={(filter) => set({ filter })} onSelect={select} />
       ) : (
         <div className="thread">
-          <div className="col">
+          <ReadColumn>
             {read.state === 'loading' ? <PageLoading /> : null}
             {read.state === 'error' ? <PageReadError error={read.error} onRetry={read.retry} /> : null}
             {empty !== '' ? <p className="empty">{empty}</p> : null}
             {data !== null ? <ChainAttempts data={data} runs={read.runs} pageScope={read.scope} density={density} ui={ui} on={on} /> : null}
-          </div>
+          </ReadColumn>
         </div>
       )}
       {data !== null && read.scope !== null ? (

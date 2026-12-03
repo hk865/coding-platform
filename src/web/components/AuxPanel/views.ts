@@ -9,8 +9,9 @@ import type {
 
 /** 'task' | 'arch' | 'files' | 'cmd' | 'cmd:<n>' | 'diff' | 'f:<path>' | a node page's own key. */
 export type AuxTabKey = string;
-/** A node opened in its own tab (右键新标签打开); the page draws its detail. */
-export type AuxNodePage = { key: string; name: string };
+/** A node opened in its own tab (右键新标签打开), or another page of the page's own (the decision card's 详情); the page
+ * draws its detail. `tip` names a page that is not a node. */
+export type AuxNodePage = { key: string; name: string; tip?: string };
 
 export type AuxTabView = {
   key: AuxTabKey; name: string; on: boolean; cls: string; tip: string; dirty: boolean; canClose: boolean; closeLabel: string;
@@ -71,7 +72,7 @@ export function auxTabsOf(s: {
     tab('arch', '架构图', false, false, TOOL_TIP.arch!),
     ...s.tools.map((k) => tab(k, toolNameOf(k), true, false, TOOL_TIP[k] ?? toolNameOf(k) + '：项目的命令，输出隐藏后仍保留')),
     ...s.pages.map((p) => tab('f:' + p, tabName.get(p)!, true, true, p)),
-    ...s.extra.map((x) => tab(x.key, fileNames.has(x.name) ? x.name + ' · 节点' : x.name, true, false, '节点详情：' + x.name)),
+    ...s.extra.map((x) => tab(x.key, fileNames.has(x.name) ? x.name + ' · 节点' : x.name, true, false, x.tip ?? '节点详情：' + x.name)),
   ];
 }
 

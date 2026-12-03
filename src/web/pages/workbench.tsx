@@ -45,6 +45,6 @@ export function Workbench() {
     const page = <Suspense fallback={<PageLoading />}><Page key={goal} /></Suspense>;
     if (alone) return <BigPaneProvider value={PAGE}>{page}</BigPaneProvider>;
     const state: BigPaneState = { where: max ? 'max' : 'pane', toggleMax: room ? () => setMaxed(max ? null : kind) : null };
-    return <Suspense fallback={<PageLoading />}><MainPage big={{ label, max, node: <BigPaneProvider value={state}>{page}</BigPaneProvider> }} /></Suspense>;
+    return <Suspense fallback={<PageLoading />}><MainPage big={{ label, max, map: kind === 'tasks' ? 'task' : 'arch', node: <BigPaneProvider value={state}>{page}</BigPaneProvider> }} /></Suspense>;
   }, [kind, goal, alone, max, room]);
 }

@@ -188,7 +188,8 @@ export function thumbOffset<S extends MapSource>(
 
 export type ThumbBar = { show: boolean; cls: 'tp-hint' | 'tp-note'; isNote: boolean; canBack: boolean; text: string; tip: string };
 
-/** The quiet line above the tree; 回到起点 is offered once the tree moved or a group was opened. */
+/** The quiet line above the tree: 树放不下 when it is cut to the urgent part, and 回到起点 once the tree moved or a group
+ * was opened. */
 export function thumbBar<S extends MapSource>(
   layout: ThumbLayout<S>, at: { x: number; y: number; canPan: boolean }, sel: string | null,
   userOpen: Readonly<Record<string, boolean>>, tree: MapTree<S>,
@@ -201,12 +202,9 @@ export function thumbBar<S extends MapSource>(
       tip: (layout.total > layout.shown ? '共 ' + layout.total + ' 个任务在进行或要处理；' : '') + '分支上的小格子是其余的节点，悬停看名字和状态；整棵树在大窗格里看',
     };
   }
-  const opened = Object.entries(userOpen).some(([id, v]) => v && tree.byId.has(id));
-  return {
-    show: true, cls: 'tp-hint', isNote: false, canBack: at.x !== 0 || at.y !== 0 || opened,
-    text: at.canPan ? '树只按阶段分组，依赖在大窗格里看；拖动看其余部分' : '树只按阶段分组，不画依赖；依赖在大窗格里看',
-    tip: '树表示分组：目标、阶段、批次、任务；任务之间的依赖和关键路径在整页的 DAG 里',
-  };
+  /* how to read and move the tree is the legend's (polish 121-178 package 3, M8): the line is only 回到起点 */
+  const canBack = at.x !== 0 || at.y !== 0 || Object.entries(userOpen).some(([id, v]) => v && tree.byId.has(id));
+  return { show: canBack, cls: 'tp-hint', isNote: false, canBack, text: '', tip: '' };
 }
 
 /**

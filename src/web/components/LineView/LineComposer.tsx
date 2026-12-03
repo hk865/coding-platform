@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
+import { keyIs } from '../Help/keys.js';
 import type { HoverBind } from '../HoverCard/index.js';
 import { Icon } from '../Icon/index.js';
+import { Tip } from '../Tip/index.js';
 
 export type SendMode = 'ask' | 'act';
 
@@ -64,12 +66,15 @@ export function LineComposer({ lineId, name, mode, onMode, actOff, ended, canSen
       </div>
       <label className="sr-only" htmlFor="lv-input">{ask ? '问一问 ' + name + '（只读副本回答）' : '直接干预 ' + name}</label>
       <textarea id="lv-input" rows={2} placeholder={ask ? '问点什么…' : '要它改什么…'} value={draft}
-        onChange={(event) => write(event.target.value)} />
+        onChange={(event) => write(event.target.value)}
+        onKeyDown={(event) => { if (keyIs('send', event.nativeEvent)) { event.preventDefault(); send(); } }} />
       <div className="composer-foot">
         <span className="to">{foot}</span>
-        <button className={'send' + (off ? ' is-off' : '')} type="button" onClick={send} aria-label={label} aria-disabled={off} title={label}>
-          <Icon name="send" size="sm" />
-        </button>
+        <Tip text={label} keys="send">
+          <button className={'send' + (off ? ' is-off' : '')} type="button" onClick={send} aria-label={label} aria-disabled={off}>
+            <Icon name="send" size="sm" />
+          </button>
+        </Tip>
       </div>
     </div>
   );

@@ -6,8 +6,8 @@
  */
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { AppShell, usePaneArea, usePanel, wideAreaOf } from '../../components/AppShell/index.js';
-import { useUiScale, useWidth } from '../../components/AppShell/prefs.js';
+import { AppShell, ReadColumn, usePaneArea, usePanel, wideAreaOf } from '../../components/AppShell/index.js';
+import { useSize, useUiScale } from '../../components/AppShell/prefs.js';
 import {
   AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey, type FileQuote,
 } from '../../components/AuxPanel/index.js';
@@ -92,10 +92,8 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
   /* GB:1772-1779: 问秘书 opens the box about the card, nothing is written */
   const askConflict = () => {
     if (conflict === null) { set({ composer: true, ask: null }); return; }
-    const ord = (n: number | null, name: string) => (n === null ? name : String(n));
     set({ composer: true, err: null, ask: { id: 'conflict', sq: 'sq z8 s-decide',
-      ref: '目标 ' + ord(conflict.laterOrdinal, conflict.laterName) + ' 与目标 ' + ord(conflict.earlierOrdinal, conflict.earlierName) + ' 冲突：都要改 '
-        + conflict.files.map((f) => f.path).join('、') } });
+      ref: conflict.title + '：都要改 ' + conflict.files.map((f) => f.path).join('、') } });
   };
   /* GB:1841-1863: the typed words for the current Goal with the draft's quotes; the box closes when nothing is left */
   const send = async () => {
@@ -125,7 +123,7 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
         <PanelToggle />
       </PageBar>
       <div className="thread">
-        <div className="col">
+        <ReadColumn>
           {read.state === 'loading' ? <PageLoading /> : read.state === 'error' ? <PageReadError error={read.error} onRetry={read.retry} /> : (
             <>
               <GoalOrder goals={data?.goals ?? []} open={ui.open} onToggle={(id) => set((was) => ({ open: was.open === id ? null : id }))} onMove={move} />
@@ -147,7 +145,7 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
               </section>
             </>
           )}
-        </div>
+        </ReadColumn>
       </div>
       {ui.composer ? (
         <div className="dock">
@@ -170,7 +168,7 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
 /** The panel's text width (GB:1929): the panel, or the whole page while 放大, less its padding; in the 13px design's
  * px (the window divided by the 字号 scale; the ≤ 1240 rule reads the window itself, like the CSS). */
 function useAvail(max: boolean): number {
-  const [width] = useWidth('panel');
+  const [width] = useSize('panel');
   const scale = useUiScale();
   const { min, wide } = usePaneArea();
   const total = typeof window === 'undefined' ? 1440 : window.innerWidth;

@@ -46,7 +46,7 @@ export function LineHead({ name, sub, back, backLabel, backTip, pageTo, page, on
       {extra}
       {pageTo === '' ? null : <FullPageLink to={pageTo} title={PAGE_TITLE[page]} />}
       {onTogglePanel ? (
-        <Button kind="icon" size="sm" icon="panel" onClick={onTogglePanel} aria-label="显示或隐藏右栏" title="右栏" />
+        <Button kind="icon" size="sm" icon="panel" onClick={onTogglePanel} aria-label="显示或隐藏右栏" />
       ) : null}
     </header>
   );

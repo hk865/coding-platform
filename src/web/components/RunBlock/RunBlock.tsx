@@ -54,7 +54,7 @@ export function RunBlock({ head, word, tx, time, live, open, onToggle, sentenceO
           {steps === null ? null
             : <RunSteps steps={steps} live={live} density={density} stopFailures={stopFailures} onOpenPath={onOpenPath} onStop={onStop} />}
           {onMore ? <button className="btn-text plink" type="button" onClick={onMore}>再看 50 步</button> : null}
-          {rawTo ? <Link className="btn-text plink" to={rawTo}>看原始记录<Icon name="external" size="xs" /></Link> : null}
+          {rawTo ? <Link className="btn-text plink" to={rawTo}>看原始记录</Link> : null}
           {note ? <p className="lv-snote">{note}</p> : null}
         </div>
       ) : null}

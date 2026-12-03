@@ -30,7 +30,7 @@ describe('主对话 right panel maps', () => {
   /* lead 12-01 (the switch): no owner is read, so neither the card nor the detail draws 负责 (catches a “—” stub) */
   it('T-B10/SPEC-3: hovering a task reads nothing; its card names its stage and module, without 负责 (catches a card that reads, or loses graph/hover)', async () => {
     const { host, calls } = open();
-    const task = await square(WORK2);
+    const task = await screen.findByRole('button', { name: WORK2 }, { timeout: 5000 });
     await waitFor(() => expect(calls('graph/hover')).toHaveLength(1));
     await new Promise((done) => setTimeout(done, 50));
     const before = host.calls.length;
@@ -85,6 +85,14 @@ describe('主对话 right panel maps', () => {
     expect(within(detail()!).getByRole('button', { name: '在对话里问' })).toBeInTheDocument();
   });
 
+  it('A7: the Goal’s node page (新标签打开) has its 目标原文, as the detail under the map does', async () => {
+    open();
+    await square(WORK2);
+    fireEvent.contextMenu(panel().querySelector('.tr.root .tr-lb') as HTMLElement);
+    await waitFor(() => expect(detail()?.className).toBe('detail is-page'));
+    expect(dd(detail()!, '目标原文')).toBe('场景目标');
+  });
+
   it('SPEC-14: a related task in the detail draws its dependency line on hover and opens on a click (catches a relation without its line)', async () => {
     const withDep: Reply = (route) => {
       if (route !== 'tasks/query') return undefined;
@@ -110,8 +118,79 @@ describe('主对话 right panel maps', () => {
     expect(await screen.findByText(/^引用：改重叠文件二，执行中/)).toBeInTheDocument();
   });
 
+  it('A4: a conflict card counts its own files; the two the architecture lacks are plain rows 不在架构图里 (polish 121-178 package 3)', async () => {
+    type Queue = { value: { waitingAnswer: Array<{ cardKey: string; objects: Array<{ path: string; label: string }> }> } };
+    const twoOff: Reply = (route, input) => {
+      if (route !== 'decisions/queue') return undefined;
+      const reply = structuredClone(scene.reply(route, input, undefined)) as Queue;
+      for (const card of reply.value.waitingAnswer.filter((c) => c.cardKey === 'scene-goal-files')) {
+        card.objects = [card.objects[1]!, ...['tests/a.test.ts', 'tests/b.test.ts'].map((path) => ({ ...card.objects[0]!, path, label: path }))];
+      }
+      return reply;
+    };
+    const { user } = open('/main?goal=scene-goal-2', twoOff);
+    await user.click(await screen.findByTitle('打开第一条要决定的事', {}, { timeout: 5000 }));
+    await user.click(await screen.findByTitle(/ · 在架构图里看重叠的文件$/));
+    /* broken: no count (or the one the map holds), and the two test files go unmentioned */
+    expect(await within(panel()).findByText('两个目标都要改 3 个文件，图上找到 1 个')).toBeInTheDocument();
+    expect(within(panel()).getByText(/^两个目标都要改/)).toHaveAttribute('title', '两个目标都要改 3 个文件，图上找到 1 个');
+    expect([...panel().querySelectorAll('.qrow.is-plain')].map((row) => row.textContent)).toEqual(['tests/a.test.ts不在架构图里', 'tests/b.test.ts不在架构图里']);
+  });
+
+  it('A5: 正在处理 is the work read’s own count (the architecture page’s); a file off the map is said apart (catches the count of the files the map holds)', async () => {
+    type Work = { value: { files: Array<{ path: string }>; counts: { files: number; modules: number } } };
+    const offMap: Reply = (route, input) => {
+      if (route !== 'architecture/work-scope') return undefined;
+      const reply = structuredClone(scene.reply(route, input, undefined)) as Work;
+      reply.value.files.push({ ...reply.value.files[0]!, path: 'scripts/build.mjs' });
+      reply.value.counts = { ...reply.value.counts, files: 2, modules: 2 };
+      return reply;
+    };
+    const { user } = open('/main?goal=scene-goal', offMap);
+    await user.click(await screen.findByRole('tab', { name: '架构图' }, { timeout: 5000 }));
+    expect(await within(panel()).findByText('正在处理 2 个文件，在 2 个模块，其中 1 个不在架构图里')).toBeInTheDocument();
+    expect(within(panel()).getByText(/^正在处理/)).toHaveAttribute('title', '正在处理 2 个文件，在 2 个模块，其中 1 个不在架构图里');
+  });
+
+  it('F1: with the pane’s 图例 open, Esc in the composer keeps the focus there', async () => {
+    const { user } = open();
+    await user.click(await screen.findByRole('button', { name: '图例' }, { timeout: 5000 }));
+    const box = screen.getByRole('textbox', { name: '发给秘书' });
+    await user.type(box, '先写一句{Escape}');
+    expect(box).toHaveFocus();
+  });
+
+  it('D8: with no Goal and no adopted architecture each map tab says how its map comes, with no 图例 or 在大窗格里打开', async () => {
+    const nothing: Reply = (route, input) => {
+      if (route === 'architecture/read') return { status: 'rejected', code: 'not_found', reason: 'none' };
+      if (route !== 'goals/list') return undefined;
+      const reply = structuredClone(scene.reply(route, input, undefined)) as { value: { goals: unknown[] } };
+      reply.value.goals = [];
+      return reply;
+    };
+    const { user } = open('/main', nothing);
+    expect((await screen.findByText('采用后自动执行，方案里的任务画在这里。', {}, { timeout: 5000 })).closest('aside.panel')).not.toBeNull();
+    expect(within(panel()).queryByRole('button', { name: '图例' })).toBeNull();
+    expect(within(panel()).queryByRole('link', { name: /在大窗格里打开/ })).toBeNull();
+    await user.click(within(panel()).getByRole('tab', { name: '架构图' }));
+    expect(await within(panel()).findByText(/^秘书起草第一个方案时会一起给出初始架构/)).toBeInTheDocument();
+    expect(within(panel()).queryByRole('button', { name: '图例' })).toBeNull();
+  });
+
+  it('D10: a flow opened from a link draws on 全部, every step with its line (catches it left on 当前工作, its ends folded away)', async () => {
+    /* the flow's ends are the modules src/app and src/core/work-graph: the catalog's Host and Core under those ids */
+    const ids: Reply = (route, input) => (route === 'architecture/read'
+      ? JSON.parse(JSON.stringify(scene.reply(route, input, undefined)).replaceAll('"scene-host"', '"src/app"').replaceAll('"scene-core"', '"src/core/work-graph"')) : undefined);
+    open('/main?goal=scene-goal#flow=f-flow-1', ids);
+    expect(await screen.findAllByText(/^第 1 步/, {}, { timeout: 5000 })).not.toEqual([]);
+    expect(within(within(panel()).getByRole('group', { name: '显示范围' })).getByRole('button', { name: '全部' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryAllByText(/没画线$/)).toEqual([]);
+  });
+
   it('B9-M3: #flow dims the rows off the flow and says which steps it could not draw (catches the flow drawn without its rest dimmed)', async () => {
-    open('/main?goal=scene-goal#flow=f-flow-1');
+    const { user } = open('/main?goal=scene-goal#flow=f-flow-1');
+    /* the flow opens on 全部 (D10); back on 当前工作 its ends off the work fold away */
+    await user.click(await screen.findByRole('button', { name: '当前工作' }, { timeout: 5000 }));
     await screen.findByText('第 1 步 · 第 3 步');
     expect(panel().querySelector('.tree.focus')).not.toBeNull();
     expect(panel().querySelectorAll('.tr.dim').length).toBeGreaterThan(0);

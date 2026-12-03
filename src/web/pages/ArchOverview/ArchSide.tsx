@@ -1,6 +1,7 @@
 /**
- * The right column (ArchOverview.dc.html:303-498): the in-place commit confirmation, the search hits, the legend,
- * the semantic detail or the semantic list, the node or edge detail, and the level intro when nothing is selected.
+ * The right column (ArchOverview.dc.html:303-498): the in-place commit confirmation, the search hits, the semantic
+ * detail or the semantic list, the node or edge detail, and the level and its counts when nothing is selected (how to
+ * read the map is the bar's 图例, polish 121-178 package 3).
  * The node detail is this page's own markup (reference counts on its items, an edge arrow, disabled actions, the
  * deepen state lines, 在工作台里看), not the shared `NodeDetail` of the right-panel maps.
  */
@@ -9,6 +10,7 @@ import { Link } from 'react-router';
 import { Button } from '../../components/Button/index.js';
 import { ConfirmCard, type ConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { Icon } from '../../components/Icon/index.js';
+import { MapSide } from '../../components/MapFrame/index.js';
 import { MapSearchResults } from '../../components/MapSearch/index.js';
 import type { DetailView } from './facts.js';
 import type { SemDetail, SemPanel, SemRow } from './semantic.js';
@@ -18,43 +20,10 @@ export type CommitBox = {
   line: string; draft: string; busy: boolean; error: string; onDraft(value: string): void; keep(): void; go(): void; focus: ConfirmFocus;
 };
 export type SideProps = {
-  view: ArchView | null; commit: CommitBox | null; legend: boolean; mainHref: string; semReload(): void;
+  view: ArchView | null; commit: CommitBox | null; mainHref: string; semReload(): void;
+  /** The person's last move the side shows (`MapSide`): a new one opens a folded side. */
+  pick: string | null;
 };
-
-const STATES: ReadonlyArray<[string, string]> = [
-  ['s-decide', '需要你决定'], ['s-failed', '失败'], ['s-blocked', '受阻'], ['s-running', '执行中'], ['s-verifying', '验证中'], ['s-waiting', '已暂停'],
-  ['s-claimable', '可领取'], ['s-satisfied', '已满足'], ['s-notyet', '待执行'], ['s-future', '未来意图'], ['s-deferred', '已延后'], ['s-none', '本目标未改动'],
-];
-const lg = (cls: string) => (
-  <svg className={'ov-lg' + cls} viewBox="0 0 40 10" aria-hidden="true"><path className="ln" d="M2 5h34"></path><path d="m32 2 4 3-4 3"></path></svg>
-);
-
-/** The architecture legend (AO:332-363): squares, the three line kinds, what is drawn on hover, the semantic rows. */
-function Legend({ sem }: { sem: boolean }) {
-  return (
-    <div className="legend" aria-label="图例">
-      {STATES.map(([cls, word]) => <span key={cls}><span className={'sq z10 ' + cls}></span>{word}</span>)}
-      <span className="wide">文件的格子是改它的任务的状态，任务还没开始时是空心的；节点的格子和分支上的小格子：收起的一组显示其中最紧急的状态（待执行时是实心灰格）；点分支上的小格子进入下一层</span>
-      <span className="wide">{lg('')}引用：箭头指向被引用的一方，调用和数据沿箭头走；数字是引用处数，标在箭头旁</span>
-      <span className="wide">{lg(' back')}观测到的循环：按文件夹分组，或引用逆着分层方向时才出现；只在“按文件夹观测”里和选中节点时画出</span>
-      <span className="wide">{lg(' decl')}声明允许，当前代码没有引用</span>
-      <span className="wide">共享层（Contracts、Kernel；WorkGraph 里是持久层 persistence 和共享层 model、state）几乎人人引用，Composition 装配所有模块：这些线不常驻，悬停或选中一个节点时画出</span>
-      <span className="wide">引用超过 20 条的一层只画依赖主干：A 经 B 已能走到 C 时，A → C 不重复画；悬停节点时画出它的全部引用</span>
-      {sem ? (
-        <>
-          <span className="wide"><span className="sem-dot ok"></span><span className="sem-line ok"></span>联系：作数（点划线、亮）</span>
-          <span className="wide"><span className="sem-dot none"></span><span className="sem-line inelig"></span>联系：暂不作数（同一条点划线、暗一档；点时看核对结果）</span>
-          <span className="wide"><span className="sem-line gap"></span>缺口：流程里相邻两步接不上，或中间一步不在了（圆点线，没有箭头）</span>
-          <span className="wide"><span className="sem-dot ok"></span>对得上　<span className="sem-dot broken"></span>断了　<span className="sem-dot grey"></span>查不了　<span className="sem-dot none"></span>存疑 / 这次没核 / 没登记</span>
-          <span className="wide">点是核对结果，线是作不作数</span>
-          <span className="wide">开着联系层画线时，引用线变淡、引用数不显示</span>
-          <span className="wide">核对只说明写下的代码位置还在，不证明运行时真这样走</span>
-        </>
-      ) : null}
-      <span className="wide">来源：架构目录的模块与包含关系（声明）；连线是观测到的文件引用</span>
-    </div>
-  );
-}
 
 const Close = ({ onClick }: { onClick(): void }) => <Button kind="icon" size="sm" icon="close" onClick={onClick} aria-label="关闭详情" title="关闭详情" />;
 const acts = (list: ReadonlyArray<{ label: string; off: boolean; go(): void }>, aria: boolean) => list.map((a) => (
@@ -134,7 +103,7 @@ function NodeDetailView({ d, mainHref }: { d: DetailView; mainHref: string }) {
       <div className="d-head">
         {d.sq ? <span className={d.sq} aria-hidden="true"></span> : null}
         {d.isEdge ? <Icon name="arrowRight" size="sm" className="t3" /> : null}
-        <span className="d-title ellipsis">{d.name}</span>
+        <span className="d-title">{d.name}</span>
         <Close onClick={d.close} />
       </div>
       <p className="d-state"><span className={d.tx}>{d.word}</span>{d.why}</p>
@@ -169,11 +138,14 @@ function NodeDetailView({ d, mainHref }: { d: DetailView; mainHref: string }) {
   );
 }
 
-export function ArchSide({ view: v, commit, legend, mainHref, semReload }: SideProps) {
+/** The side's width before a drag, 13px px: 360, or 280 in a pane of 896 or less (`MapSide` writes it; the CSS clamps). */
+const sideOf = (pane: number) => (pane <= 896 ? 280 : 360);
+
+export function ArchSide({ view: v, commit, mainHref, semReload, pick }: SideProps) {
   const semDet = v?.sem.detail ?? null; const det = v?.det ?? null;
   const intro = v?.intro ?? { name: '', count: '', lines: [] };
   return (
-    <aside className="ov-side" aria-label="查找、图例与详情">
+    <MapSide map="arch" label="查找与详情" className="ov-side" pick={pick} defaultOf={sideOf}>
       {commit ? (
         <ConfirmCard label="提交架构图和注记" title="提交架构图和注记" lines={[commit.line]} keep={{ label: '不提交', disabled: commit.busy }}
           go={{ label: '提交', disabled: commit.busy }} onKeep={commit.keep} onGo={commit.go} focus={commit.focus}>
@@ -185,7 +157,6 @@ export function ArchSide({ view: v, commit, legend, mainHref, semReload }: SideP
         </ConfirmCard>
       ) : null}
       <MapSearchResults rows={(v?.qlist ?? []).map((h, i) => ({ key: String(i), sq: h.sq, name: h.name, path: h.path, onGo: h.go }))} more={v?.qMore ?? ''} />
-      {legend ? <Legend sem={v?.legendSem ?? false} /> : null}
       {semDet ? <SemDetailView d={semDet} reload={semReload} /> : null}
       {v?.sem.panel ? <SemPanelView p={v.sem.panel} reload={semReload} /> : null}
       {det ? <NodeDetailView d={det} mainHref={mainHref} /> : null}
@@ -194,8 +165,9 @@ export function ArchSide({ view: v, commit, legend, mainHref, semReload }: SideP
           <p className="ov-intro-t">{intro.name}</p>
           <p className="ov-intro-n">{intro.count}</p>
           {intro.lines.map((line, i) => <p key={i}>{line}</p>)}
+          {v !== null && intro.count !== '' ? <p>点一个节点看详情</p> : null}
         </div>
       ) : null}
-    </aside>
+    </MapSide>
   );
 }

@@ -6,6 +6,7 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import { Navigate, Outlet, useLocation, type RouteObject } from 'react-router';
 import { WORKBENCH_PAGES, type WorkbenchPage } from '../contracts/host-http.js';
+import { HelpLayer } from './components/Help/index.js';
 import { HostGate } from './components/status/HostGate.js';
 import { PageLoading } from './components/status/PageStates.js';
 import { REBUILT_PAGES } from './pages/rebuilt.js';
@@ -35,5 +36,5 @@ export const routes: RouteObject[] = [
   { path: '*', element: <ToMain /> },
 ];
 
-/** The app's routes: every page behind the Host gate (no token, bootstrap loading or failed). */
-export const appRoutes: RouteObject[] = [{ element: <HostGate><Outlet /></HostGate>, children: routes }];
+/** The app's routes: every page behind the Host gate (no token, bootstrap loading or failed); the ? table beside them. */
+export const appRoutes: RouteObject[] = [{ element: <><HostGate><Outlet /></HostGate><HelpLayer /></>, children: routes }];

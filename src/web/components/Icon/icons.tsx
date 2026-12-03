@@ -14,7 +14,6 @@ export const ICONS = {
   chevUp: <path d="m4 10 4-4 4 4"></path>,
   file: <><path d="M4 1.75h5.25l3 3v9.5H4Z"></path><path d="M9 1.75V5h3.25"></path></>,
   close: <path d="m4.5 4.5 7 7M11.5 4.5l-7 7"></path>,
-  external: <><path d="M9.25 2.75h4v4M13.25 2.75 7.75 8.25"></path><path d="M11.75 9.5v3.75h-9V4.25h3.75"></path></>,
   checklist: <><path d="M6.75 4.25h6.5M6.75 8h6.5M6.75 11.75h6.5"></path><path d="m2.5 4.25.9.9 1.6-1.65M2.5 8l.9.9L5 7.25M2.75 11.75h1.5"></path></>,
   ask: <><circle cx="4.5" cy="3.75" r="1.5"></circle><circle cx="4.5" cy="12.25" r="1.5"></circle><circle cx="11.5" cy="4.75" r="1.5"></circle><path d="M4.5 5.25v5.5M11.5 6.25c0 3-7 2-7 4.5"></path></>,
   check: <path d="m3.25 8.5 3 3 6.5-7"></path>,
@@ -30,7 +29,6 @@ export const ICONS = {
   wait: <><path d="M8 2.75a5.25 5.25 0 1 1 0 10.5a5.25 5.25 0 0 1 0-10.5Z"></path><path d="M8 5.25V8l2 1.25"></path></>,
   send: <path d="M8 12.75V3.5M4.25 7.25 8 3.5l3.75 3.75"></path>,
   panel: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M10 2.75v10.5"></path></>,
-  panelHide: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M10 2.75v10.5"></path><path d="m5.25 6 2 2-2 2"></path></>,
   cmd: <><path d="M3 4.5 6.25 8 3 11.5"></path><path d="M8.25 11.75h4.75"></path></>,
   theme: <><circle cx="8" cy="8" r="5.25"></circle><path className="fill" d="M8 2.75a5.25 5.25 0 0 1 0 10.5Z"></path></>,
   settings: <><path d="M2.75 4.5h6.25M12 4.5h1.25M2.75 11.5h1.25M7 11.5h6.25"></path><circle cx="10.5" cy="4.5" r="1.5"></circle><circle cx="5.5" cy="11.5" r="1.5"></circle></>,
@@ -63,6 +61,11 @@ export const ICONS = {
   layoutL1R2: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M8 2.75v10.5M8 8h6.25"></path></>,
   layoutCols3: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M5.92 2.75v10.5M10.08 2.75v10.5"></path></>,
   layoutT2B1: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"></rect><path d="M1.75 8h12.5M8 2.75V8"></path></>,
+  /* Polish 121-178 第 5 包: shapes after Lucide (ISC License, Copyright (c) Lucide Contributors), scaled to the 16 units:
+     help (circle-help: the ? table), eye (显示档位: how much the conversation shows), gauge (自治档位). */
+  help: <><circle cx="8" cy="8" r="5.25"></circle><path d="M6.47 6.43a1.58 1.58 0 0 1 3.06.53c0 1.05-1.58 1.58-1.58 1.58M8 10.63h.01"></path></>,
+  eye: <><path d="M1.75 8s2.25-4.25 6.25-4.25S14.25 8 14.25 8s-2.25 4.25-6.25 4.25S1.75 8 1.75 8Z"></path><circle cx="8" cy="8" r="1.75"></circle></>,
+  gauge: <><path d="m8 9.25 2.75-2.75"></path><path d="M2.75 12.25a6 6 0 1 1 10.5 0"></path></>,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof ICONS;

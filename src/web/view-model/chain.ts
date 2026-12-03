@@ -193,6 +193,9 @@ export type ChainTraceRecord = {
   stepKind: 'think' | 'tool' | 'message' | null;
   /** A4: the step's verb · object, else the record kind's word. */
   summary: string;
+  /** The end of `summary` drawn in the mono face: a step's path or command, as its object is in 对话
+   * (`stepObjClassOf`); else empty. */
+  mono: string;
   bodyKind: 'artifact' | 'json' | 'empty';
   bodyText: string;
 };
@@ -441,14 +444,16 @@ export function chainStepRowsOf(
  *  that starts no step keeps its kind's word. */
 function chainTraceOf(source: ChainSource): ChainTraceRecord[] {
   const records: ChainTraceRecord[] = [];
-  const stepKinds = (runId: string): Map<number, { kind: ChainTraceRecord['stepKind']; summary: string }> => {
+  type StepKind = { kind: ChainTraceRecord['stepKind']; summary: string; mono: string };
+  const stepKinds = (runId: string): Map<number, StepKind> => {
     const view = source.runStepsByRun.get(runId);
-    const byPosition = new Map<number, { kind: ChainTraceRecord['stepKind']; summary: string }>();
+    const byPosition = new Map<number, StepKind>();
     if (view === undefined) return byPosition;
     view.steps.forEach((step, index) => {
       byPosition.set(view.positions[index] ?? -1, {
         kind: step.ic === 'think' ? 'think' : step.ic === 'int' ? 'message' : 'tool',
         summary: step.obj === '' ? step.verb : step.verb + ' · ' + step.obj,
+        mono: step.path || step.ic === 'cmd' ? step.obj : '',
       });
     });
     return byPosition;
@@ -472,6 +477,7 @@ function chainTraceOf(source: ChainSource): ChainTraceRecord[] {
         kind: entry.kind,
         stepKind: step === null ? null : step.kind,
         summary: step === null ? RECORD_KIND_WORD[entry.kind] ?? '过程记录' : step.summary,
+        mono: step === null ? '' : step.mono,
         bodyKind: json ? 'json' : 'artifact',
         bodyText: json ? body.text : body.digest,
       });

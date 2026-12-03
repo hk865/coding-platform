@@ -9,9 +9,11 @@ import type { MouseEvent } from 'react';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import { Icon, type IconName } from '../../components/Icon/index.js';
 import { AttemptSep, SysLine } from '../../components/Conversation/index.js';
-import { useRunSteps, type Density } from '../../components/RunBlock/index.js';
+import { stepObjClassOf, useRunSteps, type Density } from '../../components/RunBlock/index.js';
 import { Code, Markdown } from '../../components/Text/index.js';
-import { chainStepRowsOf, type ChainAttempt, type ChainBriefRow, type ChainData, type ChainRound, type ChainTraceRecord } from '../../view-model/chain.js';
+import {
+  chainStepRowsOf, type ChainAttempt, type ChainBriefRow, type ChainData, type ChainRound, type ChainStepRow, type ChainTraceRecord,
+} from '../../view-model/chain.js';
 import type { MainRunStepStop } from '../../view-model/main.js';
 import { localShortAt } from '../../view-model/task-map.js';
 
@@ -20,6 +22,8 @@ type Step = {
   id: string; icon: IconName; verb: string; obj: string; path: boolean; meta: string;
   live: boolean; liveText: string; fail: boolean; rest: boolean;
   detail: string; prose: boolean; rec: string | null; stop: MainRunStepStop | null;
+  /** A Run step's kind: a command's object is mono (`stepObjClassOf`). */
+  ic?: ChainStepRow['ic'];
   /** The verb is a command: the mono face, cut on one line with the whole on hover; the detail shows it in Code
    * (polish.md R6). */
   code?: boolean;
@@ -54,7 +58,7 @@ function StepRow({ step, ui, on }: { step: Step; ui: ThreadUi; on: ThreadOn }) {
         onClick={step.act ? step.act.go : () => { if (hasDetail) on.step(step.id, expanded); }}>
         <Icon name={step.icon} size="sm" />
         <span className={'step-verb' + (step.code ? ' mono' : '')} title={step.code ? step.verb : undefined}>{step.verb}</span>
-        {step.obj !== '' ? <><span className="step-dot">·</span><span className={'step-obj' + (step.path ? ' is-path' : '')}>{step.obj}</span></> : null}
+        {step.obj !== '' ? <><span className="step-dot">·</span><span className={stepObjClassOf(step)}>{step.obj}</span></> : null}
         {step.meta !== '' && !step.live ? <span className="step-meta">{step.meta}</span> : null}
         {step.live ? <span className="step-meta"><span className="live"><span className="dot s-running" aria-hidden="true"></span>{step.liveText}</span></span> : null}
       </button>

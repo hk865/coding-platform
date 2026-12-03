@@ -62,7 +62,8 @@ export function GoalBarContainer({ page, goalId, decide, pendingSourceRequests =
   const [acceptError, setAcceptError] = useState('');
   const anyOpen = card !== null || copy.draft !== null;
   useEffect(() => { onCardChange?.(anyOpen); }, [anyOpen, onCardChange]);
-  if (nav === null) return null;
+  /* no Goal shown: no bar of empty numbers, the page's empty state says what to do (wave-2 W8) */
+  if (nav === null || !nav.hasGoal) return null;
 
   const facts = goalBarFactsOf(nav, pendingSourceRequests);
   const words = WORDS[page];

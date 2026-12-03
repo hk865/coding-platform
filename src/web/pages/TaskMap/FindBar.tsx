@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react';
+import { Button } from '../../components/Button/index.js';
 import { SearchField } from '../../components/SearchField/index.js';
 
 export type AttnItem = { key: string; name: string; word: string; sq: string; on: boolean; title: string; go(): void };
@@ -21,11 +22,7 @@ export function FindBar({ q, note, clearLabel, attn, list, on }: FindBarProps) {
       <div className="tm-tools">
         <div className="tm-find">
           <SearchField placeholder="查找任务" value={q} note={note || null} onChange={on.q} onKeyDown={keyDown} />
-          {clearLabel !== null ? (
-            <button className="btn btn-icon btn-xs" type="button" onClick={on.clear} aria-label={clearLabel} title={clearLabel}>
-              <svg className="ico xs" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"></path></svg>
-            </button>
-          ) : null}
+          {clearLabel !== null ? <Button kind="icon" size="xs" icon="close" onClick={on.clear} aria-label={clearLabel} /> : null}
         </div>
         <div className={'tm-attn' + (attn.now ? '' : ' is-now')} role="group" aria-label={attn.label}>
           <span>{attn.label}</span>

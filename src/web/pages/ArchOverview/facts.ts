@@ -3,7 +3,6 @@
  * change wording (R32), the count lines, 负责 from the work lines, 语义 from the anchor note, and the node, folder
  * and edge details. Pure over one read (`ArchMap` + `ArchOverviewData`); a detail's buttons call the page's `Nav`.
  */
-import { NOT_CONNECTED_TEXT } from '../../view-model/not-connected.js';
 import type { ArchDeepenRow, ArchOverviewData } from '../../view-model/arch-overview.js';
 import type { ArchMap } from '../../maps/arch-layout.js';
 import { WG, type ArchNode, type LevelEdge } from '../../maps/arch-repo.js';
@@ -32,7 +31,6 @@ export type ArchUi = {
   semBusy: string | null; semError: string; semErrorFor: string | null; semRemoved: boolean; semStale: boolean;
 };
 
-export const nt = NOT_CONNECTED_TEXT;
 const words = (c: Ctx): Record<string, string> => c.data.words;
 const countWords = (c: Ctx): Record<string, string> => ({ ...c.data.words, waiting: '已暂停', none: '未改动' });
 
@@ -41,29 +39,32 @@ export const sqAt = sqClassOf;
 export const archSq = (n: ArchNode): string => 's-' + (n.worstAll || n.st || 'none');
 
 /** The one actual-change wording for a card, detail, row or count line (R32): a planned task state wins unless
- * `showStatus` is off; a complete read with nothing writes 改动 0; an incomplete one cannot call a node unchanged. */
+ * `showStatus` is off; a complete read with nothing writes 改动 0; with no change read, or an incomplete one that
+ * cannot call a node unchanged, it says nothing (polish 121-178 package 3: no 还没接通 on the map). */
 export function changeText(c: Ctx, n: ArchNode, showStatus = true): string {
   const C = c.data.changes;
-  if (C === null) return nt;
+  if (C === null) return '';
   if (showStatus && n.st !== 'none') return words(c)[n.st] ?? '';
   if (n.touched > 0) return (C.complete ? '改动 ' : '改动至少 ') + fmt(n.touched);
   if (n.possible) return '可能改过';
-  return C.complete ? '改动 0' : nt;
+  return C.complete ? '改动 0' : '';
 }
+/** The words that are there, joined (a part with nothing to say leaves no separator). */
+const joined = (parts: readonly string[], by = ' · ') => parts.filter((p) => p !== '').join(by);
 
 export function countLine(c: Ctx, n: ArchNode): string {
   const W = countWords(c);
   const parts = STATE_RANK.filter((k) => n.cnt[k] && k !== 'none').map((k) => W[k] + ' ' + fmt(n.cnt[k]!));
-  return fmt(n.leaves) + ' 个文件 · ' + changeText(c, n, false) + (parts.length ? ' · ' + parts.join(' · ') : '');
+  return joined([nodeCount(c, n), ...parts]);
 }
 
 export function cardCount(c: Ctx, n: ArchNode): string {
   const W = countWords(c);
   const parts = ['decide', 'failed', 'blocked', 'running', 'verifying', 'waiting'].filter((k) => n.cnt[k]).map((k) => W[k] + ' ' + fmt(n.cnt[k]!));
-  return [changeText(c, n, false) + ' / ' + fmt(n.leaves) + ' 个文件'].concat(parts).join(' · ');
+  return [joined([changeText(c, n, false), fmt(n.leaves) + ' 个文件'], ' / ')].concat(parts).join(' · ');
 }
 
-export const nodeCount = (c: Ctx, n: ArchNode): string => fmt(n.leaves) + ' 个文件 · ' + changeText(c, n, false);
+export const nodeCount = (c: Ctx, n: ArchNode): string => joined([fmt(n.leaves) + ' 个文件', changeText(c, n, false)]);
 
 export function crumbsOf(c: Ctx, id: string): ArchNode[] {
   return c.map.repo.anc(id).map((a) => c.map.node(a)).filter((n): n is ArchNode => n !== null);
@@ -75,7 +76,7 @@ export function shortPath(c: Ctx, id: string): string {
 }
 
 export function tip(c: Ctx, n: ArchNode): string {
-  return n.name + '，' + (n.kids.length ? countLine(c, n) : n.st === 'none' ? changeText(c, n, false) : words(c)[n.st]);
+  return joined([n.name, n.kids.length ? countLine(c, n) : n.st === 'none' ? changeText(c, n, false) : words(c)[n.st] ?? ''], '，');
 }
 
 /** 负责 (decisions 25 and 30) from the work lines: the root is 架构参谋's line; a file the line of its most urgent
@@ -123,7 +124,7 @@ export function edgeName(c: Ctx, e: LevelEdge): string {
 }
 /** An observed edge has no declaration standing; an unobserved catalog dependency says exactly that. */
 export const edgeStatus = (e: LevelEdge): string => (e.decl ? '架构目录声明了这条依赖，当前观测没有引用' : '');
-export const edgeWord = (e: LevelEdge): string => (e.decl ? '没有引用' : e.noCount ? nt : fmt(e.n) + ' 处引用');
+export const edgeWord = (e: LevelEdge): string => (e.decl ? '没有引用' : e.noCount ? '' : fmt(e.n) + ' 处引用');
 
 /** A hover card without its place. */
 export type Card = Omit<HoverCardProps, 'placement'>;
@@ -134,7 +135,8 @@ export function nodeCard(c: Ctx, id: string, hint: string, extra: Array<{ k: str
   const rows = [...(path ? [{ k: '归属', v: path }] : []), { k: '负责', v: ownerOf(c, id) }, ...(sem ? [{ k: '语义', v: sem, clamp2: true }] : []), ...extra];
   if (n.kids.length) return { name: n.name, lead: 'sq z10 ' + archSq(n), state: { word: cardCount(c, n), tx: 'tx-plain', tail: '' }, rows, hint };
   const known = n.tasks.filter((t) => tm.byId[t]);
-  return { name: n.name, lead: 'sq z10 ' + sqAt(n.st), state: { word: changeText(c, n), tx: 'tx-' + n.st, tail: n.st !== 'none' ? ' · ' + changeText(c, n, false) : '' },
+  const change = changeText(c, n, false);
+  return { name: n.name, lead: 'sq z10 ' + sqAt(n.st), state: { word: changeText(c, n), tx: 'tx-' + n.st, tail: n.st !== 'none' && change !== '' ? ' · ' + change : '' },
     rows, hint, items: known.length ? { k: '任务', list: known.slice(0, 3).map((t) => ({ name: tm.byId[t]!.name, sq: 'sq z8 ' + sqAt(tm.byId[t]!.st) })),
       more: known.length > 3 ? '另有 ' + (known.length - 3) + ' 个任务' : null } : undefined };
 }
@@ -146,15 +148,11 @@ export function edgeCard(c: Ctx, e: LevelEdge): Card {
       { k: '语义', v: '', clamp2: true }], hint: '点一下看这条引用用到了哪些文件' };
 }
 
-/** A node's references at its own level, in words: to the shared layer, along the layering, against it. */
+/** A node's references at its own level, in words: how many it depends on and how many depend on it. */
 export function nodeRefs(c: Ctx, id: string, lid: string, view: 'sem' | 'dir') {
   const lay = c.map.layout(lid, view); const E = c.map.edges(lid, view);
   const outs = E.list.filter((e) => e.from === id && !e.decl); const ins = E.list.filter((e) => e.to === id && !e.decl);
-  const base = outs.filter((e) => e.kind === 'base').sort((a, b) => b.n - a.n);
-  const wire = outs.filter((e) => e.kind === 'wire').sort((a, b) => b.n - a.n);
-  const txt = (l: LevelEdge[]) => l.map((e) => c.map.node(e.to)!.name + ' ' + fmt(e.n)).join(' · ');
-  return { outs, ins, io: '依赖 ' + outs.filter((e) => e.kind !== 'base').length + ' · 被依赖 ' + ins.length,
-    dense: lay.mode === 'graph' && lay.dense, baseText: txt(base), wireText: txt(wire) };
+  return { outs, ins, io: '依赖 ' + outs.length + ' · 被依赖 ' + ins.length, dense: lay.mode === 'graph' && lay.dense };
 }
 
 /* ------------------------------------------------------------------ details */
@@ -195,11 +193,10 @@ export function nodeDetail(c: Ctx, nav: Nav, id: string, lid: string, deepen: { 
     const it = (e: LevelEdge, other: string): DetailItem => ({ name: c.map.node(other)!.name, num: fmt(e.n), sq: null,
       go: () => nav.set({ aroot: n.parent!, view: 'sem', asel: e.id, hover: null, hoverE: null }) });
     if (n.kind !== 'band' && n.code > 0) {
-      const fo = outs.filter((e) => e.kind === 'fwd' || e.kind === 'wire'); const bo = outs.filter((e) => e.kind === 'base'); const ko = outs.filter((e) => e.kind === 'back');
+      const fo = outs.filter((e) => e.kind === 'fwd'); const ko = outs.filter((e) => e.kind === 'back');
       const fi = ins.filter((e) => e.kind !== 'back'); const ki = ins.filter((e) => e.kind === 'back');
       rel.push(grp('依赖', { items: fo.map((e) => it(e, e.to)), text: fo.length ? null : '不引用同一层的其它节点' }));
       rel.push(grp('被依赖', { items: fi.map((e) => it(e, e.from)), text: fi.length ? null : '同一层没有节点引用它' }));
-      if (bo.length) rel.push(grp('共享', { items: bo.map((e) => it(e, e.to)) }));
       if (ko.length || ki.length) {
         const sc = PE.scc[id];
         const arrow = (e: LevelEdge, other: string, mark: string) => ({ ...it(e, other), name: mark + ' ' + c.map.node(other)!.name });
@@ -213,9 +210,9 @@ export function nodeDetail(c: Ctx, nav: Nav, id: string, lid: string, deepen: { 
     }
   }
   if (n.kind === 'file' && /^src\//.test(id)) {
-    /* No public file-to-file read: the file's references are not connected. */
-    rel.push(grp('引用', { text: nt }));
-    rel.push(grp('被引用', { text: nt }));
+    /* No public file-to-file read: one quiet sentence that the references between files are not listed here (polish
+       121-178 package 3, not 还没接通) */
+    rel.push(grp('引用', { text: '这里不列文件之间的引用' }));
   }
   rel.push(taskRel(c, n));
   const path = n.kind === 'loose' ? (n.path ? n.path + '/' : '') + '*（不含子目录）' : n.kind === 'group' ? '' : n.path;
@@ -229,7 +226,7 @@ export function nodeDetail(c: Ctx, nav: Nav, id: string, lid: string, deepen: { 
   if (row && !row.deepening) acts.push({ label: '再深一层', off: busy, go: () => nav.deepen(row) });
   return { isEdge: false, sq: 'sq ' + (isGroup ? archSq(n) : sqAt(n.st)), name: n.name,
     tx: isGroup ? 'tx-plain' : 'tx-' + n.st, word: isGroup ? countLine(c, n) : n.st === 'none' ? changeText(c, n, false) : words(c)[n.st] ?? '',
-    why: !isGroup && n.tasks.length ? '：' + n.tasks.length + ' 个任务计划改它 · ' + changeText(c, n, false) : '',
+    why: !isGroup && n.tasks.length ? '：' + joined([n.tasks.length + ' 个任务计划改它', changeText(c, n, false)]) : '',
     crumbs, agent: ownerOf(c, id), sem: semOf(c, n), rel, acts,
     deepenState: row && row.deepening ? '正在再深一层。' : null, deepenFailed: error !== '' ? error : null, close: close(nav) };
 }
@@ -276,8 +273,9 @@ export function edgeDetail(c: Ctx, nav: Nav, eid: string): DetailView | null {
   if (status) rel.push(grp('声明', { text: status }));
   if (e.kind === 'back' && e.inCycle) rel.push(grp('循环', { text: PE.scc[e.from]!.members.map((m) => c.map.node(m)!.name).join('、') + ' 互相引用（观测）' }));
   if (!e.decl) {
-    rel.push(grp('引用处数', { text: e.noCount ? nt : fmt(e.n) + ' 处引用' }));
-    rel.push(grp('来源文件', { text: nt }));
+    if (!e.noCount) rel.push(grp('引用处数', { text: fmt(e.n) + ' 处引用' }));
+    /* no public read of which files make the references: one quiet sentence, as a file's 引用 (W4, not 还没接通) */
+    rel.push(grp('来源文件', { text: '这里不列引用出自哪些文件' }));
   }
   const acts: DetailView['acts'] = [];
   if (A.kind !== 'folder' && A.kids.length) acts.push({ label: '进入 ' + A.name, off: false, go: () => nav.set({ aroot: A.id, view: 'sem', asel: A.id, hover: null, hoverE: null }) });

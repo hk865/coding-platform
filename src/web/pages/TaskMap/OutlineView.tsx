@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { scalePath, useUiScale } from '../../components/AppShell/index.js';
+import { InlineText } from '../../components/Text/index.js';
 import { flatOutline } from '../../maps/flat-outline.js';
 import { posMap, posOf, type NodePos } from '../../maps/positions.js';
 import type { MapRowOptions } from '../../maps/rows.js';
@@ -16,9 +17,10 @@ const ROW_END = 600;
 
 export type OutlineState = {
   sel: string | null; q: string; att: string | null; hover: string | null; relHover: string | null;
-  open: Readonly<Record<string, boolean>>; ofold: Readonly<Record<string, boolean>>; legend: boolean;
+  open: Readonly<Record<string, boolean>>; ofold: Readonly<Record<string, boolean>>;
 };
 export type OutlineProps = {
+  /** `note`: the state line above the rows (while replaying), or empty. */
   tree: TmTree; data: TaskMapData; card: Parameters<typeof taskCard>[0]; st: OutlineState; note: string;
   selRef(el: HTMLElement | null): void;
   on: {
@@ -127,9 +129,8 @@ export function OutlineView({ tree, data, card: cardCtx, st, note, selRef, on }:
     ? '之后加的工作：' + String(data.pendingSourceRequests) + ' 条请求等你确认' : '';
   return (
     <>
-      <p className="tm-note">{note}</p>
+      {note ? <p className="tm-note">{note}</p> : null}
       {pending ? <p className="tm-note"><button className="btn-text" type="button" onClick={on.pendingWork}>{pending}</button></p> : null}
-      {st.legend ? <OutlineLegend /> : null}
       <div className={'tree g-outline outline' + (flat.focus ? ' focus' : '')}>
         {flat.rows.map((r) => {
           const empty = r.kind !== 'fold' && r.node.st === 'empty' && r.node.kids.length === 0;
@@ -144,7 +145,7 @@ export function OutlineView({ tree, data, card: cardCtx, st, note, selRef, on }:
                 onFocus={r.kind === 'fold' ? undefined : () => on.hover(r.id)} onBlur={on.unhover}
                 aria-expanded={r.ex ?? undefined} title={r.title ?? undefined}>
                 <span className={r.kind === 'branch' ? 'nc' : r.nc}><span className={empty ? 'sq s-empty' : r.sq}></span></span>
-                <span className="tr-name">{r.name}</span>
+                {r.type === 'root' ? <InlineText text={r.name} className="tr-name" /> : <span className="tr-name">{r.name}</span>}
                 {r.kind !== 'branch' && r.why ? <span className="tr-why">{r.why}</span> : null}
                 {r.canOpen ? <svg className="ico xs tr-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"></path></svg> : null}
               </button>
@@ -160,19 +161,6 @@ export function OutlineView({ tree, data, card: cardCtx, st, note, selRef, on }:
         {card}
       </div>
     </>
-  );
-}
-
-function OutlineLegend() {
-  const sq = (s: string, w: string) => <span><span className={'sq z10 s-' + s}></span>{w}</span>;
-  return (
-    <div className="legend" aria-label="图例">
-      {sq('decide', '需要你决定')}{sq('failed', '失败')}{sq('blocked', '受阻')}{sq('running', '执行中')}{sq('verifying', '验证中')}{sq('waiting', '已暂停')}
-      {sq('claimable', '可领取')}{sq('satisfied', '已满足')}{sq('notyet', '待执行')}{sq('future', '未来意图')}{sq('deferred', '已延后')}
-      <span className="wide">还没开始的任务是空心的：待执行是虚线框，可领取是蓝框，未来意图是粗一点的灰框</span>
-      <span className="wide"><span className="sq z10 s-satisfied"></span><span className="sq z10 s-done-2"></span><span className="sq z10 s-done-1"></span><span className="sq z10 s-pending"></span>一组的格子：子项都看得见时，按已满足的比例由深到浅，一项都没满足是半填的灰格；收起时显示其中最紧急的状态</span>
-      <span className="wide">大纲按语义分组：目标、阶段、任务；依赖在 DAG 里。已取消、已替代的任务不画，在 DAG 下面计数。双击固定，最多 3 个</span>
-    </div>
   );
 }
 

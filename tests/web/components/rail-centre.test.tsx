@@ -26,8 +26,7 @@ function MainFrame({ openDecide, page }: { openDecide(): void; page: string }) {
   );
 }
 
-async function renderMain(page = 'main') {
-  const host = sceneHost(scene);
+async function renderMain(page = 'main', host = sceneHost(scene)) {
   const openDecide = vi.fn();
   const view = renderInApp(<MainFrame openDecide={openDecide} page={page} />, host.runtime(), '/main?goal=scene-goal');
   await screen.findByRole('navigation', { name: '项目、目标与工作线' });
@@ -42,7 +41,7 @@ beforeEach(() => {
 });
 
 describe('the left rail and the centre (layout 121-176)', () => {
-  it('收起左栏 makes the strip: the four counts from the rail’s own read, 需要你决定 warm, 设置 at the foot (catches a strip that reads again or a grey decide count)', async () => {
+  it('收起左栏 makes the strip: counts from the rail’s own read, only what waits for you and what is new (polish 121-178 第 5 包, user 12-03: Goal 1’s cards and 场景线 waiting, warm; the unread notice grey), the totals in the hints; 设置 at the foot (catches a strip that reads again, a grey decide count or a total as the count)', async () => {
     const { user, host, root, nav } = await renderMain();
     await within(nav()).findByRole('group', { name: '需要你处理' });
     const goals = nav().querySelectorAll('[data-sec="goals"] .row').length;
@@ -53,11 +52,28 @@ describe('the left rail and the centre (layout 121-176)', () => {
     expect(screen.getByRole('button', { name: '展开左栏' })).toHaveFocus();
     const strip = within(screen.getByRole('group', { name: '导航' }));
     expect(strip.getAllByRole('button').map((icon) => icon.getAttribute('aria-label')))
-      .toEqual(['需要你决定 5', '请知悉 1', '目标 ' + String(goals), '工作线 3']);
-    expect(strip.getByRole('button', { name: '需要你决定 5' }).querySelector('.strip-n')).toHaveClass('is-warm');
-    expect(strip.getByRole('button', { name: '请知悉 1' }).querySelector('.strip-n')).not.toHaveClass('is-warm');
+      .toEqual(['需要你决定 5', '请知悉 1', '目标，1 个有要你决定的事', '工作线，1 条等你决定']);
+    expect(strip.getAllByRole('button').map((icon) => icon.querySelector('.strip-n')?.className))
+      .toEqual(['strip-n is-warm', 'strip-n', 'strip-n is-warm', 'strip-n is-warm']);
+    act(() => strip.getByRole('button', { name: /^工作线/ }).focus());
+    expect(screen.getByRole('tooltip')).toHaveTextContent('工作线：3 条，1 条等你决定。点一下展开左栏');
+    act(() => strip.getByRole('button', { name: /^目标/ }).focus());
+    expect(screen.getByRole('tooltip')).toHaveTextContent('目标：' + String(goals) + ' 个，1 个有要你决定的事。点一下展开左栏');
     expect(within(nav()).getByRole('link', { name: '设置' })).toHaveAttribute('href', expect.stringContaining('/settings'));
     expect(host.calls).toHaveLength(reads);
+  });
+
+  it('a queue with a card source unread warms only the Goal that has cards: the other five say 暂时读不到 in grey, the strip still counts one Goal (review C2; catches a lower bound taken for a waiting card)', async () => {
+    const partial = sceneHost({ reply: (route, input, body) => {
+      const answer = scene.reply(route, input, body) as { value: object };
+      return route !== 'decisions/queue' ? answer : { ...answer, value: { ...answer.value, capabilities: [{ source: 'candidate', availability: 'read_failed' }] } };
+    } });
+    const { user, nav } = await renderMain('main', partial);
+    await within(nav()).findByRole('group', { name: '需要你处理' });
+    expect([...nav().querySelectorAll('[data-sec="goals"] .row-meta')].map((meta) => [meta.textContent, meta.classList.contains('is-warm')]))
+      .toEqual([['至少 5', true], ...Array(5).fill(['暂时读不到', false])]);
+    await user.click(screen.getByRole('button', { name: '收起左栏' }));
+    expect(screen.getByRole('button', { name: '目标，1 个有要你决定的事' }).querySelector('.strip-n')).toHaveTextContent('1');
   });
 
   it('a strip icon does what its row does: 需要你决定 opens the first card; 目标 opens the rail on the current Goal (catches an icon that only expands)', async () => {
@@ -117,6 +133,17 @@ describe('the left rail and the centre (layout 121-176)', () => {
     await user.keyboard('{Home}');
     expect(divider).toHaveAttribute('aria-valuenow', '728');
     expect(root()).not.toHaveClass('has-centre-w');
+  });
+
+  it('a centre never dragged is the reading column and its margins (polish 121-178 第 5 包): a 30rem column makes it 480 + 88 = 568 at 1440, the panel takes the rest; Home goes back to that (catches the old 728)', async () => {
+    window.localStorage.setItem('workbench.readWidth', '30');
+    const { user, root } = await renderMain();
+    const divider = centreDivider();
+    expect(divider).toHaveAttribute('aria-valuenow', '568');
+    expect(root().style.getPropertyValue('--read-w')).toBe('30rem');
+    act(() => divider.focus());
+    await user.keyboard('{ArrowRight}{Home}');
+    expect(divider).toHaveAttribute('aria-valuenow', '568');
   });
 
   it('dragged below 360 the conversation folds into the strip, even from a hidden rail, with its new rows and cards; a click brings it back at its width (catches a fold that loses the width)', async () => {

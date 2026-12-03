@@ -43,6 +43,14 @@ export type StepRow = {
 const DIFF_META = /^\+\d+ −\d+$/;
 
 /**
+ * A step's object (`.step-obj`): a path and a command are in the mono face, kit `.mono` (polish.md “文字件”: 命令、检查、
+ * 路径用等宽字); a path keeps one line in the line view (`is-path`). The Run block, the chain's steps and the member
+ * page's changed files all take it from here; the chain's 轨迹 puts a command's part of its summary in `.mono` too.
+ */
+export const stepObjClassOf = (step: { path: boolean; ic?: string | undefined }): string =>
+  'step-obj' + (step.path ? ' is-path mono' : step.ic === 'cmd' ? ' mono' : '');
+
+/**
  * `lvSteps`: the rows of one block. A live step without its own meta says 进行中 while the Run is live and 停在安全点
  * once it is not; the running command's own meta (A8, 正在跑，已 N 分钟) wins over both.
  */
@@ -60,7 +68,7 @@ export function stepRowsOf(view: MainRunSteps, live: boolean, showThink: boolean
       key: String(view.positions[index] ?? index),
       cls: 'step' + (step.fail ? ' is-fail' : ''),
       ic: step.ic, verb: step.verb, obj: step.obj,
-      objCls: 'step-obj' + (step.path ? ' is-path' : ''),
+      objCls: stepObjClassOf(step),
       link: step.path && step.ic === 'file' && step.verb === '读取',
       meta: diff === null ? meta : '',
       diff: diff === null ? null : { add: diff[0] ?? '', del: diff[1] ?? '' },

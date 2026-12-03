@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { RAIL_KEYS, useRailShell, type RailShell } from '../AppShell/index.js';
+import { useRailShell, type RailShell } from '../AppShell/index.js';
 import { Button } from '../Button/index.js';
 import { Icon } from '../Icon/index.js';
 import type { RailView } from './rail-view.js';
@@ -65,8 +65,8 @@ export function Rail({ project, view, settingsTo }: RailProps) {
     <>
       <RailProject name={project}>
         {shell !== null ? (
-          <Button kind="icon" size="sm" icon="railHide" className="rail-toggle" aria-label="收起左栏"
-            title={'收起成图标边条（' + RAIL_KEYS + ' 在展开、图标边条、隐藏之间切换）'} onClick={() => shell.setMode('strip')} />
+          <Button kind="icon" size="sm" icon="railHide" className="rail-toggle" aria-label="收起左栏" title="收起成图标边条"
+            keys="rail" onClick={() => shell.setMode('strip')} />
         ) : null}
       </RailProject>
       {shell?.folded ? <FoldedRow folded={shell.folded} /> : null}

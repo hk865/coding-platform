@@ -26,10 +26,14 @@ export function FoldRow({ row, open, onToggle, onAct, busy = false, failed = '' 
   const shown = row.opens !== 'card' && open;
   const toggleOff = row.opens === 'card' && !row.openable;
   const acts = row.acts ?? [];
+  /* the one row that waits for you stands out (polish 121-178 第 5 包, review WI-4): the warm 需要你决定 icon and words;
+     notices, closed and answered cards stay quiet, each with its own icon (the rail's and the strip's) */
+  const waits = row.opens === 'card';
   return (
     <>
-      <div className="plan-line">
-        <Icon name="checklist" size="sm" />
+      <div className={'plan-line' + (waits ? ' is-waits' : '')}>
+        <Icon name={row.kind === 'notice' ? 'notice' : 'decide'} size="sm" />
+        {waits ? <span className="fold-mark">要你决定</span> : null}
         <span>{row.parts === undefined ? row.text : <TextParts parts={row.parts} />}</span>
         {row.openable || row.opens === 'card' ? (
           <Button kind="text" busy={toggleOff} aria-expanded={shown} onClick={onToggle}

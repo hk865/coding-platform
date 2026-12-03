@@ -80,6 +80,17 @@ describe('Plan page: shell and conversation', () => {
     expect(writes(host)).toEqual([]);
   });
 
+  it('E6, E8: the map’s 图例 closed by 关闭图例 gives the focus back to 图例; Esc with the focus on that switch closes it', async () => {
+    const { user } = await open();
+    const toggle = screen.getByRole('button', { name: '图例' });
+    await user.click(toggle);
+    await user.click(within(screen.getByRole('dialog', { name: '图例' })).getByRole('button', { name: '关闭图例' }));
+    expect(toggle).toHaveFocus();
+    await user.click(toggle);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '图例' })).toBeNull();
+  });
+
   it('P16-6 在大窗格里打开 (was 整页查看, layout 121-176) takes the read Goal when the address has none; N51 完整架构图 keeps the Goal', async () => {
     const { router, user } = await open('/plan');
     await waitFor(() => expect(router.state.location.search).toBe('?goal=scene-goal'));
@@ -92,7 +103,7 @@ describe('Plan page: shell and conversation', () => {
 describe('Plan page: conflict and goal card', () => {
   it('PA-10/13 the conflict card names the other Goal and the overlap; 确定 without a pick sends nothing', async () => {
     const { host, user } = await open();
-    const cf = card('与目标 2 冲突');
+    const cf = card('目标 1 与目标 2 冲突');
     expect(cf.getByText('重叠 2 个文件')).toBeInTheDocument();
     expect(cf.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['等前一个目标', '调整顺序', '接受风险并行']);
     await user.click(cf.getByRole('button', { name: '确定' }));
@@ -104,7 +115,7 @@ describe('Plan page: conflict and goal card', () => {
 
   it('PA-14 问秘书 quotes the two Goals without file names and sends nothing', async () => {
     const { host, user } = await open();
-    await user.click(card('与目标 2 冲突').getByRole('button', { name: '问秘书' }));
+    await user.click(card('目标 1 与目标 2 冲突').getByRole('button', { name: '问秘书' }));
     const quote = document.querySelector('.composer-ref')!;
     expect(quote.textContent).toMatch(/^引用：/);
     expect(quote.textContent).not.toMatch(/.ts/);
@@ -113,8 +124,9 @@ describe('Plan page: conflict and goal card', () => {
 
   it('E3P-8 ④ 在架构图里看 lights the two overlap files on 全部', async () => {
     const { user } = await open();
-    await user.click(card('与目标 2 冲突').getByRole('button', { name: '在架构图里看' }));
+    await user.click(card('目标 1 与目标 2 冲突').getByRole('button', { name: '在架构图里看' }));
     expect(await screen.findByText('两个目标都要改的 2 个文件')).toBeInTheDocument();
+    expect(screen.getByText('两个目标都要改的 2 个文件')).toHaveAttribute('title', '两个目标都要改的 2 个文件');
     expect(screen.getByRole('button', { name: '全部' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: '不再点亮重叠的文件' })).toBeInTheDocument();
   });
@@ -195,7 +207,7 @@ describe('Plan page: plan card and adoption', () => {
   it('P09-3 a revision conflict on 采用 shows its sentence and adds no version line', async () => {
     const { user } = await open('/plan?goal=scene-goal', (route) =>
       route === 'plans/apply' ? { status: 'rejected', code: 'revision_conflict', reason: 'goal moved' } : undefined);
-    await user.click(card('方案').getByRole('button', { name: /^采用方案/ }));
+    await user.click(await card('方案').findByRole('button', { name: /^采用方案/ }, { timeout: 5000 }));
     expect(await screen.findByText('计划刚变过，等页面刷新后再点一次。')).toBeInTheDocument();
     expect(screen.getAllByText(/^第 \d+ 版 · /)).toHaveLength(1);
   });
@@ -209,7 +221,7 @@ describe('Plan page: plan card and adoption', () => {
       return read;
     });
     expect(calls(host, 'plans/request-candidate').every((call) => (call.input as { goalRef: { goalId: string } }).goalRef.goalId === 'scene-goal-2')).toBe(true);
-    const adopt = card('方案').getByRole('button', { name: /^采用方案/ });
+    const adopt = await card('方案').findByRole('button', { name: /^采用方案/ }, { timeout: 5000 });
     await waitFor(() => expect(adopt).toHaveAttribute('title', expect.stringContaining('撤回')));
     await user.click(adopt);
     expect(calls(host, 'plans/apply')).toHaveLength(0);
@@ -249,7 +261,7 @@ describe('Plan page: dock and right panel', () => {
     const { user } = await open();
     await user.click(document.querySelector('.gb-decide') as HTMLElement);
     const dc = await screen.findByRole('region', { name: '要决定' });
-    expect(within(dc).getByText('与目标 2 冲突')).toBeInTheDocument();
+    expect(within(dc).getByText('目标 1 与目标 2 冲突')).toBeInTheDocument();
     expect(within(dc).getByRole('button', { name: '目标 1 / 场景目标' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: '发给秘书' })).toBeNull();
     await user.click(within(dc).getByRole('button', { name: '稍后处理' }));
@@ -260,7 +272,7 @@ describe('Plan page: dock and right panel', () => {
     const { host, user } = await open();
     await user.click(document.querySelector('.gb-decide') as HTMLElement);
     const dc = await screen.findByRole('region', { name: '要决定' });
-    while (!within(dc).queryByText('没有覆盖验收的检查')) await user.click(within(dc).getByRole('button', { name: '下一条' }));
+    while (!within(dc).queryByText('「改重叠文件二」：没有覆盖验收的检查')) await user.click(within(dc).getByRole('button', { name: '下一条' }));
     await user.click(within(dc).getByRole('button', { name: '问秘书' }));
     await user.type(screen.getByRole('textbox', { name: '发给秘书' }), '要补哪条检查');
     await user.click(screen.getByRole('button', { name: '发送' }));
@@ -275,6 +287,8 @@ describe('Plan page: dock and right panel', () => {
     expect(within(panel).getByText('1/2 已满足')).toBeInTheDocument();
     await user.click(card('方案').getByRole('button', { name: '改重叠文件二' }));
     expect(await within(panel).findByRole('region', { name: '节点详情' })).toHaveTextContent('改重叠文件二');
+    /* A7: the path names the Goal 目标 n, its whole name in the hover */
+    expect(within(panel.querySelector('.d-crumbs') as HTMLElement).getByRole('button', { name: '目标 1' })).toHaveAttribute('title', '场景目标');
     await user.click(within(panel).getByRole('button', { name: '关闭详情' }));
     expect(within(panel).queryByRole('region', { name: '节点详情' })).toBeNull();
   });

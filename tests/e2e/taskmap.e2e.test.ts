@@ -31,6 +31,8 @@ describe('the task map on a real Host', () => {
     const response = await page.goto(`${host.base}/workbench/tasks`);
     expect(response?.status()).toBe(200);
     await page.locator('[data-page="tasks"] .tm-bar').waitFor();
+    /* the big pane is 640 at 1280: its side starts folded beside the 360 canvas (polish 121-178 package 3) */
+    await page.getByRole('button', { name: '展开侧栏' }).click();
     await page.getByRole('region', { name: '竖条所在时刻在进行的任务' }).waitFor();
     await page.locator('.tm-canvas .tm-empty, .tm-canvas .dg').first().waitFor();
     const text = await page.locator('#root').innerText();

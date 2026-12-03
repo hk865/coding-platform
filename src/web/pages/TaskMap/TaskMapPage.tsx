@@ -7,14 +7,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useRereadError, useStreamStatus } from '../../api/hooks.js';
-import { uiScale, useRootFontSize, useTheme } from '../../components/AppShell/index.js';
+import { useFolded, useRootFontSize, useTheme, useUiScale } from '../../components/AppShell/index.js';
 import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
+import { MapSide } from '../../components/MapFrame/index.js';
+import { MapLegend } from '../../components/MapLegend/index.js';
+import { useBoxSize } from '../../components/SplitHandle/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
-import { ThemeToggle } from '../../components/ThemeToggle/index.js';
 import { connectionNoteText } from '../../components/status/ConnectionNote.js';
 import { decideHrefOf, hrefOf, lineQueryOf } from '../../hrefs.js';
 import { calendarActs } from '../../maps/calendar.js';
-import { dagGraph, dagLayout } from '../../maps/dag.js';
+import { dagGraph, dagLayout, type Layout } from '../../maps/dag.js';
 import { findUnder, crumbsOf } from '../../maps/tree.js';
 import { dateOf, dayOf, dayStart, minuteOf, timeText } from '../../maps/time.js';
 import {
@@ -26,6 +28,7 @@ import { useTaskMapActions } from './actions.js';
 import { DagView } from './DagView.js';
 import { detailView, type DetailAct, type DetailState } from './detail.js';
 import { FindBar, type AttnItem } from './FindBar.js';
+import { taskMapLegendOf } from './legend.js';
 import { critPath, goalLabel, groupSq, nowList, sqAt, statesAt, taskIdOf, taskModel, wordOf } from './model.js';
 import { NowList } from './NowList.js';
 import { OutlineView } from './OutlineView.js';
@@ -49,6 +52,15 @@ type TmState = DetailState & {
 type Patch = Partial<TmState> | ((s: TmState) => Partial<TmState>);
 
 const VIEWS: readonly View[] = ['dag', 'outline', 'lanes'];
+/** Each view's tool row over its map: the legend hangs under it, over the map (D9). */
+const LEGEND_UNDER: Record<View, string> = { dag: '.dg-tools', outline: '.tm-tools', lanes: '.wl-tools' };
+/** The wider name caps the DAG tries, widest first (13px design px; the narrowest, 112, is 7rem): a big canvas shows
+ * long names whole (D7). */
+const NAME_CAPS = [480, 360, 240, 208, 176, 144];
+/** The DAG's scroll box padding (1.5rem each side) and a scrollbar, in design px. */
+const DAG_PAD = 60;
+/** The side's width before a drag, 13px px: 380, or 280 in a pane of 944 or less (`MapSide` writes it; the CSS clamps). */
+const sideOf = (pane: number) => (pane <= 944 ? 280 : 380);
 const withBusy = (m: Busy, id: string, on: boolean): Busy => { const n = { ...m }; if (on) n[id] = true; else delete n[id]; return n; };
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
@@ -82,23 +94,33 @@ export function TaskMapPage() {
   const dispFocus = useConfirmFocus();
   const frozen = useRef<Frozen>(null);
   const replayAsked = useRef(false);
-  const laneScroll = useRef(0);
   const canvasRef = useRef<HTMLElement | null>(null);
   const dagScrollRef = useRef<HTMLDivElement | null>(null);
   const selEl = useRef<HTMLElement | null>(null);
   const shown = useRef<string | null>(null);
 
-  /* ruling 4: the view and the selected Task go into the address (replace) */
+  /* ruling 4: the view and the selected Task go into the address (replace). When the address itself turns to another
+     Task (a jump from the conversation beside the big pane, P3b ①), that Task is selected instead. One effect decides
+     which way: two would undo each other's writes. */
+  const seen = useRef(params);
   useEffect(() => {
+    const asked = params.get('task');
     const task = s.sel?.startsWith('task:') ? taskIdOf(s.sel) : null;
-    if (params.get('view') === (s.view === 'dag' ? null : s.view) && params.get('task') === task) return;
+    const moved = params !== seen.current;
+    seen.current = params;
+    if (moved && asked !== task) {
+      set({ sel: asked === null ? null : 'task:' + asked, dHover: null, eHover: null, relHover: null, hover: null });
+      readMore({ detailTaskId: asked });
+      return;
+    }
+    if (params.get('view') === (s.view === 'dag' ? null : s.view) && asked === task) return;
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       if (s.view === 'dag') next.delete('view'); else next.set('view', s.view);
       if (task === null) next.delete('task'); else next.set('task', task);
       return next;
     }, { replace: true });
-  }, [s.view, s.sel, params, setParams]);
+  }, [s.view, s.sel, params, setParams, set, readMore]);
   /* another node withdraws the confirm cards (its own failure lines stay) and folds 更多 */
   const lastSel = useRef(s.sel);
   useEffect(() => {
@@ -142,7 +164,7 @@ export function TaskMapPage() {
         ))}
       </div>
       <button className={'seg-btn' + (s.legend ? ' is-on' : '')} type="button" onClick={() => set((p) => ({ legend: !p.legend }))} aria-pressed={s.legend}>图例</button>
-      <ThemeToggle />
+      {s.legend ? <MapLegend body={taskMapLegendOf(s.view)} within="[data-page]" under={LEGEND_UNDER[s.view]} onClose={() => set({ legend: false })} /> : null}
     </PageBar>
   );
 
@@ -160,24 +182,24 @@ export function TaskMapPage() {
               {reads.status === 'error' ? <button className="btn-text" type="button" onClick={reads.retry}>重试</button> : null}
             </div>
           </section>
-          <aside className="tm-side" aria-label="竖条所在时刻与详情">
+          <MapSide map="tasks" label="竖条所在时刻与详情" className="tm-side" pick={null} defaultOf={sideOf}>
             <section className="dg-now is-folded" aria-label="竖条所在时刻在进行的任务">
               <div className="dg-now-head"><span className="dg-now-t">现在</span><span></span><span className="sp"></span></div>
             </section>
-          </aside>
+          </MapSide>
         </div>
       </div>
     );
   }
   return <ReadyPage {...{ data, s, set, readMore, actions, navigate, staleText, stopFocus, dispFocus, frozen, replayAsked,
-    laneScroll, canvasRef, dagScrollRef, selEl, rootCls, bar, backHref }} />;
+    canvasRef, dagScrollRef, selEl, rootCls, bar, backHref }} />;
 }
 
 type ReadyProps = {
   data: TaskMapData; s: TmState; set(p: Patch): void; readMore(d: Partial<TaskMapDemand>): void;
   actions: ReturnType<typeof useTaskMapActions>; navigate: ReturnType<typeof useNavigate>; staleText: string | null;
   stopFocus: ReturnType<typeof useConfirmFocus>; dispFocus: ReturnType<typeof useConfirmFocus>;
-  frozen: { current: Frozen }; replayAsked: { current: boolean }; laneScroll: { current: number };
+  frozen: { current: Frozen }; replayAsked: { current: boolean };
   canvasRef: { current: HTMLElement | null }; dagScrollRef: { current: HTMLDivElement | null }; selEl: { current: HTMLElement | null };
   rootCls: string; bar(why: string, hasGoal: boolean, ready: boolean): ReactNode; backHref: string;
 };
@@ -185,11 +207,22 @@ type ReadyProps = {
 function ReadyPage(p: ReadyProps) {
   const { data, s, set, readMore, actions, navigate } = p;
   const tree = useMemo(() => taskModel(data), [data]);
+  /* the track folded to its line stays folded on the next visit (W1) */
+  const [trackOff, setTrackOff] = useFolded('dagTrack');
   const time = (data.time ?? null) as TrackTime | null;
   const M = useMemo(() => trackModel(time), [time]);
   const G = useMemo(() => dagGraph(data.dag, (id) => tree.byId.has(id)), [data.dag, tree]);
   const pull = useMemo(() => { const gate = data.tasks.find((t) => t.gate && (t.scopeKind === 'goal' || !t.stageId)); return gate ? 'task:' + gate.id : null; }, [data.tasks]);
-  const lay = useMemo(() => dagLayout(G, (id) => tree.byId.get(id)?.name ?? '', pull), [G, tree, pull]);
+  /* the names widen while the DAG still fits the canvas (polish 121-178 package 3, M13): the widest cap that fits, each
+     cap laid out once; before a measure (and in a narrow canvas) the old 112 */
+  const scale = useUiScale();
+  const [canvasBox, watchCanvas] = useBoxSize();
+  const layouts = useMemo(() => new Map<number, Layout>(), [G, tree, pull]);
+  const layoutAt = (cap: number) => layouts.get(cap) ?? layouts.set(cap, dagLayout(G, (id) => tree.byId.get(id)?.name ?? '', pull, cap)).get(cap)!;
+  const room = canvasBox === null ? 0 : canvasBox.w / scale - DAG_PAD;
+  const nameCap = layoutAt(112).width > room ? 112 : NAME_CAPS.find((cap) => layoutAt(cap).width <= room) ?? 112;
+  const lay = layoutAt(nameCap);
+  const canvasRef = useCallback((el: HTMLElement | null) => { p.canvasRef.current = el; return watchCanvas(el); }, [p.canvasRef, watchCanvas]);
   const N = useMemo(() => statesAt(tree, data, M, null), [tree, data, M]);
   const S = useMemo(() => (s.t === null ? N : statesAt(tree, data, M, s.t)), [tree, data, M, s.t, N]);
   const WL = useMemo(() => workLines(time, M, tree.std), [time, M, tree]);
@@ -407,10 +440,11 @@ function ReadyPage(p: ReadyProps) {
   const full = view === 'lanes';
   const track = view !== 'outline' ? (
     <Track full={full} tree={tree} time={time} M={M} WL={WL} U={U} S={S} acts={acts} Wn={Wn} Cal={Cal} long={long} day={day} cell={cell} tCur={tCur}
-      unsched={unsched} calTasks={calTasks} frozen={frozen} scrollTop={p.laneScroll.current}
+      unsched={unsched} calTasks={calTasks} frozen={frozen}
       canBackfill={S.live && !!time?.calendar?.canBackfill}
+      fold={full ? undefined : { off: trackOff, toggle: () => { setTrackOff(!trackOff); set({ wHover: null }); } }}
       st={{ wlBy: s.wlBy, wlWin: s.wlWin, wlCell: s.wlCell, wlDay: s.wlDay, wlClosed: s.wlClosed, wlArch: s.wlArch, wlAttn: s.wlAttn, wlSort: s.wlSort,
-        wlSel: s.wlSel, wHover: s.wHover, sel: s.sel, relHover: s.relHover, legend: s.legend, backfillBusy: s.backfillBusy, backfillError: s.backfillError, pinError: s.pinError }}
+        wlSel: s.wlSel, wHover: s.wHover, sel: s.sel, relHover: s.relHover, backfillBusy: s.backfillBusy, backfillError: s.backfillError, pinError: s.pinError }}
       on={{
         by: (k) => set({ wlBy: k, wHover: null }),
         win: (x) => {
@@ -429,11 +463,7 @@ function ReadyPage(p: ReadyProps) {
           readMore({ hourDay: k });
           set({ wlDay: k, wlCell: null, wHover: null, t: clampFor('all', null, k) });
         },
-        hover: (key, event) => {
-          /* the lane list's scroll, in the 13px design's px like the card's place it shifts */
-          if (key.startsWith('b:') && event) { const sc = event.currentTarget.closest('.wl-scroll'); p.laneScroll.current = sc ? sc.scrollTop / uiScale() : 0; }
-          set((prev) => (prev.wHover === key ? {} : { wHover: key }));
-        },
+        hover: (key) => set((prev) => (prev.wHover === key ? {} : { wHover: key })),
         unhover: () => set((prev) => (prev.wHover ? { wHover: null } : {})),
         toggleGroup: (gk) => set((prev) => ({ wlClosed: { ...prev.wlClosed, [gk]: !prev.wlClosed[gk] }, wHover: null })),
         toggleArch: () => { const open = !s.wlArch; set({ wlArch: open, wHover: null }); readMore({ track: true, archive: open || replayAsked.current }); },
@@ -465,7 +495,7 @@ function ReadyPage(p: ReadyProps) {
     <div className={p.rootCls} data-page="tasks">
       {p.bar(barWhy, true, true)}
       <div className="tm-body">
-        <section className={'tm-canvas' + (view === 'dag' ? ' is-dag' : '')} ref={(el) => { p.canvasRef.current = el; }}
+        <section className={'tm-canvas' + (view === 'dag' ? ' is-dag' : '')} ref={canvasRef}
           aria-label={view === 'dag' ? '任务 DAG 和工作线' : view === 'outline' ? '任务大纲' : '工作线轨道和活动日历'}>
           {view !== 'lanes' ? (
             <FindBar q={s.q} note={qNote} clearLabel={q || att ? (att && !q ? '不再标出' : '清除查找') : null}
@@ -474,8 +504,8 @@ function ReadyPage(p: ReadyProps) {
               on={{ q: (text) => set({ q: text, att: null, dHover: null }), enter: () => { if (q && hits.length) go.sel(hits[0]!); }, clear: clearAll, pick: (id) => go.sel(id) }} />
           ) : null}
           {view === 'dag' ? (
-            <DagView tree={tree} data={data} G={G} lay={lay} S={S} card={cardCtx} crit={critPath(tree, data, S)} marked={marked}
-              st={s} selRef={selRef} scrollRef={p.dagScrollRef}
+            <DagView tree={tree} data={data} G={G} lay={lay} nameCap={nameCap} S={S} card={cardCtx} crit={critPath(tree, data, S)} marked={marked}
+              st={s} selRef={selRef} scrollRef={p.dagScrollRef} track={track} trackFolded={trackOff}
               on={{
                 pick: (id) => (s.sel === id ? go.unsel({ sel: null, dHover: null, eHover: null, relHover: null }) : go.sel(id)),
                 pin: (id) => pinIt(id),
@@ -490,7 +520,7 @@ function ReadyPage(p: ReadyProps) {
           ) : null}
           {view === 'outline' ? (
             <OutlineView tree={tree} data={data} card={cardCtx} st={s} selRef={selRef}
-              note={S.live ? '大纲按语义分组（目标、阶段、任务），状态是现在的。' : '大纲按语义分组（目标、阶段、任务），状态是现在的；回放只在 DAG 和轨道里，竖条在 ' + timeText(S.t) + '。'}
+              note={S.live ? '' : '大纲的状态是现在的；回放只在 DAG 和轨道里，竖条在 ' + timeText(S.t) + '。'}
               on={{
                 pick: (r) => {
                   if (!r.canOpen) {
@@ -513,22 +543,18 @@ function ReadyPage(p: ReadyProps) {
                 pendingWork: () => { void navigate(hrefOf('plan', { goal: data.goal.id })); },
               }} />
           ) : null}
-          {track}
+          {view === 'lanes' ? track : null}
         </section>
-        <aside className="tm-side" aria-label="竖条所在时刻与详情">
+        <MapSide map="tasks" label="竖条所在时刻与详情" className="tm-side" pick={detId} defaultOf={sideOf}>
           <NowList now={now} replay={!S.live} onBack={backToNow} onFold={() => set((prev) => ({ nowOpen: !prev.nowOpen }))}
             onPick={(id) => (s.sel === id ? go.unsel({ sel: null }) : go.sel(id))} />
           {det && onDetail ? (
             <TaskDetail det={det} pins={pinRows} pinned={pinned} moreOpen={s.moreOpen} mainHref={p.backHref} dispNote={s.dispNote}
               openerKey={s.openerKey} stopFocus={p.stopFocus} dispFocus={p.dispFocus} on={onDetail} />
           ) : (
-            <div className="tm-empty">
-              <p>点一个任务：详情显示在这里，包括它在当前架构里涉及哪些节点（计划要改、实际改过），以及哪些工作线执行过、咨询过或检查过它。</p>
-              <p>悬停或用键盘聚焦任意节点，旁边先出一张信息卡：状态和原因、归属、负责的工作线、语义。双击固定，最多 3 个；固定的节点在这里随时切回。</p>
-              <p>拖动轨道上的竖条（或聚焦后用方向键）：任务图显示那个时刻每个任务的状态，上面列出那时在进行的任务。</p>
-            </div>
+            <p className="tm-empty">点一个任务看详情</p>
           )}
-        </aside>
+        </MapSide>
       </div>
     </div>
   );

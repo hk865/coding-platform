@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { keyIs } from '../Help/keys.js';
 import { Icon } from '../Icon/index.js';
+import { Tip } from '../Tip/index.js';
 import {
   ComposerQuote, ComposerRef, ComposerTo, type ComposerQuoteProps, type ComposerRefProps, type ComposerToProps,
 } from './ComposerParts.js';
@@ -42,14 +44,22 @@ export function Composer({ id, label, placeholder, draft, onDraft, modeRow, to, 
       {reference ? <ComposerRef {...reference} /> : null}
       {quotes.map(({ key, ...quote }) => <ComposerQuote key={key} {...quote} />)}
       <label className="sr-only" htmlFor={id}>{label}</label>
-      <textarea id={id} rows={2} placeholder={placeholder} value={draft} onChange={(event) => onDraft(event.target.value)}></textarea>
+      <textarea id={id} rows={2} placeholder={placeholder} value={draft} onChange={(event) => onDraft(event.target.value)}
+        onKeyDown={(event) => {
+          /* Ctrl or ⌘ with Enter sends; Enter alone stays a new line (polish 121-178 第 5 包, ruling 16 reopened) */
+          if (!keyIs('send', event.nativeEvent)) return;
+          event.preventDefault();
+          if (!send.off) send.onSend();
+        }}></textarea>
       <div className="composer-foot">
         {notes.map((note, index) => <span className="to" key={index}>{note}</span>)}
         {alert ? <span className="tx-failed" role="alert">{alert}</span> : null}
-        <button className={'send' + (send.off ? ' is-off' : '')} type="button" aria-label={sendLabel} title={sendLabel}
-          aria-disabled={send.off} onClick={() => { if (!send.off) send.onSend(); }}>
-          <Icon name="send" size="sm" />
-        </button>
+        <Tip text={sendLabel} keys="send">
+          <button className={'send' + (send.off ? ' is-off' : '')} type="button" aria-label={sendLabel}
+            aria-disabled={send.off} onClick={() => { if (!send.off) send.onSend(); }}>
+            <Icon name="send" size="sm" />
+          </button>
+        </Tip>
       </div>
     </div>
   );

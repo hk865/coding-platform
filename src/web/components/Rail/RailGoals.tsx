@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { Icon } from '../Icon/index.js';
 import type { RailGoalRow, RailGoalsView } from './rail-view.js';
 import { InlineText } from '../Text/index.js';
 import { RailRowControl } from './RailTarget.js';
@@ -13,7 +14,8 @@ function GoalRowContent({ row }: { row: RailGoalRow }): ReactNode {
         <InlineText text={row.name} className="row-name" />
         {row.subs.map((sub, index) => <span className="row-sub" key={index}>{sub}</span>)}
       </span>
-      {row.count !== null ? <span className="row-meta" title="需要你决定">{row.count}</span> : null}
+      {/* what waits for you is warm (polish 121-178 第 5 包, review WI-4) */}
+      {row.count !== null ? <span className={'row-meta' + (row.waits ? ' is-warm' : '')} title={'需要你决定：' + row.count}>{row.count}</span> : null}
       <span className={row.square} aria-hidden="true"></span>
     </>
   );
@@ -25,7 +27,7 @@ export function RailGoals({ rows, reorderTo }: RailGoalsView) {
   return (
     <div className="rail-sec" data-sec="goals">
       <div className="rail-label">
-        <span>目标</span>
+        <span><Icon name="goal" size="xs" />目标</span>
         {reorderTo !== null ? <Link className="btn-text plink" to={reorderTo} title="目标顺序与冲突：调整先后、看重叠的文件">调整顺序</Link> : null}
       </div>
       {rows.map((row) => {

@@ -3,8 +3,8 @@
  * notices ending in long ids, an architecture with no 业务 module. At 1024×600, 1280×768, 1440×900, 1920×1080 and
  * 2560×1440, each at 字号 13 and 10, and at 900×700 (one column) and 1280×600 (the big pane stacked in a short window):
  * the page never scrolls sideways; every control of the centre's head is where a click reaches it; an open decision
- * card's buttons can be brought into the window; the architecture's modules never overlap; the DAG's scroll box shows
- * at least 24px (only the box: whether a node in it can be clicked is not measured; package 3 measures that).
+ * card's buttons can be brought into the window; the architecture's modules never overlap; at least one DAG node is
+ * where a click reaches it (elementFromPoint at its middle hits the node; polish 121-178 package 3).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -36,7 +36,7 @@ describe('fixed breakpoints', () => {
 
     const decide = await open(longIds(longTitles(DECIDE)), '/decide?goal=ag2b-goal');
     await decide.getByRole('region', { name: '要决定' }).waitFor();
-    await decide.getByRole('button', { name: '详情' }).first().click();
+    /* polish 121-178 第 4 包: the 详情 is in the pane beside the page; in one column the card keeps it closed */
     const buttons = decide.locator('section.decision .dc-foot button');
     await buttons.last().scrollIntoViewIfNeeded();
     expect([await sideways(decide), await buttons.evaluateAll((els) => els.filter((el) => {
@@ -46,9 +46,11 @@ describe('fixed breakpoints', () => {
 
     const tasks = await open(TASKMAP, '/tasks?goal=g1');
     await tasks.locator('.dg-node').first().waitFor();
-    expect(await tasks.locator('.dg-scroll').evaluate((el) => {
-      const r = el.getBoundingClientRect(); return Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
-    })).toBeGreaterThanOrEqual(24);
+    expect(await tasks.locator('.dg-node').evaluateAll((els) => els.filter((el) => {
+      const r = el.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return at !== null && el.contains(at);
+    }).length)).toBeGreaterThan(0);
     await tasks.close();
 
     const arch = await open(withoutBusiness(ARCH), '/architecture');

@@ -69,5 +69,14 @@ describe('the project level’s layout', () => {
     expect(Object.keys(lay.pos)).toHaveLength(n);
     expect(numbersOf(lay).filter((v) => !Number.isFinite(v))).toEqual([]);
     expect(overlaps(lay)).toEqual([]);
+    /* polish 121-178 package 3: the catalog has no grouping, so no box is named after one platform's layers (外层, 核心模块, 共享) */
+    expect(lay.boxes.map((b) => b.name).filter((name) => name !== null)).toEqual([]);
+  });
+
+  it('A10: a line whose count is missing carries no count (not 还没接通); a counted one keeps its number', () => {
+    const lay = projectLayout([mod('a', 'core'), mod('b', 'core'), mod('c', 'core')],
+      [ref('a', 'c'), { from: 'b', to: 'c', kind: 'module_dependency' } as unknown as ArchRepoEdge]);
+    expect(Object.fromEntries(lay.paths.map((p) => [p.e.from + '>' + p.e.to, p.text]))).toEqual({ 'a>c': '2', 'b>c': '' });
+    expect(Object.keys(lay.labels)).toHaveLength(1);
   });
 });

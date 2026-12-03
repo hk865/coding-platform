@@ -1,27 +1,34 @@
 import { useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
-
-/** rail: the rail's width; centre: the centre's width, the panel takes the rest (the pages with a rail, layout
- * 121-176); panel: the panel's width (Goals, which has no rail); rest: the other panes' width beside the big pane;
- * stack: the big pane's height over the other panes, a horizontal line (↑ ↓; lead ruling 12-01); dock: the dock's
- * height under the conversation while a decision card is open, a horizontal line whose ↑ makes the dock taller
- * (polish 121-178 rule 3). */
-export type SplitSide = 'rail' | 'centre' | 'panel' | 'rest' | 'stack' | 'dock';
+import './split-handle.css';
 
 export type SplitHandleProps = {
-  side: SplitSide;
-  /** The width set by hand, or null for the CSS width of the window size. */
+  /** x: a line between two columns, measuring widths, moved with ← →; y: a line between two rows, measuring heights,
+   * moved with ↑ ↓ (the vertical keys act as the horizontal ones). */
+  axis: 'x' | 'y';
+  /** 1: the value is the size before the line (left of it, above it), so → (↓) makes it larger; −1: the size after it
+   * (the right panel, the dock under a conversation), so → (↓) makes it smaller. */
+  dir: 1 | -1;
+  /** The separator's name: what it adjusts. */
+  label: string;
+  /** The hover text: how to move it and what a double click does. */
+  title: string;
+  /** Where it sits (the shell's `for-rail`, `for-panel`…; a page's own class). */
+  className?: string | undefined;
+  /** The size set by hand, or null for the size the CSS gives. */
   value: number | null;
-  /** The shell's width as last measured (1440 until a divider is touched), in the page's real px. */
+  /** The parent's size along the axis as last measured, in the page's real px. */
   total: number;
   /** The 字号 scale: `value` and the range are the 13px design's px, a pointer moves real px. */
   scale: number;
-  /** The smallest and largest width for a shell this wide. */
+  /** The smallest and largest size for a parent this big. */
   range(total: number): readonly [number, number];
-  /** The CSS width for a shell this wide (what null means). */
+  /** The size the CSS gives for a parent this big (what null means). */
   defaultOf(total: number): number;
   onChange(value: number | null): void;
-  onMeasure(total: number): void;
-  onDragging(dragging: boolean): void;
+  /** The parent's size, measured with every pointer, key or focus event (a page that watches it itself leaves it out). */
+  onMeasure?: ((total: number) => void) | undefined;
+  /** A drag begins or ends (the shell's cursor over the whole frame). */
+  onDragging?: ((dragging: boolean) => void) | undefined;
   /** The centre's divider: below the smallest width the centre folds into the left strip (layout 121-176). */
   fold?: { off: boolean; set(off: boolean): void } | undefined;
   /** The divider beside the pane area: dragged (or → at the end) past the area's smallest width, the pane beside it
@@ -30,46 +37,47 @@ export type SplitHandleProps = {
   /** Nothing to move (with every pane folded): out of the tab order and unread; it keeps its pointer handlers, so a drag
    * that folded the last pane still ends here. */
   idle?: boolean | undefined;
+  /** One of the two edges of a column centred in its box (the reading column): a pointer move of d changes the width
+   * by 2d, outwards (the caller gives the start edge `dir` −1); the start edge is the pointer's only (the end edge takes
+   * the keys and is the one read out). */
+  half?: 'start' | 'end' | undefined;
+  /** The box measured: the parent by default; `main`, the centre, for an edge that sits on something narrower than the
+   * room it moves in (the reading column's edges, polish 121-178 第 5 包). */
+  within?: 'main' | undefined;
 };
 
 const clamp = (value: number, [min, max]: readonly [number, number]) => Math.round(Math.max(min, Math.min(max, value)));
 
-const LABEL: Record<SplitSide, string> = {
-  rail: '调整左栏宽度', centre: '调整中栏宽度', panel: '调整右栏宽度', rest: '调整大窗格旁窗格的宽度', stack: '调整大窗格和下面窗格的高度',
-  dock: '调整决定卡的高度',
-};
-const TITLE: Record<SplitSide, string> = {
-  rail: '拖动或用左右方向键调整宽度，双击恢复',
-  centre: '拖动或用左右方向键调整中栏宽度，拖到最窄以下收进左边条；双击恢复',
-  panel: '拖动或用左右方向键调整宽度，双击恢复',
-  rest: '拖动或用左右方向键调整宽度，双击恢复',
-  stack: '拖动或用上下方向键调整高度，下面的窗格拖到 160 以下收进右边条；双击恢复',
-  dock: '拖动或用上下方向键调整决定卡的高度，上面至少留三行；双击恢复',
-};
 /* the horizontal line's ↑ ↓ act as the vertical ones' ← → */
 const TURNED: Record<string, string> = { ArrowUp: 'ArrowLeft', ArrowDown: 'ArrowRight', ArrowLeft: '', ArrowRight: '' };
 
 /**
- * A divider of the split shell (kit.css §15.1, the boards' `axView` dividers, Main:6910-6945): drag it with the
- * primary button (the pointer is captured), or focus it and use ← → (16px, 64px with Shift), Home (back to the CSS
- * width), End (the largest width); a double click also goes back. ← and → move the divider, so on the right panel's
- * divider → makes the panel narrower. The shell's real width comes with every pointer, key or focus event.
- * The centre's divider folds the centre away when a drag (or ←) takes it below its smallest width, and keeps the
- * width it had when the drag began to come back to; dragging it out again past the smallest width, →, Home, End or a
- * double click bring it back. It is the same divider between the centre and the panel, so it keeps `for-panel`.
- * The `stack` line is the same divider turned: it measures heights, moves with ↑ ↓, and the shell's height is its total.
- * A drag or a key starts from the width drawn: a kept width beyond the range (a narrower window, another layout) is
- * drawn at the range's end.
+ * A divider (kit.css §15.1, the boards' `axView` dividers, Main:6910-6945), the same for the shell, the dock and the
+ * maps (polish 121-178 package 3): drag it with the primary button (the pointer is captured), or focus it and use ← →
+ * (16px, 64px with Shift), Home (back to the CSS size), End (the largest size); a double click also goes back. ← and →
+ * move the divider, so with `dir` −1 → makes the value smaller. The parent's real size comes with every pointer, key
+ * or focus event. The `y` line is the same divider turned: it measures heights and moves with ↑ ↓.
+ * A fold: a drag (or ←) below the smallest size folds the centre away and keeps the size it had when the drag began to
+ * come back to; dragging out again past the smallest size, →, Home, End or a double click bring it back.
+ * A drag or a key starts from the size drawn: a kept size beyond the range (a smaller parent, another layout) is drawn
+ * at the range's end.
+ * The reading column's edges (polish 121-178 第 5 包) sit on the column and measure the centre (`within: 'main'`);
+ * while the column is centred in a wider centre they are its two `half` edges.
  */
-export function SplitHandle({ side, value, total, scale, range, defaultOf, onChange, onMeasure, onDragging, fold, spill, idle }: SplitHandleProps) {
+export function SplitHandle({
+  axis, dir, label, title, className, value, total, scale, range, defaultOf, onChange, onMeasure, onDragging, fold, spill, idle,
+  half, within,
+}: SplitHandleProps) {
   const [drag, setDrag] = useState<{ x: number; width: number; total: number; value: number | null } | null>(null);
-  const dir = side === 'panel' || side === 'rest' || side === 'dock' ? -1 : 1;
-  const flat = side === 'stack' || side === 'dock';
+  /* a centred column's edge moves half the width's change */
+  const pull = half === undefined ? 1 : 2;
+  const quiet = idle || half === 'start';
+  const flat = axis === 'y';
   const at = (event: PointerEvent<HTMLDivElement>) => (flat ? event.clientY : event.clientX);
   const measure = (event: SyntheticEvent<HTMLElement>) => {
-    const box = event.currentTarget.parentElement;
+    const box = within === 'main' ? event.currentTarget.closest('main') : event.currentTarget.parentElement;
     const width = (flat ? box?.clientHeight : box?.clientWidth) || total;
-    if (width !== total) onMeasure(width);
+    if (width !== total) onMeasure?.(width);
     return width;
   };
   const down = (event: PointerEvent<HTMLDivElement>) => {
@@ -77,12 +85,12 @@ export function SplitHandle({ side, value, total, scale, range, defaultOf, onCha
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const width = measure(event);
     setDrag({ x: at(event), width: fold?.off ? 0 : clamp(value ?? defaultOf(width), range(width)), total: width, value });
-    onDragging(true);
+    onDragging?.(true);
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (drag === null) return;
     const limits = range(drag.total);
-    const next = drag.width + dir * (at(event) - drag.x) / scale;
+    const next = drag.width + dir * pull * (at(event) - drag.x) / scale;
     if (fold !== undefined && next < limits[0]) {
       if (!fold.off) {
         fold.set(true);
@@ -101,7 +109,7 @@ export function SplitHandle({ side, value, total, scale, range, defaultOf, onCha
   const up = () => {
     if (drag === null) return;
     setDrag(null);
-    onDragging(false);
+    onDragging?.(false);
   };
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
     const name = flat ? TURNED[event.key] ?? event.key : event.key;
@@ -135,17 +143,18 @@ export function SplitHandle({ side, value, total, scale, range, defaultOf, onCha
   const [min, max] = range(total);
   return (
     <div
-      className={'split-handle for-' + (side === 'centre' ? 'panel' : side) + (flat ? ' is-h' : '') + (idle ? ' is-idle' : '') + (drag ? ' is-drag' : '')}
+      className={'split-handle' + (className ? ' ' + className : '') + (flat ? ' is-h' : '') + (idle ? ' is-idle' : '')
+        + (half === 'start' ? ' is-start' : '') + (drag ? ' is-drag' : '')}
       role="separator"
       aria-orientation={flat ? 'horizontal' : 'vertical'}
-      aria-label={LABEL[side]}
+      aria-label={label}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={fold?.off ? 0 : clamp(value ?? defaultOf(total), [min, max])}
       aria-valuetext={fold?.off ? '已收起' : undefined}
-      aria-hidden={idle || undefined}
-      tabIndex={idle ? -1 : 0}
-      title={TITLE[side]}
+      aria-hidden={quiet || undefined}
+      tabIndex={quiet ? -1 : 0}
+      title={title}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

@@ -5,7 +5,7 @@ export type SearchFieldProps = {
   /** The placeholder; also the field's name for a screen reader (`.sr-only`, as on the boards). */
   placeholder: string;
   value: string;
-  /** A quiet line beside the words (`.note`): no match, how many, … */
+  /** A quiet line beside the words (`.note`): no match, how many, …; cut short, whole in the hover (polish rule 1). */
   note?: string | null | undefined;
   onChange(value: string): void;
   /** Runs first (Enter picks the first hit on a map); call `preventDefault` to skip the Esc rule below. */
@@ -31,7 +31,7 @@ export function SearchField({ placeholder, value, note, onChange, onKeyDown, cla
       <Icon name="search" size="sm" />
       <span className="sr-only">{placeholder}</span>
       <input type="search" placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={keyDown} />
-      {note ? <span className="note">{note}</span> : null}
+      {note ? <span className="note" title={note}>{note}</span> : null}
     </label>
   );
 }

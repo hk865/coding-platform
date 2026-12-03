@@ -6,7 +6,7 @@ import { DEFAULT_SPLITS, PANE_TOP_RIGHT, paneCellOf, paneShareOf, usePaneArea, u
 import type { IconName } from '../Icon/index.js';
 import { LayoutMenu, Pane, PaneGrid, PaneStrip } from '../Panes/index.js';
 import { AuxPanel } from './AuxPanel.js';
-import type { AuxTabStripProps } from './AuxTabStrip.js';
+import { tabIconOf, type AuxTabStripProps } from './AuxTabStrip.js';
 import { CommandRow, CommandsTab } from './CommandsTab.js';
 import { DiffTab } from './DiffTab.js';
 import { FilePage, type FileQuote } from './FilePage.js';
@@ -38,26 +38,24 @@ export type AuxPanelContainerProps = {
   /** A 任务图 / 架构图 tab's or a node page's content, laid out by the page for that tab, in whichever pane shows it;
    * `share` is the pane's part of the area's width. */
   content?: ((key: AuxTabKey, pane: { share: number }) => AuxTabContent) | undefined;
+  /** The map the big pane beside the conversation shows (Main): a pane whose open tab it is shows its next tab instead,
+   * until the person picks that map's tab there; once the big pane closes the map is back (polish 121-178 package 3). */
+  yieldTo?: AuxTabKey | null | undefined;
 };
 
 const NO_LINE_DIFF = '这个文件没有逐行内容：二进制或不是 UTF-8 文本、超过 1 MiB，或改动超过 1000 行';
 
 const paneName = (slot: number) => '窗格 ' + String(slot + 1);
 
-/** A folded pane's icon on the right strip: its open tab's. */
-const iconOf = (key: AuxTabKey | null): IconName => {
-  if (key === null) return 'panel';
-  if (key === 'task' || key === 'arch') return key === 'task' ? 'taskMap' : 'archMap';
-  if (key === 'files' || key === 'diff') return key === 'files' ? 'folder' : 'diff';
-  return isCommandTab(key) ? 'cmd' : key.startsWith('f:') ? 'file' : 'node';
-};
+/** A folded pane's icon on the right strip: its open tab's (the tab's own icon on the strip). */
+const iconOf = (key: AuxTabKey | null): IconName => (key === null ? 'panel' : tabIconOf(key));
 
 /**
  * The pane area with its reads and writes (layout 121-176): the panes on screen in the layout's grid (as many as the
  * shell has room for), each with its own tab strip and open tab (only the open tabs read, §2.4 step 7), and the others,
  * folded or without room, on the right strip with what their open tab has waiting, from reads already made.
  */
-export function AuxPanelContainer({ aux, scope, panel, quotes, content }: AuxPanelContainerProps) {
+export function AuxPanelContainer({ aux, scope, panel, quotes, content, yieldTo = null }: AuxPanelContainerProps) {
   const scale = useUiScale();
   const [splitsOf, setSplits] = usePaneSplits();
   const dragged = useRef<AuxTabKey | null>(null);
@@ -91,8 +89,17 @@ export function AuxPanelContainer({ aux, scope, panel, quotes, content }: AuxPan
     if (to instanceof HTMLElement) to.focus();
   }, [folds, slots, panes.cells, panes.focus]);
 
-  const cells = layout === null ? null : slots.map((slot, cell) => {
+  /* the big pane's map gives way in its pane until the person picks it there (a new big pane asks again) */
+  const [kept, setKept] = useState<{ to: AuxTabKey | null; picked: boolean }>({ to: yieldTo, picked: false });
+  if (kept.to !== yieldTo) setKept({ to: yieldTo, picked: false });
+  const shownIn = (slot: number): AuxTabKey | null => {
     const cur = panes.currentIn(slot);
+    return cur === null || cur !== yieldTo || kept.picked ? cur : panes.tabsIn(slot).find((key) => key !== yieldTo) ?? cur;
+  };
+  const pick = (key: AuxTabKey) => { if (key === yieldTo) setKept({ to: yieldTo, picked: true }); aux.pick(key); };
+
+  const cells = layout === null ? null : slots.map((slot, cell) => {
+    const cur = shownIn(slot);
     const tabs = tabsOf(cur).filter((tab) => panes.slotOf(tab.key) === slot);
     const curName = tabs.find((tab) => tab.on)?.name ?? '';
     return (
@@ -126,7 +133,7 @@ export function AuxPanelContainer({ aux, scope, panel, quotes, content }: AuxPan
             label: '关闭' + paneName(slot), title: '关闭' + paneName(slot) + '：它的页签并进剩下的第一个窗格', go: () => aux.closePane(slot),
           } : undefined,
           on: {
-            pick: aux.pick, close: aux.close, open: (key) => aux.openTool(key, slot),
+            pick, close: aux.close, open: (key) => aux.openTool(key, slot),
             toggleMax: panel.toggleMax, hide: panel.hide, restoreFromMax: panel.toggleMax,
           },
         }} />
@@ -148,7 +155,8 @@ export function AuxPanelContainer({ aux, scope, panel, quotes, content }: AuxPan
       )}
       {off.length > 0 ? (
         <PaneStrip items={off.map((slot) => {
-          const cur = panes.currentIn(slot);
+          /* what the pane shows: the big pane's map has given way in it, so it comes back as the tab it showed */
+          const cur = shownIn(slot);
           const name = all.find((tab) => tab.key === cur)?.name ?? '没有页签';
           const n = cur === 'diff' ? changed : cur !== null && isCommandTab(cur) ? aux.runningIn(cur) : 0;
           const names = panes.tabsIn(slot).map((key) => all.find((tab) => tab.key === key)?.name ?? key);

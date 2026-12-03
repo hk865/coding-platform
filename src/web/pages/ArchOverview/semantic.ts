@@ -45,6 +45,8 @@ export function semWorstDot(rows: ArchLinkRow[]): string {
   }
   return best;
 }
+/** A flow's id as `#flow=` writes it, without the platform's `f-` (B9-M3): a link and a picked flow compare by it. */
+const flowKey = (noteId: string) => noteId.replace(/^f-/, '');
 const endName = (end: ArchSemanticEnd | null) => (end ? (end.moduleName || end.moduleId || '') || (end.path ? end.path.split('/').pop()! : '') || '?' : '');
 function endText(end: ArchSemanticEnd | null): string {
   if (!end) return '';
@@ -132,7 +134,7 @@ export function semanticLayer(c: Ctx, s: ArchUi, lid: string, repAt: (id: string
   const rowsHere = sorted.filter((row) => { const r = repsOf(row); return isRep(r.from) && isRep(r.to); });
   const crossHere = sorted.filter((row) => { const r = repsOf(row); return (isRep(r.from) && r.to === OUTSIDE) || (r.from === OUTSIDE && isRep(r.to)); });
   const orphans = sorted.filter((row) => row.from.moduleId === null || row.to.moduleId === null);
-  const flowRow = semFlowPick ? flows.find((flow) => flow.noteId === semFlowPick) || null : null;
+  const flowRow = semFlowPick ? flows.find((flow) => flowKey(flow.noteId) === flowKey(semFlowPick)) || null : null;
   out.flow = flowRow;
   const linkRow = semPick ? links.find((row) => row.noteId === semPick) || null : null;
   const pairRow = s.semPair ? pairs.get(s.semPair) ?? null : null;
@@ -199,7 +201,7 @@ export function semanticLayer(c: Ctx, s: ArchUi, lid: string, repAt: (id: string
       error: errorOf(flowRow.noteId), checking: s.semBusy === flowRow.noteId, removed: false,
       acts: flowRow.checkItems.length >= 1 && !stale(flowRow.noteId)
         ? [checkAct(flowRow.noteId, '重新核对这 ' + flowRow.checkItems.length + ' 条联系', flowRow.checkItems)] : [],
-      mainHref: h.mainHref + '#flow=' + String(flowRow.noteId).replace(/^f-/, ''), close: () => set({ semFlow: null, semError: '' }),
+      mainHref: h.mainHref + '#flow=' + flowKey(flowRow.noteId), close: () => set({ semFlow: null, semError: '' }),
     };
   }
   out.panel = out.detail ? null : panel;

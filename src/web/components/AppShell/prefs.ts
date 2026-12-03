@@ -5,8 +5,10 @@ import { DEFAULT_SPLITS, isPaneLayout, type PaneLayout } from './panes.js';
 /**
  * This browser's own preferences (lead ruling 15): the theme, the widths, whether the right panel is shown, the
  * conversation's 显示档, the 字号, the rail's state, which pages have their centre folded away, and the pane area's
- * layout, splits and folded panes (layout 121-176), the big pane's height over them (lead ruling 12-01), and the
- * dock's height while a decision card is open (polish 121-178).
+ * layout, splits and folded panes (layout 121-176), the big pane's height over them (lead ruling 12-01), the dock's
+ * height while a decision card is open, the two maps' side widths and the maps' lines over their detail and their
+ * track (and whether those parts are folded), the reading column's width and the teaching lines dismissed (polish
+ * 121-178).
  * They live in localStorage and every page reads the same value. Every read and write is wrapped: a browser that
  * refuses storage (private mode, a full quota) keeps the value for this tab only, and the page works the same.
  */
@@ -25,6 +27,16 @@ const KEYS = {
   paneFolds: 'workbench.paneFolds',
   bigSplit: 'workbench.bigSplit',
   dock: 'workbench.dockHeight',
+  sideTasks: 'workbench.mapSide.tasks',
+  sideArch: 'workbench.mapSide.arch',
+  mapDetail: 'workbench.mapDetailSplit',
+  dagTrack: 'workbench.dagTrackSplit',
+  decideDetail: 'workbench.decideDetailSplit',
+  mapDetailFold: 'workbench.mapDetailFolded',
+  dagTrackFold: 'workbench.dagTrackFolded',
+  decideDetailFold: 'workbench.decideDetailFolded',
+  read: 'workbench.readWidth',
+  hints: 'workbench.hintsSeen',
 } as const;
 type PrefKey = (typeof KEYS)[keyof typeof KEYS];
 
@@ -160,24 +172,54 @@ export function useCentreOff(page: string | undefined): [boolean, (off: boolean)
   return [page !== undefined && pagesOf(stored).includes(page), set];
 }
 
-/**
- * A divider's width in the 13px design's px (the shell multiplies it by the scale), or null for the CSS width of the
- * window size; a value that is not a width counts as unset. The pages with a rail keep the centre's width (the panel
- * takes the rest, layout 121-176); Goals, without one, keeps the panel's. `dock`: the dock's height (`Dock`).
- */
-export function useWidth(side: 'rail' | 'centre' | 'panel' | 'dock'): [number | null, (width: number | null) => void] {
-  const [stored, write] = usePref(side === 'rail' ? KEYS.rail : side === 'centre' ? KEYS.centreWidth : side === 'dock' ? KEYS.dock : KEYS.panelWidth);
-  const width = stored === null ? null : Number(stored);
-  return [width !== null && Number.isFinite(width) && width > 0 ? width : null,
-    useCallback((next: number | null) => write(next === null ? null : String(next)), [write])];
+/** The teaching lines dismissed with 知道了 (`Help/hints.ts`, polish 121-178), by id; the ? table brings them back. */
+export function useHintsSeen(): [readonly string[], (ids: readonly string[]) => void] {
+  const [stored, write] = usePref(KEYS.hints);
+  const seen = useMemo(() => pagesOf(stored), [stored]);
+  return [seen, useCallback((ids: readonly string[]) => write(ids.length === 0 ? null : ids.join(',')), [write])];
 }
 
-/** The big pane's share of the height over the other panes (lead ruling 12-01), as last dragged; null for two thirds. */
-export function useBigSplit(): [number | null, (share: number | null) => void] {
-  const [stored, write] = usePref(KEYS.bigSplit);
+const SIZES = {
+  rail: KEYS.rail, centre: KEYS.centreWidth, panel: KEYS.panelWidth, dock: KEYS.dock, 'side.tasks': KEYS.sideTasks, 'side.arch': KEYS.sideArch,
+  read: KEYS.read,
+} as const;
+
+/**
+ * A divider's size in the 13px design's px (the page multiplies it by the scale), or null for the CSS size; a value
+ * that is not a size counts as unset. The pages with a rail keep the centre's width (the panel takes the rest, layout
+ * 121-176); Goals, without one, keeps the panel's. `dock`: the dock's height (`Dock`); `side.tasks`, `side.arch`: the
+ * two maps' side widths, each its own (`MapSide`); `read`: the reading column's width (`ReadColumn`, polish 121-178
+ * 第 5 包), kept in rem as the CSS draws it (1rem is 16 of the design's px at every 字号).
+ */
+export function useSize(name: keyof typeof SIZES): [number | null, (size: number | null) => void] {
+  const [stored, write] = usePref(SIZES[name]);
+  const unit = name === 'read' ? 16 : 1;
+  const size = stored === null ? null : Number(stored) * unit;
+  return [size !== null && Number.isFinite(size) && size > 0 ? size : null,
+    useCallback((next: number | null) => write(next === null ? null : String(next / unit)), [write, unit])];
+}
+
+const SHARES = { big: KEYS.bigSplit, mapDetail: KEYS.mapDetail, dagTrack: KEYS.dagTrack, decideDetail: KEYS.decideDetail } as const;
+
+/**
+ * A line's share of its parent's height, as last dragged; null for the CSS one. `big`: the big pane's over the other
+ * panes (lead ruling 12-01; null is two thirds); `mapDetail`, `decideDetail`: the node detail's under Main's and
+ * 需要你决定's map, each page its own; `dagTrack`: the track's under the DAG (polish 121-178 package 3).
+ */
+export function useShare(name: keyof typeof SHARES): [number | null, (share: number | null) => void] {
+  const [stored, write] = usePref(SHARES[name]);
   const share = stored === null ? null : Number(stored);
   return [share !== null && share > 0 && share < 1 ? share : null,
     useCallback((next: number | null) => write(next === null ? null : String(Math.round(next * 10000) / 10000)), [write])];
+}
+
+const FOLDS = { mapDetail: KEYS.mapDetailFold, dagTrack: KEYS.dagTrackFold, decideDetail: KEYS.decideDetailFold } as const;
+
+/** Whether a map's lower part (the same three as `useShare`) is folded to its one line, as the person last left it by
+ * hand: kept beside its share, across pages and reloads (W1, W2). */
+export function useFolded(name: keyof typeof FOLDS): [boolean, (off: boolean) => void] {
+  const [stored, write] = usePref(FOLDS[name]);
+  return [stored === '1', useCallback((off: boolean) => write(off ? '1' : null), [write])];
 }
 
 /** The pane area's layout (layout 121-176): one pane unless another was chosen. */

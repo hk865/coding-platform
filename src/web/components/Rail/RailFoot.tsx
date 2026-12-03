@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
+import { HelpButton } from '../Help/index.js';
 import { Icon } from '../Icon/index.js';
 import { ThemeToggle } from '../ThemeToggle/index.js';
 
-/** The rail's foot: 设置 (to the settings page, carrying this page's query and `from`) and the theme button. */
+/** The rail's foot: 设置 (to the settings page, carrying this page's query and `from`), the ? table and the theme button. */
 export function RailFoot({ settingsTo }: { settingsTo: string }) {
   return (
     <div className="rail-foot">
@@ -11,6 +12,7 @@ export function RailFoot({ settingsTo }: { settingsTo: string }) {
         设置
       </Link>
       <span className="sp"></span>
+      <HelpButton />
       <ThemeToggle />
     </div>
   );

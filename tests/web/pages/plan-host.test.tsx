@@ -60,7 +60,7 @@ describe('计划 on a real Host', () => {
     const conflict = (await lib.waitingCards(w.world)).find((entry) => entry.source.kind === 'goal_conflict')!;
     /* the old row opened goal 2's page (its `LATER`); the card there names the other Goal */
     const page = openOnHost(w.world, `/plan?goal=${w.world.goals.second.goalId}`, { close: () => w.world.close() });
-    const card = await region2(/^与目标 \d+ 冲突$/);
+    const card = await region2(/^目标 \d+ 与目标 \d+ 冲突$/);
     await page.user.click(card.getByRole('radio', { name: '等前一个目标' }));
     await page.user.click(card.getByRole('button', { name: '确定' }));
     await waitFor(() => expect(page.callsTo('decisions/answer')).toHaveLength(1), LOAD);

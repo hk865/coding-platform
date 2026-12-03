@@ -6,17 +6,18 @@
  * The rows come from `maps/` (`focusTree`, `focusOutline`, `thumb.ts`), drawn by the shared `MapThumb`.
  */
 import { HoverCard } from '../../components/HoverCard/index.js';
+import { SHADES_READ, SHADES_ROW, squares, type LegendBody } from '../../components/MapLegend/index.js';
 import { FullPageLink } from '../../components/FullPageLink/FullPageLink.js';
 import { MapThumb, usePanZoom } from '../../components/MapThumb/index.js';
 import { MapToolbar } from '../../components/MapToolbar/MapToolbar.js';
-import { NodeDetail, detailFileOf, type NodeDetailProps } from '../../components/NodeDetail/index.js';
+import { crumbRow, NodeDetail, detailFileOf, type NodeDetailProps } from '../../components/NodeDetail/index.js';
 import { Seg } from '../../components/Seg/Seg.js';
 import { focusOutline, focusTree } from '../../maps/focus-tree.js';
 import type { FlatMap, FocusRowOptions, MapRow } from '../../maps/rows.js';
 import { archSquare } from '../../maps/squares.js';
 import { fmtCount as fmt } from '../../view-model/text.js';
 import { thumbBar, thumbCardAt, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
-import { crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
+import type { MapNode, MapSource, MapTree } from '../../maps/tree.js';
 import {
   archCard, archDetail, archRest, archTip, pathTo, taskCard, taskDetail, taskRest, taskSq, taskTip,
   type ArchModel, type ArchSrc, type CardBody, type DetailBody, type PairCtx, type TaskModel, type TaskSrc,
@@ -136,13 +137,13 @@ export function GoalsMapPane({ kind, md, m, patch, links, avail, tab }: GoalsMap
   return (
     <>
       <MapToolbar view={m.view} views={[{ value: 'tree', label: '树' }, { value: 'outline', label: '大纲' }]} onView={(view) => patch({ view, hover: null })}
-        search={<span className="sp"></span>} legend={{ on: m.legend, onToggle: () => patch({ legend: !m.legend }) }} fullPageTo={isTask ? links.tasks : null} />
+        search={<span className="sp"></span>} legend={{ on: m.legend, onToggle: () => patch({ legend: !m.legend }), body: goalsLegendOf(!isTask) }} fullPageTo={isTask ? links.tasks : null} />
       {isTask ? <div className="pscope"><span className="note" title={taskNote}>{taskNote}</span></div> : (
         <div className="pscope">
           <Seg label="显示范围" value={m.scope} onChange={(scope) => patch({ scope, hover: null })} options={[
             { value: 'overlap', label: '重叠的文件', title: '只画两个目标都要改的文件的路径；每一层其余的节点是分支上的小格子' },
             { value: 'pair', label: '两个目标的文件', title: '画出两个目标各自要改的全部源码文件，重叠的路径保持亮起' }]} />
-          <span className="note">{scopeNote}</span>
+          <span className="note" title={scopeNote}>{scopeNote}</span>
           <FullPageLink to={links.arch} title="分层的模块图：模块之间的依赖和数据流，可以逐层进入">完整架构图</FullPageLink>
         </div>
       )}
@@ -159,36 +160,27 @@ export function GoalsMapPane({ kind, md, m, patch, links, avail, tab }: GoalsMap
             pin: () => {}, tab: (id, name) => { patch({ hover: null }); tab(kind, id, name); },
             hover: (id) => { if (m.hover !== id) patch({ hover: id }); },
           }} />
-        {m.legend ? <GoalsLegend arch={!isTask} /> : null}
       </div>
     </>
   );
 }
 
-/** The legend (GB:442-464): the state squares, then each map's own lines. */
-function GoalsLegend({ arch }: { arch: boolean }) {
-  const sq = (cls: string) => <span className={'sq z10 ' + cls}></span>;
-  const states: Array<[string, string]> = [['s-decide', '需要你决定'], ['s-failed', '失败'], ['s-blocked', '受阻'], ['s-running', '执行中'],
-    ['s-verifying', '验证中'], ['s-claimable', '可领取'], ['s-notyet', '待执行'], ['s-future', '未来意图']];
-  return (
-    <div className="legend" aria-label="图例">
-      {states.map(([cls, word]) => <span key={cls}>{sq(cls)}{word}</span>)}
-      {arch ? (
-        <>
-          <span>{sq('s-none')}两个目标都不改</span>
-          <span className="wide">{sq('s-decide')}重叠的文件：冲突没定之前是“需要你决定”；定了以后显示先改它的那个目标的任务状态，并行时显示两个目标里最紧急的</span>
-          <span className="wide">亮起的连线通向两个目标都要改的文件；分支上的小格子是这一层其余的节点，悬停看名字和状态，点一下画出它的路径</span>
-          <span className="wide">{sq('s-pending')}{sq('s-none')}一组的格子：展开时有改动是灰色，没有改动是空格；收起时显示其中最紧急的状态</span>
-        </>
-      ) : (
-        <>
-          <span>{sq('s-satisfied')}已满足</span>
-          <span className="wide">亮起的连线通向要改重叠文件的任务；分支上的小格子是这一层其余的阶段或任务，悬停看名字和状态，点一下画出它的路径</span>
-          <span className="wide">{sq('s-satisfied')}{sq('s-done-2')}{sq('s-done-1')}{sq('s-pending')}一组的格子：子项都看得见时，按已满足的比例由深到浅，一项都没满足是半填的灰格；收起时显示其中最紧急的状态；目标的格子是它在左边顺序里的状态</span>
-        </>
-      )}
-    </div>
-  );
+/** The legend (GB:442-464, the Goals page's own words): the state squares, then each map's own samples and lines. */
+function goalsLegendOf(arch: boolean): LegendBody {
+  const states: Array<readonly [string, string]> = [['s-decide', '需要你决定'], ['s-failed', '失败'], ['s-blocked', '受阻'], ['s-running', '执行中'],
+    ['s-verifying', '验证中'], ['s-claimable', '可领取'], ['s-notyet', '待执行'], ['s-future', '未来意图'], arch ? ['s-none', '两个目标都不改'] : ['s-satisfied', '已满足']];
+  return arch ? {
+    states,
+    rows: [{ sample: squares(['s-pending', 's-none']), text: '一组：有没有改动' }],
+    read: ['重叠的文件：冲突没定之前是“需要你决定”；定了以后显示先改它的那个目标的任务状态，并行时显示两个目标里最紧急的。',
+      '亮起的连线通向两个目标都要改的文件；分支上的小格子是这一层其余的节点，悬停看名字和状态，点一下画出它的路径。',
+      '一组的格子：展开时有改动是灰色，没有改动是空格；收起时显示其中最紧急的状态。'],
+  } : {
+    states,
+    rows: [SHADES_ROW],
+    read: ['亮起的连线通向要改重叠文件的任务；分支上的小格子是这一层其余的阶段或任务，悬停看名字和状态，点一下画出它的路径。',
+      SHADES_READ + '目标的格子是它在左边顺序里的状态。'],
+  };
 }
 
 export type DetailOpen = {
@@ -211,7 +203,7 @@ export function GoalsDetail({ kind, id, md, page, open }: { kind: 'task' | 'arch
   const props: NodeDetailProps = {
     /* 负责 is a stub on this page (spec Q2): no agent, so the row is not drawn (lead 12-01 item 8) */
     sq: body.sq, name: body.name, tx: body.tx, word: body.word, why: body.why, sem: body.sem, pins: [], pinned: false, page,
-    crumbs: crumbsOf(tree, id).map((c, i, all) => ({ name: c.name, current: i === all.length - 1, onGo: () => open.go(kind, c.id) })),
+    crumbs: crumbRow(tree, id, (to) => open.go(kind, to)),
     rel: body.rel.map((g) => ({ k: g.k, lines: [], text: g.text, items: g.items.map((it) => ({ sq: it.sq, name: it.name, onGo: () => open.go(it.map, it.id) })),
       files: g.files.map((path) => detailFileOf(path, null, false, open)) })),
     acts: [{ label: '在对话里问', onGo: () => open.ask(body.file ?? body.name) }, ...(body.file !== null ? [{ label: '打开文件', onGo: () => open.file(body.file!) }] : []),

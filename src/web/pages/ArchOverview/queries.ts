@@ -148,7 +148,8 @@ export function useArchReads(goalId: string | null, demand: ArchDemand): ArchRea
   });
   const findQ = useCoreQuery<NonNullable<ArchOverviewSource['search']>>(scope, 'architecture/find',
     { needle: demand.needle, page: { afterCursor: null, limit: 6 } }, { enabled: demand.needle !== '' });
-  const workQ = useCoreQuery<NonNullable<ArchOverviewSource['work']>>(scope, 'architecture/work-scope', {}, { enabled: demand.workOnly });
+  /* read whether or not 只看当前工作 is on: the level's 正在处理 n 个 and 回到当前 use it (polish 121-178 package 3) */
+  const workQ = useCoreQuery<NonNullable<ArchOverviewSource['work']>>(scope, 'architecture/work-scope', {});
   const anchorKey = demand.anchor;
   const anchor = anchorKey === null ? null : anchorKey.startsWith('file:') ? { kind: 'file' as const, path: anchorKey.slice(5) }
     : { kind: 'module' as const, moduleId: anchorKey.slice(7) };
@@ -159,7 +160,7 @@ export function useArchReads(goalId: string | null, demand: ArchDemand): ArchRea
 
   const ready1 = found !== null && catalogQ.data != null && observedQ.data != null && filesQ.data !== undefined && linesQ.data !== undefined
     && tasksQ.data != null && opsQ.data != null && (goalRef === null || changesQ.data !== undefined);
-  const work = demand.workOnly ? workQ.data ?? null : null;
+  const work = workQ.data ?? null;
   const data = useMemo(() => {
     if (!ready1) return null;
     const source: ArchOverviewSource = {

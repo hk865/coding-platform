@@ -12,13 +12,14 @@
  */
 
 import { asRecord, asText } from './values.js';
-import { goalTitleOf, plainOf } from './text.js';
+import { conflictTitleOf, goalTitleOf, plainOf } from './text.js';
 import type { AuxPanelData } from './aux-panel.js';
 import { goalDisplayState, lineNameOf, stopWordOf, type GoalDisplayPhaseCode } from './task-map.js';
 import { completionRevisionOf, goalSuccessorsOf, type NavContinuationFact } from './nav.js';
 import type { DecisionSelectionV1, GoalAutonomyV1 } from '../../contracts/goal-decisions.js';
 import type { GoalRef } from '../../contracts/ledger.js';
 import type { TaskGraph, TaskRow } from '../../contracts/task-graph.js';
+import { pathOwnershipOf } from '../../contracts/path-ownership.js';
 
 /** The four expanded-row facts (`Goals.dc.html:128-136`). */
 export type GoalsKv = {
@@ -71,8 +72,6 @@ export type GoalsGoal = {
   pos: number;
   sq: string;
   tip: string;
-  upCls: string;
-  downCls: string;
   upLabel: string;
   downLabel: string;
 };
@@ -145,6 +144,8 @@ export type GoalsTaskNode = {
   files?: string[];
   hit?: boolean;
   deps?: string[];
+  /** The Goal's number (the root only): a path or a card names it 目标 n (`crumbNameOf`). */
+  ordinal?: number | null;
 };
 
 export type GoalsMaps = {
@@ -234,9 +235,19 @@ function worstState(a: string, b: string): string {
   return WORST_ORDER.indexOf(a) <= WORST_ORDER.indexOf(b) ? a : b;
 }
 
+/** A Goal named after “目标 ” in a sentence (a conflict, 等目标 …完成, 与目标 … 并行): its ordinal, else its title without
+ * its inline marks (only words fit there, `plainOf`). */
 function ordinalLabel(ordinal: number | null, title: string): string {
-  return ordinal === null ? title : String(ordinal);
+  return ordinal === null ? plainOf(title) : String(ordinal);
 }
+
+/** What each answer to a Goal conflict does (GB:1799-1803), by option id; the Goals page's conflict and the decision
+ * card (需要你决定, the main conversation's card slot) say the same (3a-8). */
+export const CONFLICT_HOW: Readonly<Record<string, string>> = {
+  wait: '先只做方案，等另一个目标完成再开始执行。',
+  order: '把后面的目标调到前面，先改重叠的文件。',
+  parallel: '两个目标同时进行；同一个文件同一时间只让一条工作线改。',
+};
 
 export function followUpTextOf(previous: Pick<NavContinuationFact, 'ordinal' | 'name'> | null,
   successors: readonly NavContinuationFact[]): string {
@@ -348,8 +359,9 @@ export function goalCauseSentenceOf(cause: Record<string, unknown>, tasks: TaskG
   }
   if (code === 'auto_rework_count') {
     const word = asText(cause.operation) === 'reverify' ? '自动重新检查' : '自动返工';
-    return '「' + taskName(asText(cause.taskId)) + '」' + word + '第 ' + String(cause.n) + ' 次（'
-      + String(cause.n) + '/' + String(cause.cap) + '）';
+    /* a decision card whose Task row was not read has no cap: no count is made up (wave-2 B5) */
+    return '「' + taskName(asText(cause.taskId)) + '」' + word + (typeof cause.cap !== 'number' ? ''
+      : '第 ' + String(cause.n) + ' 次（' + String(cause.n) + '/' + String(cause.cap) + '）');
   }
   if (code === 'gate_verifying') return '「' + taskName(asText(cause.gateTaskId)) + '」正在验收';
   if (code === 'gate_fix_in_progress') return '「' + taskName(asText(cause.gateTaskId)) + '」验收没过，正在修';
@@ -595,8 +607,8 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
     done: !open,
     cardKey: card === null ? '' : asText(card.cardKey),
     source: card === null ? null : card.source,
-    title: '目标 ' + ordinalLabel(laterOrdinal, laterName) + ' 与目标 '
-      + ordinalLabel(earlierOrdinal, earlierName) + ' 冲突',
+    /* a title is its own objective's first paragraph */
+    title: conflictTitleOf({ ordinal: laterOrdinal, objective: laterName }, { ordinal: earlierOrdinal, objective: earlierName }),
     label: open ? '1 处' : '已决定',
     scopeText: '重叠 ' + String(overlapFiles.length) + ' 个文件',
     earlier: earlierId,
@@ -711,16 +723,15 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
       pos: index + 1,
       sq: 'sq z10 s-' + st,
       tip,
-      upCls: 'btn btn-icon btn-sm' + (index === 0 ? ' is-off' : ''),
-      downCls: 'btn btn-icon btn-sm' + (last ? ' is-off' : ''),
       upLabel: index === 0 ? '已经在第 1 位' : '上移：调到第 ' + String(index) + ' 位',
       downLabel: last ? '已经在最后' : '下移：调到第 ' + String(index + 2) + ' 位',
     };
   });
 
   const maps: GoalsMaps = {
-    arch: buildArchMap(input.architecture, overlapSet, hitA, hitB, open, projectId),
-    task: buildTaskMap(conflict, goals, tasks, overlapSet, projectId),
+    arch: buildArchMap(input.architecture, overlapSet, hitA, hitB, open, input.projectName ?? '',
+      [earlierId, laterId].flatMap((id) => taskRowsOf(tasks[id]).filter((row) => taskStateOf(row) !== null).flatMap(plannedFilesOf))),
+    task: buildTaskMap(conflict, goals, tasks, overlapSet, input.projectName ?? ''),
   };
 
   return {
@@ -739,8 +750,8 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
 
 /** §2.3: one Goal's stage/task tree. The Goals conflict map and Main's task
  * panel are the same rule; the caller adds its own conflict highlighting. */
-export function goalTaskTree(goal: { id: string; name: string }, graph: TaskGraph | null): GoalsTaskNode | null {
-  const root: GoalsTaskNode = { id: goal.id, name: goal.name, kind: 'goal', goal: goal.id, kids: [] };
+export function goalTaskTree(goal: { id: string; name: string; ordinal?: number | null }, graph: TaskGraph | null): GoalsTaskNode | null {
+  const root: GoalsTaskNode = { id: goal.id, name: goal.name, kind: 'goal', goal: goal.id, kids: [], ordinal: goal.ordinal ?? null };
   const stages = asRecord(asRecord(graph).plan).stages;
   const stageNodes = new Map<string, GoalsTaskNode>();
   for (const entry of Array.isArray(stages) ? stages : []) {
@@ -792,9 +803,16 @@ export function goalTaskIdsOf(graph: TaskGraph | null): string[] {
 /** §2.3: the catalog → module → file tree before any conflict lighting. Goals
  * lights its overlap files over this result; Main draws it as it is. A file's
  * state is the worst state of the plan's Tasks that name it. `work` is S12's
- * current-work file set: non-null keeps only those files (and their modules). */
+ * current-work file set: non-null keeps only those files (and their modules).
+ * The files are the ones named: a module's declared file paths, and the plan's
+ * and the current work's files, each under the module whose declared path
+ * owns it (the longest, `pathOwnershipOf`); a declared directory is never a
+ * file (polish 121-178 package 3, M6). `also` names more files the same way
+ * (Goals: the two conflict Goals' plans and their overlap). The root is the
+ * project's name. */
 export function catalogArchTree(
-  architecture: unknown, projectId: string, graph: TaskGraph | null, work: ReadonlySet<string> | null,
+  architecture: unknown, projectName: string, graph: TaskGraph | null, work: ReadonlySet<string> | null,
+  also: readonly string[] = [],
 ): GoalsArchNode | null {
   if (architecture === null || architecture === undefined) return null;
   const adopted = asRecord(asRecord(asRecord(architecture).catalog).catalog);
@@ -830,7 +848,7 @@ export function catalogArchTree(
     nodes.set(id, { id, name: asText(module.name), kind: 'module', sem: asText(module.responsibility), kids: [] });
     order.push(id);
   }
-  const root: GoalsArchNode = { id: 'ARCH', name: projectId === '' ? '架构' : projectId, kind: 'system', kids: [] };
+  const root: GoalsArchNode = { id: 'ARCH', name: projectName === '' ? '项目' : projectName, kind: 'system', kids: [] };
   for (const id of order) {
     const node = nodes.get(id)!;
     const parentId = parentByChild.get(id);
@@ -838,23 +856,33 @@ export function catalogArchTree(
     if (parent === undefined) root.kids.push(node);
     else parent.kids.push(node);
   }
-  for (const module of modules) {
-    const moduleId = asText(asRecord(module.ref).moduleId);
+  const named = new Set([...fileState.keys(), ...(work ?? []), ...also]);
+  const fileUnder = (moduleNode: GoalsArchNode, path: string) => {
+    seenPaths.add(path);
+    moduleNode.kids.push({
+      id: path, name: path.split('/').pop() ?? path, kind: 'file', path,
+      st: fileState.get(path) ?? 'none', hit: false, both: false,
+      tasks: fileTasks.get(path) ?? [], kids: [],
+    });
+  };
+  const declared = modules.map((module) => ({ value: asText(asRecord(module.ref).moduleId),
+    paths: Array.isArray(module.paths) ? module.paths.map((path) => asText(path)) : [] }));
+  for (const { value: moduleId, paths } of declared) {
     const moduleNode = nodes.get(moduleId);
     if (moduleNode === undefined) continue;
-    const paths = Array.isArray(module.paths) ? module.paths.map((path) => asText(path)) : [];
     for (const path of paths) {
-      /* A path that is a module's id is that module's own directory (a directory module lists itself), not a
-         file: as a file it would be a second node with the module's id, under the module itself. */
-      if (path === '' || seenPaths.has(path) || nodes.has(path)) continue;
+      /* A path that is a module's id is that module's own directory (a directory module lists itself), and a path
+         ending in / or with a named file under it is a directory too: none is a file. */
+      if (path === '' || path.endsWith('/') || seenPaths.has(path) || nodes.has(path) || [...named].some((file) => file.startsWith(path + '/'))) continue;
       if (work !== null && !work.has(path)) continue;
-      seenPaths.add(path);
-      moduleNode.kids.push({
-        id: path, name: path.split('/').pop() ?? path, kind: 'file', path,
-        st: fileState.get(path) ?? 'none', hit: false, both: false,
-        tasks: fileTasks.get(path) ?? [], kids: [],
-      });
+      fileUnder(moduleNode, path);
     }
+  }
+  for (const path of named) {
+    if (seenPaths.has(path) || (work !== null && !work.has(path))) continue;
+    const owner = pathOwnershipOf(path, declared);
+    const moduleNode = owner.status === 'owner' ? nodes.get(owner.owner) : owner.status === 'tie' ? nodes.get(owner.owners[0]!) : undefined;
+    if (moduleNode !== undefined) fileUnder(moduleNode, path);
   }
   if (work !== null) {
     /* S12: only the modules that keep a current file, directly or below. */
@@ -867,13 +895,15 @@ export function catalogArchTree(
   return root;
 }
 
-/** The architecture tree: modules from the adopted catalog and their declared
- * files. Containment is optional; absent means flat, never inferred from paths. */
+/** The architecture tree: modules from the adopted catalog with their declared
+ * files, and the two Goals' planned files and the overlapping ones under their
+ * modules (a conflict is about those files). Containment is optional;
+ * absent means flat, never inferred from paths. */
 function buildArchMap(
   architecture: unknown, overlap: Set<string>, hitA: GoalsConflictTask[], hitB: GoalsConflictTask[],
-  undecided: boolean, projectId: string,
+  undecided: boolean, projectName: string, planned: readonly string[],
 ): GoalsArchNode | null {
-  const root = catalogArchTree(architecture, projectId, null, null);
+  const root = catalogArchTree(architecture, projectName, null, null, [...planned, ...overlap]);
   if (root === null) return null;
   const hitIds = [...hitA, ...hitB];
   const worstByPath = new Map<string, string>();
@@ -897,19 +927,20 @@ function buildArchMap(
   return root;
 }
 
-/** The task map: the project root, the two conflict Goals in order, their plan
- * stages and tasks. A Goal without an adopted Plan is a Goal node with no kids. */
+/** The task map: the project root (its name, as on the architecture map), the
+ * two conflict Goals in order (目标 n in a path), their plan stages and tasks. A
+ * Goal without an adopted Plan is a Goal node with no kids. */
 function buildTaskMap(
   conflict: GoalsConflict | null, goals: GoalsGoal[], tasks: Record<string, unknown | null>,
-  overlap: Set<string>, projectId: string,
+  overlap: Set<string>, projectName: string,
 ): GoalsTaskNode | null {
   if (conflict === null) return null;
-  const root: GoalsTaskNode = { id: 'GOALS', name: projectId === '' ? '项目' : projectId, kind: 'project', kids: [] };
+  const root: GoalsTaskNode = { id: 'GOALS', name: projectName === '' ? '项目' : projectName, kind: 'project', kids: [] };
   for (const goalId of [conflict.earlierId, conflict.laterId]) {
     if (goalId === '') continue;
     const goalRow = goals.find((goal) => goal.id === goalId);
     const graph = tasks[goalId] === null || tasks[goalId] === undefined ? null : tasks[goalId] as TaskGraph;
-    const goalNode = goalTaskTree({ id: goalId, name: goalRow?.name ?? '' }, graph);
+    const goalNode = goalTaskTree({ id: goalId, name: goalRow?.name ?? '', ordinal: goalRow?.ordinal ?? null }, graph);
     if (goalNode === null) continue;
     const light = (node: GoalsTaskNode): void => {
       if (node.kind === 'task') node.hit = (node.files ?? []).some((path) => overlap.has(path));

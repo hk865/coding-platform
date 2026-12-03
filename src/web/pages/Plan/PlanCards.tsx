@@ -46,10 +46,11 @@ export function ConflictCard({ row, picked, onPick, onAsk, onLocate, onGo }: Con
         <span className="st">要决定</span>
       </div>
       <div className="opts no-key" role="radiogroup" aria-label="怎么处理冲突">
-        {(card?.options ?? []).map((option) => (
+        {(row.view?.options ?? []).map((option) => (
           <div className={'opt' + (picked === option.id ? ' is-on' : '')} key={option.id}>
             {radioOf(picked === option.id, option.label, () => onPick(option.id))}
-            {picked === option.id ? <div className="opt-body"><p className="opt-how"></p></div> : null}
+            {/* what the answer does (3a-8), the same words as 需要你决定 and the Goals page */}
+            {picked === option.id ? <div className="opt-body"><p className="opt-how">{option.how}</p></div> : null}
           </div>
         ))}
       </div>
@@ -88,7 +89,8 @@ export function GoalDraftCard({ draft, accOpen, onAcc, menuOpen, onMenu, onItera
       </div>
       <dl className="gc">
         <dt>目标</dt>
-        <dd><span className="gc-goal">{draft.objective}</span></dd>
+        {/* the whole Goal as it will be confirmed: what the person checks here (polish.md “文字件”: 目标全文按 Markdown) */}
+        <dd><Markdown text={draft.objective} className="gc-goal" /></dd>
         <dt>范围</dt>
         <dd><span>—</span></dd>
         <dt>约束</dt>

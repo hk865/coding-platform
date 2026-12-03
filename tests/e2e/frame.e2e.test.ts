@@ -60,12 +60,13 @@ describe('the centre’s head with a long Goal title', () => {
 
 describe('the page frame', () => {
   it('Tab onto a card button cut off below the window does not scroll the frame away', async () => {
-    const page = await openScene(browser, DECIDE, '/decide?goal=ag2b-goal', { width: 1280, height: 600 });
+    /* the card opens its own 详情 with the right panel hidden (polish 121-178 第 4 包) */
+    const page = await openScene(browser, DECIDE, '/decide?goal=ag2b-goal', { width: 1280, height: 600 }, { 'workbench.panel': 'hidden' });
     await page.getByRole('region', { name: '要决定' }).waitFor();
     /* the dock's own limit (rule 3) keeps the card on screen; lifted here so the card still runs past the window and
        only the frame is tested */
     await page.addStyleTag({ content: '.dock.is-limited { max-height: none; }' });
-    await page.getByRole('button', { name: '详情' }).first().click();
+    await page.getByRole('button', { name: '详情', exact: true }).first().click();
     const last = page.locator('section.decision .dc-foot button').last();
     expect(await last.evaluate((button) => button.getBoundingClientRect().bottom)).toBeGreaterThan(600);
     await page.locator('section.decision .dc-foot button').nth(-2).focus();

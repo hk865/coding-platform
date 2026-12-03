@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { writeTextOf } from '../../api/error-text.js';
-import { AppShell, useDensity, usePanel } from '../../components/AppShell/index.js';
+import { AppShell, ReadColumn, useDensity, usePanel } from '../../components/AppShell/index.js';
 import {
   AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey, type FileQuote,
 } from '../../components/AuxPanel/index.js';
@@ -177,7 +177,7 @@ function DoneCentre({ read, ui, set, report, onReport, aux, patchMap }: CentrePr
         <PanelToggle />
       </CenterHead>
       <div className="thread" ref={stick}>
-        <div className="col">
+        <ReadColumn>
           {read.state === 'loading' ? <PageLoading /> : null}
           {read.state === 'error' ? <PageReadError error={read.error} onRetry={read.retry} /> : null}
           {blankText !== '' ? <p className="empty">{blankText}</p> : null}
@@ -187,7 +187,7 @@ function DoneCentre({ read, ui, set, report, onReport, aux, patchMap }: CentrePr
             : line.kind === 'agent' ? <AgentProse key={index} text={line.text} />
               : <SysLine key={index} icon={line.icon ? 'check' : undefined} time=""
                 text={line.to !== undefined ? <Link className="ref" to={line.to} title={line.tip}>{line.text}</Link> : line.text} />))}
-        </div>
+        </ReadColumn>
       </div>
       <Dock limit={cardOpen && !ui.confirmOpen}>
         <GoalBarContainer page="done" goalId={goal} onCardChange={onCardChange}

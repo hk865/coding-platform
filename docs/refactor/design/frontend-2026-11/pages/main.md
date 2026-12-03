@@ -1,6 +1,6 @@
 # 主对话（main）
 
-规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批、第二批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q1 的一部分：右栏当前页签（任务图 / 架构图 / 文件 / 文件页 / 命令 / Diff）要不要进地址栏。裁定 4 没列它，现在不进。
@@ -16,14 +16,14 @@
 
 | 文件 | 管什么 |
 |---|---|
-| `MainPage.tsx` | 路由页。读地址参数（`goal`、`lineProject`、`lineSession`、`review`、`#flow`）；换目标（留草稿、关线）、开线、回到主对话都改地址；组装外框：左栏（`RailContainer`，`keepOrder`，每个目标的请知悉行来自 `main/read`，收件两行打开卡位里第一张同类的卡，没有卡而队列说有要决定的就去需要你决定页）、中栏（`MainConversation` 或线视图）、右栏 `MainPanel`。页面级状态：草稿和引用（`useMainDraft`，换目标、开线都留着）、节点审核的回执行（按目标存，只在页内）、地图要选中什么（`MapAsk`）、开着的节点审核卡是哪个目标。 |
+| `MainPage.tsx` | 路由页。读地址参数（`goal`、`lineProject`、`lineSession`、`review`、`#flow`）；换目标（留草稿、关线）、开线、回到主对话都改地址；组装外框：左栏（`RailContainer`，`keepOrder`，收件两行打开卡位里第一张同类的卡，没有卡而队列说有要决定的就去需要你决定页；当前目标行下面不再列请知悉，决定 121-178 第 4 包）、中栏（`MainConversation` 或线视图）、右栏 `MainPanel`。页面级状态：草稿和引用（`useMainDraft`，换目标、开线都留着）、节点审核的回执行（按目标存，只在页内）、地图要选中什么（`MapAsk`）、开着的节点审核卡是哪个目标。决定 121-178 第二批：大窗格开着哪张图就交给窗格区的 `yieldTo`；跳到图上的五处入口（卡头定位、冲突卡的重叠文件、窗格架构图详情里的任务、节点页的路径、`#flow=`）都走一个 `Jump`：大窗格开着同一张图时只改大窗格的地址、在那里选中，不动窗格区，否则照旧打开右栏、切页签（问题表 A1）；卡位开着的卡的“详情”页签（`CardDetailPane`、`useCardDetailTab`，关掉后的 `reopen` 交给卡位，W5）；收起中栏的角标数卡用 `cardCountOf`（B2）；空对话的示例交给草稿（C14）。 |
 | `MainHead.tsx` | 页头：目标名（没有目标时“还没有目标”）、秘书（主对话）、自治档菜单、对话页签（只有“对话”）、显示档、右栏按钮。目标名是短标题（“完成标准：”之前那段），用 `InlineText` 画行内代码和粗体；放不下时只有它缩，带省略号，悬停是去掉记号的全名。中栏窄于 32rem 时自治档和显示档收进“…”，右栏按钮留在外面（决定 121-178）。 |
-| `MainThread.tsx` | 对话这一栏：断流横条、首读失败的字和“重试”、加载中、“还有更早的对话”、各轮（你的话和“交给 秘书 n”、Run 块、回答、挂在请求下的卡折叠行）、节点审核回执和本页的退回回执、本页加的行（等重读的气泡、目标控制的回执）、最新请求的“请求的处理”、页面级折叠行、方案卡。秘书的回答按 Markdown 画，计划回答给摘要（`AgentProse`）；平台内部的轮次折成一条安静的系统行：路由轮写“平台内部路由：这条请求转交或归入目标”，被并进正在进行那一轮的追问在你的气泡下写“这条追问并进了正在进行的一轮，一起回答”，不画运行块（决定 121-178 R7、W4）。滚动照裁定 16。 |
+| `MainThread.tsx` | 对话这一栏：断流横条、首读失败的字和“重试”、加载中、“还有更早的对话”、各轮（你的话和“交给 秘书 n”、Run 块、回答、挂在请求下的卡折叠行）、节点审核回执和本页的退回回执、本页加的行（等重读的气泡、目标控制的回执）、最新请求的“请求的处理”、页面级折叠行、方案卡。秘书的回答按 Markdown 画，计划回答给摘要（`AgentProse`）；平台内部的轮次折成一条安静的系统行：路由轮写“平台内部路由：这条请求转交或归入目标”，被并进正在进行那一轮的追问在你的气泡下写“这条追问并进了正在进行的一轮，一起回答”，不画运行块（决定 121-178 R7、W4）。滚动照裁定 16。决定 121-178 第二批：页面级折叠行一件事一行，并进计划候选的 change_pending 不单列（对核查的裁定 B4）；等你决定的那一行是暖色菱形加“要你决定”，请知悉是灰铃（`FoldRow`）；“请知悉：…”行和需要你决定页同一句。没有对话的时候（没有行、没有更早的、没在读）正文列里一节“怎么开始”：两行说明、“比如（点一下填进输入框，不会发出）：”和三句示例；点一句，草稿空着或还是一句没改过的示例时换成它，人自己打过字时接在后面，输入框拿到焦点，不发送（第 5 包，问题表 C14）。 |
 | `MainRunRow.tsx` | 一轮的 Run 块：自己读步骤（活的开着时 5 秒重读，结束的读一次），步骤行用共用 `RunSteps`；一句话的回答没有箭头、点了不展开；咨询轮的“停止”发 `queries/cancel`。 |
 | `IdeasCard.tsx` | 方案卡：A、B… 单选，选中的展开说明（按 Markdown 画）；“在对话里修改”、“采用方案 X”。只有请求最后一个已答的轮次能改、能采用。不编版本和采用状态（T-A20）。 |
-| `MainDock.tsx` | 底部，放在共用的停靠区 `Dock` 里：共用 `GoalBarContainer`（“需要你决定 n”只数这个目标的要决定卡，读不全写“至少 n”；三张确认卡开着时卡位和输入框让开）、卡位 `MainCardSlot`、主输入框（共用 `Composer`）。卡或确认卡开着时输入框不画。卡位开着卡时停靠区限高，上面一条可拖的横分隔（决定 121-178 规则 3）。 |
-| `MainCardSlot.tsx` | 卡位：队列的要决定和请知悉一次一张，用共用 `DecisionCard`（`placement="dock"`）。普通卡：卡头（定位、位次、全部、下一条、稍后处理）、答复框和批注、冲突选项、详情、问秘书、主按钮（确定 / 采用候选 / 让秘书补检查 / 请知悉卡上的“全部标为已读（n 条）”），选项和字按 cardKey 记。“全部标为已读”的计数、先问和写是共用的 `useSeenAll`、`SeenAllConfirm`，和需要你决定页同一套。请知悉卡的标题用 `TextParts`（缩短的 id、路径、时间悬停看全值）。卡头的“全部”去需要你决定页这个目标所在工作区的全部（`all=1`）。节点审核卡：共用 `NodeReviewBody`，提交 / 认可 / 退回重做；卡开着时读正文，读到就把右栏切到只看这一步文件的 Diff，卡走了撤掉过滤。 |
-| `MainMap.tsx` | 右栏两张地图：任务图（导航读到的已采用计划，树 / 大纲、查找、图例、整页查看）和架构图（当前工作 / 全部，冲突卡的重叠文件点亮，查找，语义联系）。两张图都有悬停卡、双击固定、右键新标签打开、点组先展开再选中、详情（共用 `MapNodeDetail`）、进入这一层和面包屑、依赖连线；选中流程时非流程行变暗、画语义弧。 |
+| `MainDock.tsx` | 底部，放在共用的停靠区 `Dock` 里：共用 `GoalBarContainer`（“需要你决定 n”只数这个目标的要决定卡，并掉的也数，用 `cardCountOf`，和左栏同数，决定 121-178 对核查的裁定 B2；读不全写“至少 n”；三张确认卡开着时卡位和输入框让开；页面没有在显示的目标时不画，W8）、卡位 `MainCardSlot`、主输入框（共用 `Composer`，Ctrl/⌘+Enter 发送）。卡或确认卡开着时输入框不画。卡位开着卡时停靠区限高，上面一条可拖的横分隔（决定 121-178 规则 3）。 |
+| `MainCardSlot.tsx` | 卡位：队列的要决定和请知悉一次一张，用共用 `DecisionCard`（`placement="dock"`）。普通卡：卡头（定位、位次、全部、下一条、稍后处理）、答复框和批注、冲突选项、详情、问秘书、主按钮（确定 / 采用候选 / 让秘书补检查 / 请知悉卡上的“全部标为已读（n 条）”），选项和字按 cardKey 记。“全部标为已读”的计数、先问和写是共用的 `useSeenAll`、`SeenAllConfirm`，和需要你决定页同一套。请知悉卡的标题用 `TextParts`（缩短的 id、路径、时间悬停看全值）。卡头的“全部”去需要你决定页这个目标所在工作区的全部（`all=1`）。决定 121-178 第 4 包：窗格在旁边时卡只留卡头、标题、一句为什么、选项或答复框、按钮，详情在窗格的“详情”页签（`rowDetailOf` + `CardDetailPane`，和需要你决定页同一套）；窗格不在旁边（右栏隐藏、全部收起、一栏排）时卡上照旧“详情 / 收起详情”原地展开。详情页签被 × 关掉后，卡上出一颗安静的“详情”，点了重开页签（W5）。冲突卡三个选项带说明，选项组叫“怎么处理冲突”。节点审核卡：共用 `NodeReviewBody`，提交 / 认可 / 退回重做；卡开着时读正文，读到就把右栏切到只看这一步文件的 Diff，卡走了撤掉过滤。 |
+| `MainMap.tsx` | 右栏两张地图：任务图（导航读到的已采用计划，树 / 大纲、查找、图例、在大窗格里打开）和架构图（当前工作 / 全部，冲突卡的重叠文件点亮，查找，语义联系）。两张图都有悬停卡、双击固定、右键新标签打开、点组先展开再选中、详情（共用 `MapNodeDetail`）、进入这一层和面包屑、依赖连线；选中流程时非流程行变暗、画语义弧。决定 121-178 第二批：地图下的详情套 `DetailUnder`（横线可拖、能收成一行，比例和收起存本机）；图例是浮层（`thumbLegendOf`）；大窗格开着同一张图时不画“在大窗格里打开”“完整架构图”；冲突时查找框旁写“两个目标都要改 n 个文件，图上找到 m 个”，图外的文件列成“不在架构图里”（`conflictRows`）；当前工作写“正在处理 n 个文件，在 m 个模块”，数取 Host 的 `architecture/work-scope` counts，树上没有的另说“其中 k 个不在架构图里”（`workNoteOf`）；这两句截了有悬停全文（问题表 A4、A5，小修 F2）；没有图时两张页签各写两行“图怎么才会有”，不画图例和大窗格入口（D8）；选中的流程变了（`#flow=`、语义块里点一条）范围切到“全部”，人可以再切回（D10）。 |
 | `semantic.ts` | `readSemanticPages`：语义联系和流程各读到底（超 100 页算“太多”），只在语义联系开着时读。`flowMarks`：选中的流程画在架构图上。 |
 | `queries.ts` | `useMainRead`：导航、`main/read` 分页链、最新请求的 `requests/read`、决定队列、自治档锁、收件人、展开的已答卡正文，交 `adaptMain` 变成页面数据。`SnapshotReader`：只在检查通知展开时读设置快照。 |
 | `queue.ts` | 决定队列本身是共用的 `useDecisionQueue`；这里只留 `readNodeReview`（开着的节点审核卡的 `goals/delivery` 和这些文件一次 `files/uncommitted`）。 |
@@ -56,7 +56,8 @@ flowchart TB
   Dock --> Comp["Composer 主输入框"]
   Panel --> Aux["AuxPanelContainer"]
   Aux --> Maps["MainMap：MapToolbar、MapSearch、ScopeSwitch、Crumbs、MapThumb、HoverCard、MapLegend"]
-  Aux --> ND["MapNodeDetail、MainNodePage"]
+  Aux --> ND["MapNodeDetail（DetailUnder）、MainNodePage"]
+  Aux --> CDP["CardDetailPane 决定卡的“详情”页签"]
   Aux --> Tools["文件、文件页、命令、Diff"]
   classDef shared fill:#eef4ff,stroke:#3b6db3,stroke-width:2px,color:#111
   class Shell,Rail,LV,HeadParts,ThreadParts,GoalBar,DCard,Comp,Aux,Maps,ND,Tools shared
@@ -69,7 +70,7 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`AppShell`（split，`usePanel`、`useDensity`）、`RailContainer` / `useNav` / `useArchivedLines`、`CenterHead`（`titleNode`、`secondary`、`more`）、`AutonomyMenu` / `useAutonomyMenu` / `autonomyMoreGroup`、`Tabs`、`DensityMenu` / `densityMoreGroup`、`PanelToggle`、`ConnectionNote`、`PageLoading`、`SysLine`、`UserBubble`、`AgentProse`、`FoldRow`、`useStickToBottom`、`InlineText`、`Markdown`、`TextParts`、`RunSteps` / `useRunSteps` / `densityFlags`、`Dock`、`GoalBarContainer`、`DecisionCard`（含 `NodeReviewBody`、`useAskCard`、`useWithdrawCheck` 等写 hook、`useSeenAll`、`SeenAllConfirm`）、`useDecisionQueue`、`Composer` / `useSubmitRequest`、`LineViewContainer`、`AuxPanelContainer` / `useAuxState`、`MapToolbar`、`MapSearch` / `MapSearchResults`、`ScopeSwitch`、`Seg`、`Crumbs`、`MapThumb` / `useMapNodes`、`HoverCard`、`MapLegend`、`MapNodeDetail`、`Button`、`Icon`。
+`AppShell`（split，`usePanel`、`useDensity`）、`RailContainer` / `useNav` / `useArchivedLines`、`CenterHead`（`titleNode`、`secondary`、`more`）、`AutonomyMenu` / `useAutonomyMenu` / `autonomyMoreGroup`、`Tabs`、`DensityMenu` / `densityMoreGroup`、`PanelToggle`、`ConnectionNote`、`PageLoading`、`SysLine`、`UserBubble`、`AgentProse`、`FoldRow`、`useStickToBottom`、`InlineText`、`Markdown`、`TextParts`、`RunSteps` / `useRunSteps` / `densityFlags`、`Dock`、`GoalBarContainer`、`DecisionCard`（含 `NodeReviewBody`、`useAskCard`、`useWithdrawCheck` 等写 hook、`useSeenAll`、`SeenAllConfirm`）、`useDecisionQueue`、`Composer` / `useSubmitRequest`、`LineViewContainer`、`AuxPanelContainer` / `useAuxState`、`MapToolbar`、`MapSearch` / `MapSearchResults`、`ScopeSwitch`、`Seg`、`Crumbs`、`MapThumb` / `useMapNodes`、`HoverCard`、`MapLegend` / `thumbLegendOf`、`MapNodeDetail`、`Button`、`Icon`；决定 121-178 第二批加的：`ReadColumn`、`CardDetailPane` / `useCardDetailTab`、`DetailUnder`、`conflictRows`、`workNoteOf`、`Tip`、`keysText`。
 
 ### 0.5 和旧页有意不同的地方
 
@@ -168,17 +169,19 @@ MVP 主路的大部分都在这页：提需求（输入框）→ 出方案（方
 - 卡位：每张卡的选项、说明、批注按 cardKey 记，在途和失败也按卡记。
 - 左栏：线的顺序第一次读到时定下，之后有变化只提示“顺序已变 · 重新排序”。
 - 右栏：`useAuxState`（页签、文件页、节点页、放大、文件树展开、文件草稿、命令、Diff 和“只看这一步”）和地图状态（`useMapNodes`：悬停、关系悬停、固定、两图进入的层级、架构图选中；视图、范围、查找、语义联系）。
-- 本机（裁定 15）：主题、两栏宽度、显示档、右栏开合；开着卡时停靠区的高度（决定 121-178）。
+- 本机（裁定 15）：主题、两栏宽度、显示档、右栏开合；开着卡时停靠区的高度（决定 121-178）；正文宽度、右栏地图和详情的比例和收没收、收起的提示（决定 121-178 第二批）。
 
 ## 6. 交互细节
 
-- **Esc**：取消确认、接受现有结果、复制、线的取消确认：Esc = 关上，焦点回打开它的按钮（共用 `ConfirmCard`）。自治档菜单 Esc 关、焦点回按钮（共用 `Menu`）。地图查找框按裁定 12：第一次清词并收起结果，第二次离开输入框。
-- **回车**：地图查找框回车选第一个结果；语义流程行 Enter/空格选中。输入框没有回车发送（裁定 16：发送快捷键这次不加）。决定 121-178 重开裁定 16：第 5 包加 Ctrl/⌘+Enter 发送（中文输入法组字时不触发），还没做。
+- **Esc**：取消确认、接受现有结果、复制、线的取消确认：Esc = 关上，焦点回打开它的按钮（共用 `ConfirmCard`）。自治档菜单 Esc 关、焦点回按钮（共用 `Menu`）。地图查找框按裁定 12：第一次清词并收起结果，第二次离开输入框。右栏的图例浮层只认它所在窗格里的 Esc 和焦点不在任何元素上时的 Esc（组字时不算），输入框里按 Esc 焦点不离开输入框（决定 121-178 小修 F1）。
+- **回车**：地图查找框回车选第一个结果；语义流程行 Enter/空格选中。输入框 Ctrl+Enter（Mac 上 ⌘+Enter）发送，单按 Enter 换行，中文输入法组字时不算；发送按钮的提示条写这个键（决定 121-178 第 5 包，重开裁定 16）。全站快捷键登记在 `components/Help/keys.ts`，按 ? 打开快捷键表（输入框里打的 ? 不算）。
 - **焦点**：确认卡打开时“不取消”拿焦点，关上回到打开它的按钮，没有焦点陷阱。“让秘书补检查”“在对话里修改”后焦点进输入框。
 - **悬停**：左栏线行出悬停卡；地图节点出悬停卡；线视图的状态、控制、发送方式出说明卡；详情里的关系项悬停画依赖线。悬停卡由 Floating UI 放：左栏的卡留在左栏里，下方放不下翻到上方；地图的卡开在节点下方，留在窗格里；都不盖住被悬停的东西（决定 121-178 规则 5）。
 - **窄中栏**：中栏窄于 33.75rem、28.75rem 时页头依次不画“秘书（主对话）”这类浅字；窄于 32rem 时自治档和显示档收进“…”，选一行做原控件的事（改自治档写成功才关菜单，失败留着菜单和失败的字）。
 - **停靠区**：卡位开着卡时停靠区最多占中栏 55%，上面至少留页头和对话三行；卡头和按钮留在屏上，只有卡的正文滚。停靠区和对话之间的横分隔可拖高（↑ ↓、Home、双击恢复），拖过的高度记在本机。
-- **拖动分隔**：共用外框：指针拖动；←/→ 每次 16px，Shift 64px；Home 回默认；End 到最大；双击回默认。左栏 180–360px；右栏 360 到“总宽 − 左栏 − 360”。默认 232/480，≤1240px 时 208/420。宽度存本机。
+- **拖动分隔**：共用外框：指针拖动；←/→ 每次 16px，Shift 64px；Home 回默认；End 到最大；双击回默认。左栏 180–360px；右栏 360 到“总宽 − 左栏 − 360”。默认 232/480，≤1240px 时 208/420。宽度存本机。中栏没拖过时 = 正文宽 + 两侧留白 88，宽屏多的给窗格（决定 121-178 第 5 包，见 [layout.md](../layout.md)）。
+- **正文宽度**：对话列（`ReadColumn`）有自己的宽度，默认 40rem，悬停露出拖动边；中栏没拖过时只有右边一条，拖它中栏跟着变；← → 每次 1rem，双击恢复；范围 28rem 到“中栏宽减两侧留白”；列宽 = min（正文宽度，中栏宽），中栏窄时两侧留白连续缩到 0，这时上限是中栏宽，边的值是画出来的宽，正文边和中栏分隔的抓取区隔开 1.25rem（决定 121-178 第 5 包，小修 R-2，收尾 K-R1）。输入框和正文的字一样宽。
+- **右栏地图和详情**：地图下的节点详情上面一条横线，可拖高（↑ ↓、Home、双击），头上“收起详情”收成一行；比例和收没收存本机（决定 121-178 第 3 包，W1）。大窗格开着同一张图时，卡头定位和别处的跳转在大窗格的图里选中，窗格区的页签不动。
 - **地图缩略图**：可拖动、滚轮平移；“回到起点”。
 - **滚动**：开页滚到底；人在底部时新消息跟着滚，往上翻了就不动；换目标当新开一页（`useStickToBottom`）。
 - **定时器**：开着的活 Run 块 5 秒重读它的步骤；断流 2 秒重连；页面太多每 15 秒全读（api 层）。
@@ -193,9 +196,10 @@ MVP 主路的大部分都在这页：提需求（输入框）→ 出方案（方
 |---|---|
 | 加载中 | 对话栏 `PageLoading`，不画成空 |
 | 没有工作区 | 左栏只有项目名和底栏；目标栏、任务图不画（和旧页不同，待定） |
-| 没有目标 | 标题“还没有目标”，任务图查找框旁写同一句 |
+| 没有目标 | 标题“还没有目标”；不画目标栏（不写“状态未读 0/0 已满足”，决定 121-178 W8）；右栏任务图页签写两行“说出你要做的事，秘书会起草目标和 2–3 个方案，在对话里改好再采用。”“采用后自动执行，方案里的任务画在这里。”，不画图例和“在大窗格里打开”（D8） |
+| 空对话 | 正文列里“怎么开始”：两行说明、三句示例，点一句只填进输入框、不发送（决定 121-178 第 5 包） |
 | 目标没有计划 | 任务图提示“这个目标还没有采用的计划” |
-| 没有采纳的架构 | 架构图提示“还没有采纳的架构” |
+| 没有采纳的架构 | 架构图页签写两行：“秘书起草第一个方案时会一起给出初始架构，你在卡上确认采用后，架构图画在这里。”和架构图、注记存在哪、设置里可以改（D8）；读失败照旧只写失败的字 |
 | 首读失败 | 导航读失败：整栏一行字加“重试”，不读 `main/read`（T-A12）；`main/read` 失败：对话栏一行字加“重试”，目标栏、左栏照画（T-A13） |
 | 断流、页面太多、重读失败 | 中栏顶的 `ConnectionNote`，数据留着 |
 | 没连上 Host | 共用的“没连上 Host”（裁定 5） |
@@ -228,16 +232,17 @@ MVP 主路的大部分都在这页：提需求（输入框）→ 出方案（方
 - **底部（`main-dock.test.tsx`）**：目标栏“需要你决定 5”从已读的队列开这个目标的第一张卡，输入框让开，“下一条”翻卡、不写（T-A06、T-A07）；没有 round 的卡“问秘书”只提交你的字、卡的目标、不带引用（T-A10、B9-4）；“请知悉”从左栏开卡不写，“全部标为已读（1 条）”带页 token 和工作区版本写一次（T-A15）；有可恢复的文件时先出确认卡和那句话，取消不写、焦点回按钮，确认后写一次（W3）；发送在页面目标上提交，你的字马上出现，脚注写交给哪位秘书（T-A02、B8-1）；收件人读失败不写那句（B8-3）；“在对话里修改”发不带目标、接着原请求的请求（B9-1）。
 - **节点审核（`main-dock.test.tsx`）**：`?review=1` 打开节点卡一次并从地址去掉，右栏显示这一步的 Diff，“通过并提交”带行文件和两个 pin（U1、U2，截图审裁定乙 7）；“退回去改”发原因、不提交，对话里写准确的退回回执（U4，乙 5）；工作区干净时主按钮“认可”，发 acknowledge、message 为 null（U3）；`goals/delivery` 读失败写“读不到这一步的改动”，两个审核按钮灰（U11）。
 - **文字和页头（决定 121-178，`text-render.test.tsx`、`text-spread.test.tsx`、`head-more.test.tsx`）**：计划回答画成摘要和候选任务、不露 JSON，正文按 Markdown 画，路由轮是一条系统行，被并进的追问是你的气泡加一条系统行、不画运行块、不露关闭码（R1、R2、R7、W4）；请知悉折叠行把 id、路径、时间写成页面的话，悬停看全值（R4）；检查通知的折叠写检查 id、命令用等宽（R6）；页头、左栏、右栏树根写短标题，标题里的行内代码画成代码（R3、C5）；“…”里自治档和显示档的行做原控件的事。几何（长标题时页头控件点得到、窄中栏不画浅字、停靠区限高）在 `tests/e2e/frame.e2e.test.ts`、`dock.e2e.test.ts`、`breakpoints.e2e.test.ts`。
+- **决定 121-178 第二批**：目标栏和左栏目标行在有并掉的 change_pending 时同数，对话里不单列它，打开候选行时卡位有候选、点“稍后处理”卡关上（`main-dock` 的 B2/B4、B3/X1）；卡位开卡时窗格切到“详情”，关掉页签后卡上的“详情”把它叫回来（`main-dock` 的 3a-6、W5/B14）；空对话的说明和示例、示例接在自己打的字后面、没有目标时不画目标栏（`guide.test.tsx`）；Ctrl/⌘+Enter 发送（`Composer.test.tsx`）；大窗格开着同一张图时卡头定位在大窗格里选中、窗格区不动（`big-pane.test.tsx`）；右栏冲突文件的计数和图外行、“正在处理”的数、目标节点页的“目标原文”、没有图时的两行、流程打开时切到“全部”（`main-map` 的 A4、A5、A7、D8、D10）；地图下详情的分界、收起后刷新还在（`tests/e2e/map-frame.e2e.test.ts`）；正文宽度（`reading.e2e.test.ts`）。
 - **右栏（`main-dock.test.tsx`、`main-map.test.tsx`）**：任务图画导航读到的计划，没有计划写明（T-B08、SPEC-12a）；`#flow` 打开架构图和语义层、在树上标步（B9-M1、B9-M3）；悬停任务不读，卡写阶段和模块、“负责”写“—”（T-B10、SPEC-3）；点任务读 `graph/detail` 三段并显示，“关闭详情”关上（T-B11）；点目标行不读详情，详情列阶段（READS-11）；固定、进入这一层、新标签打开；详情里相关任务悬停画依赖线、点了打开（SPEC-14）；“在对话里问”把节点放进输入框作引用（决定 33）；`#flow` 把不在流程上的行变暗，写哪几步没画线。
 
 没在本页测试里钉的：T-A08（冲突卡按目标顺序答，共用写口的 `card-writes` 测试管）；T-A09（有 requestRef 的卡问那一轮，场景里没有这种卡）；T-A21；目标栏和三张卡的行为（E3U-4b ①–⑧、GAPA2 T9/T10，共用目标栏的 `S1-goal-bar` 测试管；GAPA2 T2 现在没有测试钉）；候选卡采用（GAPA1 T3，共用写口）；卡定位（B9-2、B9-3，接上了没单测）；右栏文件和命令（共用右栏的测试管）。切换包删旧测试时会列出哪些行为没人接住，交 lead 定。
 
 ## 10. 样式
 
-- 本页没有自己的 CSS 文件：旧板 `<style>` 里的规则都收进了共用处（`body` 和 `.tp-*`、`.dc-field/.dc-input/.dc-check*` 在 `styles/shared.css`；自治档菜单的 `.menu.at-left`、`.menu-item.two` 在 `components/AutonomyMenu/autonomy-menu.css`；“接受现有结果”在 `components/GoalBar/goal-bar.css`；气泡里引用的 `.bq*` 在 `components/Conversation/conversation.css`）。
+- 本页的 CSS 只有 `pages/Main/main.css`（决定 121-178 第 5 包）：空对话的说明和示例（`.thread-empty`），前缀 `:where([data-page="main"])`。旧板 `<style>` 里的规则都收进了共用处（`body` 和 `.tp-*`、`.dc-field/.dc-input/.dc-check*` 在 `styles/shared.css`；自治档菜单的 `.menu.at-left`、`.menu-item.two` 在 `components/AutonomyMenu/autonomy-menu.css`；“接受现有结果”在 `components/GoalBar/goal-bar.css`；气泡里引用的 `.bq*` 在 `components/Conversation/conversation.css`）。
 - 不搬：只给示例轨道用的轨道图例、轨道和日历的规则。
 - 用到的 kit.css：令牌、外框 `.app`、分隔、左栏、页头和菜单、对话、方案卡、底部（目标栏、输入框、决定卡）、右栏、页签条、文件树、文件页、引用条、命令、Diff、方格状态、线视图。
-- 布局：五列网格 `var(--rail-w,232px) 0 1fr 0 min(var(--panel-w,480px), 100% − rail − 360px)`；`.no-panel` 收右栏，`.panel-max` 收中栏；≤1240px 默认 208/420；≤960px 单列。对话列最宽 640，底部列最宽 576。
+- 布局：五列网格 `var(--rail-w,232px) 0 1fr 0 min(var(--panel-w,480px), 100% − rail − 360px)`；`.no-panel` 收右栏，`.panel-max` 收中栏；≤1240px 默认 208/420；≤960px 单列。对话列是共用的正文列（默认 40rem，可拖，存本机），底部列和正文的字一样宽（决定 121-178 第 5 包）。
 
 ## 11. 示例数据和死代码（不搬）
 
@@ -271,7 +276,7 @@ MVP 主路的大部分都在这页：提需求（输入框）→ 出方案（方
 - **Q3 项目名**：已定，读 bootstrap，写导航读选中的那个工作区的名字，没有就第一个（裁定 11）。
   - **待定**：没有工作区时左栏、目标栏、任务图和旧页的差别（lead 定“以后再说”）。
 - **Q4 对话滚动**：已定，开页滚到底；在底部时跟着新消息滚，往上翻了不动（裁定 16）。
-- **Q5 回车发送**：已定，这次不加（裁定 16）。决定 121-178 重开：第 5 包加 Ctrl/⌘+Enter 发送，中文输入法组字时不触发，还没做。
+- **Q5 回车发送**：已定：Ctrl/⌘+Enter 发送，单按 Enter 换行，组字时不算（决定 121-178 重开裁定 16，第 5 包已做）。
 - **Q6 一个查询还是多个**：已定，按接口分查询（裁定 7）。
 - **Q7 本地气泡**：已定，照旧用页内的等重读列表（`useGoalLocal`），重读带回同一 root 再去掉；没用乐观更新。
 - **Q8 卡的副动作**：已定，不画（裁定 9）。

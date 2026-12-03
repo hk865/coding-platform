@@ -7,6 +7,7 @@ import { useAskCard } from '../../components/DecisionCard/index.js';
 import { Dock } from '../../components/Dock/index.js';
 import { GoalBarContainer } from '../../components/GoalBar/index.js';
 import { useSubmitRequest } from '../../components/Composer/index.js';
+import { cardCountOf } from '../../view-model/decide.js';
 import type { GoalLocal, GoalLocalPatch } from './local.js';
 import { cardRowsOf, MainCardSlot, type CardSlotPage } from './MainCardSlot.js';
 import type { MainRead } from './queries.js';
@@ -37,6 +38,7 @@ export type MainDockProps = {
   goalParam: string | null;
   draft: MainDraft;
   page: CardSlotPage;
+  reopenDetail: (() => void) | null;
 };
 
 const linesOf = (quote: FileQuote) => (quote.a === null ? '整个文件' : quote.a === quote.b ? '第 ' + String(quote.a) + ' 行'
@@ -46,11 +48,12 @@ const linesOf = (quote: FileQuote) => (quote.a === null ? '整个文件' : quote
  * The dock under the conversation (Main:776-1025): the Goal bar with its three cards, the card slot, and the
  * composer. The composer steps aside while a card or one of the Goal bar's cards is open (Main:4882).
  */
-export function MainDock({ read, local, patch, goalParam, draft, page }: MainDockProps) {
+export function MainDock({ read, local, patch, goalParam, draft, page, reopenDetail }: MainDockProps) {
   const { data, nav } = read;
   const rows = cardRowsOf(data?.decisions ?? null);
   const shown = nav?.selectedGoalId ?? null;
-  /* A06: the Goal bar counts only this Goal's cards; the queue's partial count is a lower bound (121-146/U4) */
+  /* A06: the Goal bar counts only this Goal's cards, as the Host does (a merged change_pending too, wave-2 B2); the
+     queue's partial count is a lower bound (121-146/U4) */
   const goalRows = rows.filter((row) => row.level === 'decide' && row.goalId === shown);
   const partial = data?.decisions?.counts.complete === false;
   const onReport = useCallback((lines: GoalLocal['control']) => patch({ control: lines }), [patch]);
@@ -61,13 +64,13 @@ export function MainDock({ read, local, patch, goalParam, draft, page }: MainDoc
     <Dock limit={slotShown}>
       <GoalBarContainer page="main" goalId={goalParam} pendingSourceRequests={read.pendingSourceRequests}
         decide={goalRows.length === 0 ? null : {
-          count: (partial ? '至少 ' : '') + String(goalRows.length),
+          count: (partial ? '至少 ' : '') + String(cardCountOf(goalRows)),
           target: { onOpen: () => patch({ card: goalRows[0]!.key, facts: false }) },
         }}
         onReport={onReport} onCardChange={onCardChange} />
       {data !== null && scope !== null ? (
         <MainCardSlot data={data} scope={scope} local={local} patch={patch} page={page}
-          nodeGoalRevision={read.nodeGoalRevision} retryNode={read.retryNode} />
+          nodeGoalRevision={read.nodeGoalRevision} retryNode={read.retryNode} reopenDetail={reopenDetail} />
       ) : null}
       {!slotShown && !local.goalCard ? <MainComposer read={read} local={local} patch={patch} draft={draft} /> : null}
     </Dock>
@@ -79,7 +82,7 @@ export function MainDock({ read, local, patch, goalParam, draft, page }: MainDoc
  * about), the file quotes in the draft, and the footnote — the send's failure, the quotes' note, or who the words go
  * to (B8). No keyboard shortcut sends (ruling 16).
  */
-function MainComposer({ read, local, patch, draft }: Omit<MainDockProps, 'goalParam' | 'page'>) {
+function MainComposer({ read, local, patch, draft }: Omit<MainDockProps, 'goalParam' | 'page' | 'reopenDetail'>) {
   const { data, nav } = read;
   const { hub } = useApi();
   const submit = useSubmitRequest();

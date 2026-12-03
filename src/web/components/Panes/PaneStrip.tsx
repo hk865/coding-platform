@@ -1,6 +1,7 @@
 import { buttonClass } from '../Button/index.js';
 import { Icon, type IconName } from '../Icon/index.js';
 import { StripBadge } from '../Strip/index.js';
+import { Tip } from '../Tip/index.js';
 
 export type PaneStripItem = {
   slot: number;
@@ -23,11 +24,13 @@ export function PaneStrip({ items }: { items: readonly PaneStripItem[] }) {
     <nav className="pane-strip" aria-label="收起的窗格">
       <div className="strip-sec">
         {items.map((item) => (
-          <button key={item.slot} className={buttonClass({ kind: 'icon', className: 'strip-btn' })} type="button" title={item.tip}
-            aria-label={item.name + (item.count === null ? '' : ' ' + item.count.text)} onClick={item.restore}>
-            <Icon name={item.icon} />
-            {item.count !== null ? <StripBadge text={item.count.text} warm={item.count.warm} /> : null}
-          </button>
+          <Tip key={item.slot} text={item.tip} side="beside">
+            <button className={buttonClass({ kind: 'icon', className: 'strip-btn' })} type="button"
+              aria-label={item.name + (item.count === null ? '' : ' ' + item.count.text)} onClick={item.restore}>
+              <Icon name={item.icon} />
+              {item.count !== null ? <StripBadge text={item.count.text} warm={item.count.warm} /> : null}
+            </button>
+          </Tip>
         ))}
       </div>
     </nav>
