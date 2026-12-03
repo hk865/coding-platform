@@ -40,7 +40,9 @@ describe('the architecture page on a real Host', () => {
     /* layout 121-176: at Chromium's 1280 the architecture is the big pane beside the conversation (whose map has a 图例 too) */
     expect(await page.locator('.kit.app.has-big > .big-pane [data-page="architecture"]').count()).toBe(1);
     const own = page.locator('[data-page="architecture"]');
-    await own.getByRole('button', { name: '图例' }).click();
+    /* the pane's bar is narrow, so its switches are under … (polish 121-178 rule 4, review C2) */
+    await own.getByRole('button', { name: '更多' }).click();
+    await own.getByRole('menu', { name: '更多' }).getByRole('menuitemcheckbox', { name: '图例' }).click();
     await own.getByLabel('图例', { exact: true }).locator('text=本目标未改动').waitFor();
     expect(problems).toEqual([]);
     await page.close();

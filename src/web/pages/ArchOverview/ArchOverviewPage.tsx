@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useRootFontSize, useTheme } from '../../components/AppShell/index.js';
+import { MoreMenu } from '../../components/MoreMenu/index.js';
 import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { Crumbs } from '../../components/Crumbs/index.js';
 import { MapSearch } from '../../components/MapSearch/index.js';
@@ -19,6 +20,7 @@ import { pageTextOf } from '../../api/error-text.js';
 import { hrefOf, lineQueryOf } from '../../hrefs.js';
 import type { ArchMap } from '../../maps/arch-layout.js';
 import type { ArchDeepenRow, ArchExploreRow } from '../../view-model/arch-overview.js';
+import { goalLabelOf } from '../../view-model/text.js';
 import { useArchActions } from './actions.js';
 import { ArchCanvas, type CaptionRow } from './ArchCanvas.js';
 import { ArchSide, type CommitBox } from './ArchSide.js';
@@ -173,11 +175,18 @@ export function ArchOverviewPage() {
   };
 
   const goal = reads.scope?.goal ?? null;
-  const goalText = goal === null ? '' : goal.ordinal === null ? goal.objective : '目标 ' + goal.ordinal + ' · ' + goal.objective;
+  const goalText = goal === null ? '' : goalLabelOf(goal);
   const blank = reads.status === 'ready' ? null
     : reads.status === 'loading' ? { text: '正在读取…', retry: null }
       : reads.status === 'error' ? { text: pageTextOf(reads.error), retry: reads.retry } : { text: '还没有采用的架构图', retry: null };
-  const toggle = (on: boolean) => 'seg-btn' + (on ? ' is-on' : '');
+  /* the bar's three switches; a narrow bar shows them under … (archoverview.css, polish 121-178 rule 4) */
+  const switches = [
+    { label: '只看当前工作', on: s.workOnly, title: '只保留正在处理的文件所在的路径，其余变淡',
+      go: () => set((p) => ({ workOnly: !p.workOnly, hover: null, hoverE: null })) },
+    { label: '语义联系', on: s.semOn, title: 'Agent 写下的联系和流程，不是代码依赖',
+      go: () => set((p) => ({ semOn: !p.semOn, semPick: null, semPair: null, semFlow: null, semHover: null, semError: '', semBusy: null })) },
+    { label: '图例', on: s.legend, title: undefined, go: () => set((p) => ({ legend: !p.legend })) },
+  ];
   return (
     <div className={'kit ov' + (theme === 'light' ? ' t-light' : '')} data-page="architecture">
       <PageBar variant="ov" back={mainHref} title="完整架构图" sub={goalText}>
@@ -185,11 +194,12 @@ export function ArchOverviewPage() {
         <span className="sp"></span>
         <MapSearch className="ov-search" placeholder="查找模块、分组或文件" value={s.q} note={view?.qNote || null} clearable={s.q.trim() !== ''}
           onChange={(q) => set({ q, hover: null, hoverE: null })} onClear={() => set({ q: '', hover: null, hoverE: null })} onEnter={openFirst} />
-        <button className={toggle(s.workOnly)} type="button" aria-pressed={s.workOnly} title="只保留正在处理的文件所在的路径，其余变淡"
-          onClick={() => set((p) => ({ workOnly: !p.workOnly, hover: null, hoverE: null }))}>只看当前工作</button>
-        <button className={toggle(s.semOn)} type="button" aria-pressed={s.semOn} title="Agent 写下的联系和流程，不是代码依赖"
-          onClick={() => set((p) => ({ semOn: !p.semOn, semPick: null, semPair: null, semFlow: null, semHover: null, semError: '', semBusy: null }))}>语义联系</button>
-        <button className={toggle(s.legend)} type="button" aria-pressed={s.legend} onClick={() => set((p) => ({ legend: !p.legend }))}>图例</button>
+        <div className="ov-2nd">
+          {switches.map((x) => (
+            <button key={x.label} className={'seg-btn' + (x.on ? ' is-on' : '')} type="button" aria-pressed={x.on} title={x.title} onClick={x.go}>{x.label}</button>
+          ))}
+        </div>
+        <MoreMenu className="head-more" groups={[{ rows: switches.map((x) => ({ label: x.label, checked: x.on, toggle: true, title: x.title, onSelect: x.go })) }]} />
         <ThemeToggle />
       </PageBar>
       <div className="ov-body">

@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { DecisionOptions } from '../../components/DecisionCard/DecisionOptions.js';
 import { Icon } from '../../components/Icon/index.js';
 import type { GoalsConflict } from '../../view-model/goals.js';
+import { localShortAt } from '../../view-model/task-map.js';
 
 /** What each answer does (GB:1799-1803). */
 const HOW: Readonly<Record<string, string>> = {
@@ -32,7 +33,7 @@ export function ConflictSection({ conflict: c, err, picked, facts, fileSq, on }:
   const files = c === null ? [] : c.files.map((f) => f.path);
   const rows = c === null ? [] : [
     { k: '重叠的文件', v: '', files },
-    { k: '检测时间', v: c.openedAt ?? '—', files: [] },
+    { k: '检测时间', v: c.openedAt === null ? '—' : localShortAt(c.openedAt), files: [] },
     { k: '其他目标', v: c.labels.length > 0 ? c.labels.join('；') : '—', files: [] },
   ];
   return (

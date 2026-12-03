@@ -28,6 +28,7 @@ import {
   type TaskMapQueueRead, type TaskMapTimeData, type TaskMapTimelineRead,
   type TaskMapTrackLineRead, type TaskMapTrackPageRead,
 } from '../../view-model/task-map.js';
+import { NO_NAMES } from '../../view-model/text.js';
 import { asRecord, asText } from '../../view-model/values.js';
 import type { TrackWin } from '../../maps/track.js';
 
@@ -300,7 +301,7 @@ async function readDetail(client: HostClient, found: Found, graph: TaskMapGraphR
   /* the failure facts, the round chain and the anomaly anchors: each read hides only its own block */
   const failing = asRecord(asRecord(row.failure).round);
   const checkRows = Array.isArray(failing.failingChecks) && failing.failingChecks.length > 0 ? await readCheckRows(client, scope, signal) : null;
-  detail.failure = factsOf(row, checkRows, { attempt: false, rework: false, exit: false });
+  detail.failure = factsOf(row, NO_NAMES, checkRows, { attempt: false, rework: false, exit: false });
   if (typeof failing.ordinal === 'number' && failing.ordinal >= 2) {
     try {
       const read = ready<unknown>(await client.post('verification/round', scope, { roundRef: failing.roundRef }, signal), 'verification/round');

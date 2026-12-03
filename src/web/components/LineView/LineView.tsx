@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { LvRecord, MainRunStepStop } from '../../view-model/main.js';
 import type { MemberLine } from '../../view-model/member.js';
 import type { NavLine } from '../../view-model/nav.js';
+import { Button } from '../Button/index.js';
 import { ConfirmCard, useConfirmFocus } from '../ConfirmCard/index.js';
 import { HoverCard, useHoverCard } from '../HoverCard/index.js';
 import type { Density } from '../RunBlock/index.js';
@@ -73,6 +74,15 @@ export type LineViewProps = {
 
 export type FactCard = { name: string; lead?: string | undefined; word: string; rows: ReadonlyArray<{ k: string; v: string }> };
 
+/** A window 760px tall or less (the audit's short windows: 1024×600, 1280×720, 1366×768). */
+const SHORT = '(max-height: 760px)';
+const subscribeShort = (change: () => void) => {
+  const list = window.matchMedia(SHORT);
+  list.addEventListener('change', change);
+  return () => list.removeEventListener('change', change);
+};
+const useShortWindow = () => useSyncExternalStore(subscribeShort, () => window.matchMedia(SHORT).matches);
+
 /**
  * The one line view (shared components §5, ruling 13: Main = Plan's copy, used by Main, Plan, Decide and Member): the
  * head, the facts and controls, the record, and the composer — or, in its place, the cancel card.
@@ -83,6 +93,10 @@ export function LineView(props: LineViewProps) {
     branched: props.branched === true, record }), [row, props.archivedBucket, line, props.branched, record]);
   const hover = useHoverCard();
   const tip = hover.openId as TipKind | null;
+  /* a short window folds the facts to one line until the person opens them (polish 121-178, occ-09) */
+  const short = useShortWindow();
+  const [fold, setFold] = useState<boolean | null>(null);
+  const folded = fold ?? short;
   const focus = useConfirmFocus();
   const [confirming, setConfirming] = useState(false);
   const [mode, setMode] = useState<SendMode>('ask');
@@ -92,10 +106,11 @@ export function LineView(props: LineViewProps) {
   const ask = shownMode === 'ask';
   /* SPEC-5 (A36): the card opens on the read's own cancel control, also for a line paused at its safe point. */
   const confirmShown = confirming && line !== null && line.canCancel;
-  const card = (kinds: readonly TipKind[]) => {
+  /* a fact's card opens under it, the controls' under their right end, the composer's ways above the mode row */
+  const card = (kinds: readonly TipKind[], side: 'below' | 'below-end' | 'above') => {
     if (tip === null || !kinds.includes(tip)) return null;
     const c = tipCardOf(tip, view, ask);
-    return <HoverCard name={c.name} state={{ word: c.word, tx: 'tx-plain', tail: '' }} rows={c.rows} hint={c.hint} placement={{ kind: 'anchor' }} />;
+    return <HoverCard name={c.name} state={{ word: c.word, tx: 'tx-plain', tail: '' }} rows={c.rows} hint={c.hint} placement={{ kind: 'anchor', side }} />;
   };
   const openConfirm = (opener: HTMLElement) => {
     focus.opened({ currentTarget: opener });
@@ -113,21 +128,24 @@ export function LineView(props: LineViewProps) {
   const factCard = (id: 'state' | 'task') => {
     const c = props.factCards?.[id];
     if (hover.openId !== id || !c) return null;
-    return <HoverCard name={c.name} lead={c.lead} state={{ word: c.word, tx: 'tx-plain', tail: '' }} rows={c.rows} placement={{ kind: 'anchor' }} />;
+    return <HoverCard name={c.name} lead={c.lead} state={{ word: c.word, tx: 'tx-plain', tail: '' }} rows={c.rows} placement={{ kind: 'anchor', side: 'below' }} />;
   };
   return (
     <>
       <LineHead name={view.name} sub={view.sub} back={props.back} backLabel={props.backLabel ?? '回到主对话'}
         backTip={props.backTip ?? '回到 秘书（主对话）'} pageTo={props.pageTo[view.page]} page={view.page} onTogglePanel={props.onTogglePanel}
         extra={props.headExtra} />
-      <section className="lv-mh" aria-label="工作线信息与控制">
-        <LineFacts view={view} task={props.task ?? { kind: 'plain', tip: '' }} arriveCard={card(['arrive'])} bindArrive={hover.bind('arrive')}
+      <section className={'lv-mh' + (folded ? ' is-folded' : '')} aria-label="工作线信息与控制">
+        <LineFacts view={view} task={props.task ?? { kind: 'plain', tip: '' }} arriveCard={card(['arrive'], 'below')} bindArrive={hover.bind('arrive')}
           stateCard={props.factCards?.state ? { card: factCard('state'), bind: hover.bind('state') } : null}
           taskCard={props.factCards?.task ? { card: factCard('task'), bind: hover.bind('task') } : null} leadFacts={props.leadFacts} />
-        <LineControls controls={view.controls} busy={busy} bind={hover.bind} card={card(['pause', 'resume', 'cancel', 'requeue'])}
+        <LineControls controls={view.controls} busy={busy} bind={hover.bind} card={card(['pause', 'resume', 'cancel', 'requeue'], 'below-end')}
           cancelRef={focus.openerRef} extra={props.extraActions}
           on={{ pause: on.pause, resume: on.resume, requeue: on.requeue, hold: on.hold, releaseHold: on.releaseHold,
             askCancel: (event) => openConfirm(event.currentTarget) }} />
+        <Button kind="icon" size="xs" className="lv-fold" icon={folded ? 'chevDown' : 'chevUp'} aria-expanded={!folded}
+          aria-label={folded ? '展开工作线信息' : '收起工作线信息'} title={folded ? '展开工作线信息' : '收成一行：状态 · 任务 · 尝试'}
+          onClick={() => setFold(!folded)} />
       </section>
       {props.body ?? (
         <LineRecord banner={view.banner} top={props.recordTop} items={view.items} notes={props.notes} density={density}
@@ -143,7 +161,7 @@ export function LineView(props: LineViewProps) {
           ) : props.dockSlot}
           {confirmShown || props.dockSlot ? null : (
             <LineComposer lineId={lineId} name={view.name} mode={shownMode} onMode={setMode} actOff={view.actOff} ended={view.ended}
-              canSend={line !== null} sending={props.sending === shownMode} bind={hover.bind} card={card(['ask', 'act'])}
+              canSend={line !== null} sending={props.sending === shownMode} bind={hover.bind} card={card(['ask', 'act'], 'above')}
               foot={error || (taken && !ask && receipt) || footOf(view, ask)} onSend={send} />
           )}
         </div>

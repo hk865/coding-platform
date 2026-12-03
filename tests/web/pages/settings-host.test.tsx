@@ -56,7 +56,8 @@ describe('设置 on a real Host', () => {
     await waitFor(() => expect(planRow()).not.toBeNull(), LOAD);
     const row = () => within(planRow()!);
     expect(row().getByText(/2 个任务/)).toBeInTheDocument();
-    expect(planRow()!.textContent).not.toContain(lib.SETTINGS_PLAN_CHECK);
+    /* polish.md R6: the row is named by its check id, its command in mono under it (was: the command as the name) */
+    expect(row().getByText(lib.SETTINGS_PLAN_CHECK)).toHaveClass('rl-name');
     await page.user.click(row().getByRole('button', { name: '撤回' }));
     expect(row().getByText('撤回以后，这条检查不再跑；要用得重新加')).toBeInTheDocument();
     await page.user.click(row().getByRole('button', { name: '取消' }));

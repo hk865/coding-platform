@@ -15,7 +15,7 @@ export function Crumbs({ items, sep = '/', className }: CrumbsProps) {
       {items.map((c, i) => (
         <Fragment key={i}>
           {i > 0 ? <span className="sep">{sep}</span> : null}
-          <button className={'c' + (c.current ? ' is-on' : '')} type="button" onClick={c.onGo} aria-label={c.aria}>{c.label}</button>
+          <button className={'c' + (c.current ? ' is-on' : '')} type="button" onClick={c.onGo} aria-label={c.aria} title={c.label}>{c.label}</button>
         </Fragment>
       ))}
     </nav>

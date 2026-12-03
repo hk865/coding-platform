@@ -1,17 +1,18 @@
 # src/web/pages/Decide/：需要你决定
 
-`/workbench/decide?goal=&tab=&card=`（打开线时另带 `lineProject`、`lineSession`）。全局的“需要你决定”队列：待处理（要决定、请知悉）和已处理（已答复、待落实，已处理）两个页签；点一行，决定卡出现在原来输入框的位置；左栏的线在中栏打开线视图；右栏的任务图、架构图跟着打开的卡走。规格：前端重写 Decide 页规格；地址照裁定 4（筛选的目标、页签、打开的卡和线进地址，replace；地址里的卡不在了回到第一张）。
+`/workbench/decide?goal=&all=&tab=&card=`（打开线时另带 `lineProject`、`lineSession`；`goal` 定读哪个工作区，`all=1` 是这个工作区的全部目标、不筛选，读写都经 `hrefs.ts` 的 `decideAddressOf`/`decideHrefOf`，决定 121-178）。全局的“需要你决定”队列：待处理（要决定、请知悉）和已处理（已答复、待落实，已处理）两个页签；点一行，决定卡出现在原来输入框的位置；左栏的线在中栏打开线视图；右栏的任务图、架构图跟着打开的卡走。规格：前端重写 Decide 页规格；地址照裁定 4（筛选的目标、页签、打开的卡和线进地址，replace；地址里的卡不在了回到第一张）。
 
 | 文件 | 负责什么 |
 | --- | --- |
-| `DecidePage.tsx` | 读地址，组外框：左栏（`RailContainer`，目标行点一下筛选、再点取消；收件两行打开第一张卡）、中栏（队列或线视图 `LineViewContainer`）、右栏。打开一行时右栏跟着卡走（有 Task 选中它，冲突卡点亮两边都要改的文件）。答完的放行卡等已处理的读回来，再开“以后这类都这样吗”。 |
+| `DecidePage.tsx` | 读地址，组外框：左栏（`RailContainer`，目标行点一下筛选、再点看全部；收件两行看全部并打开第一张卡；取消筛选都写 `all=1`、留着 `goal`）、中栏（队列或线视图 `LineViewContainer`）、右栏。打开一行时右栏跟着卡走（有 Task 选中它，冲突卡点亮两边都要改的文件）。答完的放行卡等已处理的读回来，再开“以后这类都这样吗”。 |
 | `queries.ts` | `useDecideRead`：照 `boot.ts` `readDecide`/`readDecisionQueue`，按接口分查询、并行：队列一侧（全部页、工作区登记、各目标的任务图、候选、结构提案的文件、知识通知）是和主对话共用的 `useDecisionQueue`（`components/DecisionCard/queue.ts`）；本页另读设置快照里的检查（有带 Task 的停止卡时）、已处理页签的规则、点了“看答复”的答复正文（读到就不再读）。卡的细节读失败只是那张卡“暂时读不到”；队列、登记、任务图失败是整页读失败。加载中不画成空（裁定 10）。 |
 | `actions.ts` | `useStepWrites`（和“继续”的固定原因 `CONTINUE_TEXT`）：步骤表单里要用本页读到的计划和任务行的五个写：重新入队 / 继续（目标级中断走 `workflow/driver-start`）、重新检查（附上说明）、撤回检查并重新检查、延后 / 取消 / 恢复任务（`plans/propose` + `plans/apply`）、添加修复任务。路由、输入、钉的版本、失败的字照 `boot.ts`，字从 `api/error-text.ts` 取，失败抛共用的 `CardWriteError`。卡的其余写口用 `DecisionCard` 的 hook。 |
 | `useDecideUi.ts` | `useDecideUi`，和改它的小函数 `editOf`、`withEdit`、`withoutEdit`、`withBusy`、`withFail`。本页状态：每张卡自己的输入、在途、失败（换卡不带走，答复成功清掉）；打开的步骤和表单；问秘书的输入框和行下问答（只在本页，裁定 17）；待落实的重试；存规则提议；点过的“看答复”；右栏地图的视图状态（含悬停、关系悬停、最多 3 个固定、两张图进入的层级；换卡回到整棵树，换目标清掉固定）。 |
 | `step-view.ts` | 纯函数 `stepViewOf`：十几种步骤的标题、说明、字段、确认按钮和能不能点（字照画板）；`budgetOf` 预算框的字折成 K。 |
 | `CardStep.tsx` | 步骤表单（`.dc-step`）：规则范围、已知事实、修复任务名和检查、说明、原因、预算、失败的字。修复步骤的“报告”只写名字，链接从来没接通，不画成链接（裁定 9）。 |
-| `DecideDock.tsx` | 卡位：打开的卡（共用 `DecisionCard`，`placement="page"`）或请知悉、它的步骤、问秘书输入框（共用 `Composer`），没开卡时的提示。卡上的判法（要不要选项、确定灰不灰、说明框的话跟哪一步走）照画板 `dataVals`。按目标筛选时“标为已读”画板灰着写“还没接通”，这里不画（裁定 9）。 |
-| `QueueView.tsx` | 队列视图：页头（筛选、两个页签、返回工作台、右栏按钮）、断流横条、筛选栏、加载 / 读失败、读不到的来源、分段的行和行下问答、两种空、卡位。 |
+| `DecideDock.tsx` | 卡位：打开的卡（共用 `DecisionCard`，`placement="page"`）或请知悉、它的步骤、问秘书输入框（共用 `Composer`），没开卡时的提示。卡上的判法（要不要选项、确定灰不灰、说明框的话跟哪一步走）照画板 `dataVals`。单张请知悉上没有“标为已读”：Host 按位置标、标不了一条，标已读在段头（`SeenAll`）。 |
+| `SeenAll.tsx` | 请知悉段头和“全部标为已读（n 条）”：n 是这一页显示的请知悉条数，写一次（`noticesShownOf` 的最后一页 token、`seenThrough`、工作区版本）；还有没恢复的文件时先问。计数、先问和写是共用的 `useSeenAll`、`SeenAllConfirm`（`components/DecisionCard/seen-all.tsx`，主对话卡位同一套）；写失败的字留在段头下。按目标筛选时、已处理页签不画（筛选页的 token Host 不收，裁定 9）。 |
+| `QueueView.tsx` | 队列视图：页头（筛选、两个页签、返回工作台、右栏按钮；中栏窄时筛选和页签收进“…”，页名不缩、筛选的目标名先缩）、断流横条、筛选栏（一行，目标名带省略号、悬停看全文）、加载 / 读失败、读不到的来源、分段的行和行下问答（秘书的回答用 `AgentProse`，按 Markdown 画）、两种空、卡位；量出卡位上面要留的高度（到队列第三行的底，筛选栏、段头都算，交给 `Dock` 的 `keep`），队列总露三行。 |
 | `DecidePanel.tsx` | 右栏：共用 `AuxPanelContainer`（文件、命令、Diff 是共用的真页签），任务图和架构图两个页签由本页组：工具条、查找、结果、范围切换、树或大纲、图例，悬停卡（任务的模块名读 `graph/hover`）、双击固定、右键新标签打开、进入这一层和面包屑、依赖连线，地图下和节点页的详情（共用 `MapNodeDetail`；第一个动作是“打开决定卡”，任务有别的卡在队列里时才有）。右栏收起时什么都不读。 |
 | `panel-map.ts` | 纯函数 `taskMapOf`、`archMapOf`：从进入的那一层画起（选中的不在这一层下就回整棵树），地图的展开、选中、查找、冲突点亮（超过 12 个文件不画当前工作）、方格、标签和悬停提示的字，交给 `maps/` 的布局。 |
 | `decide.css` | 画板 `<style>` 里只这页有的规则（队列行、问答、队列底部渐隐、卡位提示、缩略图不被图例挤），选择器前缀包成 `:where([data-page="decide"])`（外框 `AppShell` 的 `page` 写在根上）。 |

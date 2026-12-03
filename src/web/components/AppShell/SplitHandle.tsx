@@ -2,8 +2,10 @@ import { useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } 
 
 /** rail: the rail's width; centre: the centre's width, the panel takes the rest (the pages with a rail, layout
  * 121-176); panel: the panel's width (Goals, which has no rail); rest: the other panes' width beside the big pane;
- * stack: the big pane's height over the other panes, a horizontal line (↑ ↓; lead ruling 12-01). */
-export type SplitSide = 'rail' | 'centre' | 'panel' | 'rest' | 'stack';
+ * stack: the big pane's height over the other panes, a horizontal line (↑ ↓; lead ruling 12-01); dock: the dock's
+ * height under the conversation while a decision card is open, a horizontal line whose ↑ makes the dock taller
+ * (polish 121-178 rule 3). */
+export type SplitSide = 'rail' | 'centre' | 'panel' | 'rest' | 'stack' | 'dock';
 
 export type SplitHandleProps = {
   side: SplitSide;
@@ -34,6 +36,7 @@ const clamp = (value: number, [min, max]: readonly [number, number]) => Math.rou
 
 const LABEL: Record<SplitSide, string> = {
   rail: '调整左栏宽度', centre: '调整中栏宽度', panel: '调整右栏宽度', rest: '调整大窗格旁窗格的宽度', stack: '调整大窗格和下面窗格的高度',
+  dock: '调整决定卡的高度',
 };
 const TITLE: Record<SplitSide, string> = {
   rail: '拖动或用左右方向键调整宽度，双击恢复',
@@ -41,6 +44,7 @@ const TITLE: Record<SplitSide, string> = {
   panel: '拖动或用左右方向键调整宽度，双击恢复',
   rest: '拖动或用左右方向键调整宽度，双击恢复',
   stack: '拖动或用上下方向键调整高度，下面的窗格拖到 160 以下收进右边条；双击恢复',
+  dock: '拖动或用上下方向键调整决定卡的高度，上面至少留三行；双击恢复',
 };
 /* the horizontal line's ↑ ↓ act as the vertical ones' ← → */
 const TURNED: Record<string, string> = { ArrowUp: 'ArrowLeft', ArrowDown: 'ArrowRight', ArrowLeft: '', ArrowRight: '' };
@@ -59,8 +63,8 @@ const TURNED: Record<string, string> = { ArrowUp: 'ArrowLeft', ArrowDown: 'Arrow
  */
 export function SplitHandle({ side, value, total, scale, range, defaultOf, onChange, onMeasure, onDragging, fold, spill, idle }: SplitHandleProps) {
   const [drag, setDrag] = useState<{ x: number; width: number; total: number; value: number | null } | null>(null);
-  const dir = side === 'panel' || side === 'rest' ? -1 : 1;
-  const flat = side === 'stack';
+  const dir = side === 'panel' || side === 'rest' || side === 'dock' ? -1 : 1;
+  const flat = side === 'stack' || side === 'dock';
   const at = (event: PointerEvent<HTMLDivElement>) => (flat ? event.clientY : event.clientX);
   const measure = (event: SyntheticEvent<HTMLElement>) => {
     const box = event.currentTarget.parentElement;

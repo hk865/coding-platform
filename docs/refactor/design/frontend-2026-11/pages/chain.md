@@ -1,6 +1,6 @@
 # 执行链页（chain）
 
-规格和落地（11-30 起草、12-01 按代码更新，lead 裁定见 README）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q10：每个 Run 的 `executions/history` 只读 200 条、不往后翻，长 Run 的轨迹会不全，页面不提示。现在照旧。
@@ -16,8 +16,8 @@
 | `ChainPage.tsx` | 路由页。读地址；页内状态（对话/轨迹、筛选、选中的记录、过程组/检查轮/单步的展开、取消确认卡）；外框里放左栏、中栏（页头、执行链或轨迹、任务条）、右栏（只在轨迹选了一行时开）。四种页面状态。 |
 | `queries.ts` | `useChainRead`（和 `goalRefOf`、`defaultLineOf`）：旧读取器按接口拆开、并行。转换用 view-model 的 `adaptChain`。 |
 | `actions.ts` | `useChainActions`：用线视图的写 hook `useLineActions`，重新入队的理由是“人工重新入队”。失败的字只属于写它的那个任务条。 |
-| `ChainThread.tsx` | 对话页签：每次尝试的头一行、接续说明、计划和主机两行、过程组（共用 `useRunSteps` 读步骤）、每轮正式检查。 |
-| `ChainTrace.tsx` | 轨迹页签：按尝试分节的原始记录表和筛选；右栏的整条记录。 |
+| `ChainThread.tsx` | 对话页签：每次尝试的头一行、接续说明、计划和主机两行、过程组（共用 `useRunSteps` 读步骤）、每轮正式检查。决定 121-178：尝试头的时间是本地 `localShortAt`，结果 crashed 写“中断”；思考和消息步骤的细节按 Markdown 画；检查行一行只缩命令（等宽、一行、省略号，悬停全文），结果词不缩，点开后详情里是完整命令（`Code`，能展开、复制）和原因一行；见证和审阅结论不是命令，照常写字；系统自动重新检查不印原因码。接续说明里失败的检查、接着做之前你插的话、接着做之前收到的消息都一条一行：失败的检查写阶段中文和报告 12 位短号；收到的消息写“消息 <12 位>：正文第一行”（去掉投递头），悬停是投递原文；列不下的写最后一条“另有 n 条”。 |
+| `ChainTrace.tsx` | 轨迹页签：按尝试分节的原始记录表和筛选；右栏的整条记录。每行的时间是本地时分秒（view-model 算好的 `time`），日期在尝试头上；右栏的“记录时间”是本地时间带秒。 |
 | `ChainDock.tsx` | 任务条：共用 `GoalBar` 的任务变体和就地的“取消这次执行”确认卡。没有任务就没有任务条。 |
 | `chain.css` | 旧板 `<style>` 里本页独有的规则，前缀 `.cx:where([data-page="chain"])`。左栏工作线的两行行和成员页同值，在 `styles/shared.css`。 |
 | `README.md` | 本目录说明。 |
@@ -34,7 +34,7 @@ flowchart TB
   Shell --> Panel["RawRecord 右栏：只在轨迹选了一行时"]
   Rail --> RailParts["收件两行、目标、工作线、线卡 HoverCard、已归档、设置"]
   Centre --> Conn["ConnectionNote"]
-  Centre --> Head["CenterHead 页头：任务名、线名、目标"]
+  Centre --> Head["CenterHead gives=subs 页头：任务名、线名、目标"]
   Head --> Back["回到 X：只在看别的线时"]
   Head --> Full["FullPageLink 整页查看：只在执行者线"]
   Head --> Tabs["ConvTabs 对话、轨迹"]
@@ -43,7 +43,7 @@ flowchart TB
   Centre --> Thread["ChainThread 对话"]
   Thread --> Attempt["Attempt：AttemptSep、SysLine、接续说明、计划、主机"]
   Thread --> Proc["ProcessGroup：useRunSteps、StepRow"]
-  Thread --> Check["CheckRound 每轮检查"]
+  Thread --> Check["CheckRound 每轮检查：检查行点开是 Code"]
   Centre --> Trace["ChainTrace 轨迹：Seg 筛选、记录表"]
   Centre --> Dock["ChainDock 任务条"]
   Dock --> Bar["GoalBar variant task"]
@@ -59,11 +59,11 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`AppShell`（plain、`cx`，`usePanel`、`useDensity`）、`RailContainer`、`CenterHead`、`ConvTabs`、`DensityMenu`（带四句说明）、`FullPageLink`、`Icon`、`Seg`（轨迹筛选）、`SysLine`、`AttemptSep`、`GoalBar`（任务变体）、`ConfirmCard` / `useConfirmFocus`、`ConnectionNote`、`PageLoading`、`PageReadError`；hook：`useNav`、`useRunSteps` / `runStepsInput`、`useLineActions`。
+`AppShell`（plain、`cx`，`usePanel`、`useDensity`）、`RailContainer`、`CenterHead`（`gives="subs"`）、`ConvTabs`、`DensityMenu`（带四句说明）、`FullPageLink`、`Icon`、`Seg`（轨迹筛选）、`SysLine`、`AttemptSep`、`Code`、`Markdown`、`GoalBar`（任务变体）、`ConfirmCard` / `useConfirmFocus`、`ConnectionNote`、`PageLoading`、`PageReadError`；hook：`useNav`、`useRunSteps` / `runStepsInput`、`useLineActions`。
 
 ### 0.5 和旧页有意不同的地方
 
-- 旧页在执行链**下面**多画的一块线视图（线头、状态和任务、每次尝试一行）不搬（裁定 13）。它的“整页查看”（去成员页，只在执行者线）和“回到 X”挪进页头；“回到 X”只在看别的线时出现。右栏开着时页头变窄，副标题会被省略号截断，lead 合并时收了。
+- 旧页在执行链**下面**多画的一块线视图（线头、状态和任务、每次尝试一行）不搬（裁定 13）。它的“整页查看”（去成员页，只在执行者线）和“回到 X”挪进页头；“回到 X”只在看别的线时出现。页头窄时浅字先缩（后面那段“目标 n · 名字”先让），浅字缩没了任务名最后缩，按钮不被挤出；两段浅字悬停看全文（决定 121-178，页头的 `gives="subs"`）。
 - 换线写进地址（`lineProject`、`lineSession`，replace，裁定 4）；旧页换线不改地址，刷新回入口线。本页一开始看的线是“自己的线”，按目标记。
 - 长命令有“停止”（只给 Work 命令），点了开任务条的取消确认卡（Q3；共用 `RunSteps` 那份最新，裁定 12）。旧 Chain 没有。
 - 轨迹的“检查”筛选不画（裁定 9，它一直没接通）。
@@ -136,7 +136,7 @@ flowchart TB
 ## 6. 交互细节
 
 - **悬停**：左栏线行的鼠标进出、聚焦失焦开关线卡；行上不放 `title`，卡就是提示。
-- **点击**：过程组头展开/收起；步骤点开看详情（只在有详情、事实或原始记录时）；检查轮“其余 n 项通过 / 收起通过的 n 项”（有审阅行时默认展开）；“在轨迹里看原始记录”切到轨迹、选中那一行；思考被截断时“看原始记录”切到轨迹。
+- **点击**：过程组头展开/收起；步骤点开看详情（只在有详情、事实或原始记录时；带命令的检查行也能点开，详情里是完整命令和原因）；检查轮“其余 n 项通过 / 收起通过的 n 项”（有审阅行时默认展开）；“在轨迹里看原始记录”切到轨迹、选中那一行；思考被截断时“看原始记录”切到轨迹。
 - 只有一句话的过程组（没开始 / 没进入 / 读不到）不能展开。
 - **完全展开**：过程组不画头、每步一行、思考整句换行（E3C-20）。
 - **取消确认**：打开时焦点到“不取消”；卡里按 Esc = 不取消，焦点回打开它的按钮；不困住焦点（共用 `ConfirmCard`）。
@@ -169,11 +169,12 @@ flowchart TB
 新测试在 `tests/web/pages/chain.test.tsx`（17 项，场景 `Chain.scene.mjs`、`Chain-archived.scene.mjs`），编号沿用旧测试；真 Host 冒烟 `tests/e2e/chain.e2e.test.ts`。
 
 - **左栏和线（E3C-02/03/04/05/06/08）**：没带线时开目标的第一条执行者线，地址补上 `goal`；目标行的数来自带 `goalRef` 的队列读；点线用完整线键读 `lines/page`、写进地址，“回到 X”只在看别的线时有；线卡写负责、“最近一步”是时刻，悬停不读；秘书线链到主对话。
+- **页头（A13，决定 121-178）**：两段浅字先缩，各自悬停看全文。长任务名在 1024×600 下“轨迹”“标准”点得到，在 `tests/e2e/frame.e2e.test.ts`。
 - **整页查看（E3C-07）**：链到成员页，带 `goal`、`lineProject`、`lineSession`。
-- **检查（E3C-14/15）**：先读主题轮再读各轮；两轮头“未通过 1/2”“通过 2/2”；展开后“其余 n 项”。
-- **接续（P06-3/4）**：“第 2 次尝试 · 接续”、接续说明正文、“自动返工 1/3”、连过的主机。
+- **检查（E3C-14/15）**：先读主题轮再读各轮；两轮头“未通过 1/2”“通过 2/2”；展开后“其余 n 项”。检查行里没有原因，命令的悬停是全文；点开后 `code` 是命令、详情里有原因（B11）；检查行的命令是等宽字，审阅结论不是（`text-spread.test.tsx` 的 R6）。
+- **接续（P06-3/4）**：“第 2 次尝试 · 接续”、接续说明正文、“自动返工 1/3”、连过的主机。接续说明里失败的检查一条一行、阶段写中文、报告写 12 位短号悬停全值；收到的消息一条一行，写“消息 <12 位>：”加正文第一行，悬停是投递原文（`text-spread.test.tsx` 的 R8、R9、R4 和 E3+B10）。系统自动重新检查不印原因码（R9）。
 - **步骤（8a ①）**：步骤的原始记录跳到轨迹那一行、右栏打开。
-- **轨迹（E3C-16/17、8a ④）**：agent_event 行写原始时刻、类型、编号、摘要；“工具调用”筛选；没有“检查”筛选；切页签不读。
+- **轨迹（E3C-16/17、8a ④）**：agent_event 行写本地时分秒、类型、编号、摘要（本地时间另有 `text-render.test.tsx` 的“local times”，决定 121-178）；“工具调用”筛选；没有“检查”筛选；切页签不读。
 - **完全展开（E3C-20）**：选了关菜单、不画组头。
 - **任务条（E3C-10/11/12/13、⑦、8a ⑧）**：被拦住的 Run 写“执行中”“自动返工 —”；取消只开卡，Esc 不取消、焦点回按钮；“取消这次执行”和“继续”各发一次 `controls/submit`；“重新入队”发一次 `tasks/requeue`，带 Goal、Run 两个 pin 和“人工重新入队”；“我来处理”只写一次 hold；写失败一句，下一次点清掉。
 - **空和错（E3C-09、E3C-23）**：三句空状态；没有计划不是错；首读失败后“重试”能恢复。
@@ -186,7 +187,7 @@ flowchart TB
 
 ## 10. 样式
 
-- 本页 CSS `pages/Chain/chain.css`，前缀 `.cx:where([data-page="chain"])`（权重和旧板一样）：过程组和步骤 `.grp`、`.stp`（完全展开时 `is-wrap` 换行）、`.step-detail`、`.sd-facts`、`.sd-acts`；任务条的失败字；轨迹 `.lg-tools`、`.lg-sum`（路径只在“/”后断行）；右栏原始记录 `.insp*`。新加一条 `.step.has-stop > .stp`（“停止”排在步骤字后面）。
+- 本页 CSS `pages/Chain/chain.css`，前缀 `.cx:where([data-page="chain"])`（权重和旧板一样）：过程组和步骤 `.grp`、`.stp`（完全展开时 `is-wrap` 换行）、`.step-detail`、`.sd-facts`、`.sd-acts`；任务条的失败字；轨迹 `.lg-tools`、`.lg-sum`（路径只在“/”后断行）；右栏原始记录 `.insp*`。新加一条 `.step.has-stop > .stp`（“停止”排在步骤字后面）。决定 121-178 加两条：检查行 `.stp.is-check` 的结果字不缩；检查命令 `.step-verb.mono` 等宽、一行、省略号。
 - 不在本页的：`body` 规则和左栏工作线的两行行（`styles/shared.css`）、菜单说明（`DensityMenu` 自带）、下面那块线视图的规则（不搬）。
 - 用到的 kit.css：`.app/.no-panel`（三列 232/1fr/480）、左栏、页头、`.thread/.col`、`.sys-line`、`.run/.steps/.step*`、`.attempt-sep`、轨迹表 `.lg*`、`.seg`、`.dock/.goalbar/.gb-*`、`.decision/.dc-*`、`.panel/.detail`、`.hcard`、`.menu*`、状态色。
 - 布局：中栏是纵向弹性列，头 48px，正文可滚，底部任务条固定；右栏只在轨迹选了行时出现。

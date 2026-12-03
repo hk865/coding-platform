@@ -32,7 +32,7 @@ export type TrackProps = {
 function useAxisEm(): [number | null, (box: HTMLDivElement | null) => (() => void) | undefined] {
   const [em, setEm] = useState<number | null>(null);
   const watch = useCallback((box: HTMLDivElement | null) => {
-    if (box === null || typeof ResizeObserver === 'undefined') return undefined;
+    if (box === null) return undefined;
     const sizes = new ResizeObserver(() => {
       const font = parseFloat(getComputedStyle(box).fontSize);
       setEm(box.clientWidth > 0 && font > 0 ? Math.floor(box.clientWidth / font) : null);

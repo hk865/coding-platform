@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import {
-  DecisionCard, nodeReviewFactsOf, useAnswerCard, useCandidateWrite, useMarkSeen, useNodeReviewWrite,
+  DecisionCard, nodeReviewFactsOf, SeenAllConfirm, useAnswerCard, useCandidateWrite, useNodeReviewWrite, useSeenAll,
   type CardWriteError, type DecisionCardProps, type NodeWriteInput,
 } from '../../components/DecisionCard/index.js';
-import { hrefOf } from '../../hrefs.js';
+import { TextParts } from '../../components/Text/index.js';
+import { decideHrefOf } from '../../hrefs.js';
 import type { DecideData, DecideRow } from '../../view-model/decide.js';
 import type { MainData } from '../../view-model/main.js';
 import type { GoalLocal, GoalLocalPatch } from './local.js';
@@ -55,7 +56,6 @@ type NodeRetry = { taskId: string; input: NodeWriteInput; report: string | null 
 export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision, retryNode }: MainCardSlotProps) {
   const answer = useAnswerCard();
   const candidate = useCandidateWrite();
-  const seen = useMarkSeen();
   const node = useNodeReviewWrite();
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -69,10 +69,16 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
   const rows = cardRowsOf(data.decisions);
   const row = local.card === null || local.goalCard ? null : rows.find((entry) => entry.key === local.card) ?? null;
   const v = row?.view ?? null;
+  /* 全部标为已读 on a notice: the card closes after the write, and a failure is the composer's footnote */
+  const seenAll = useSeenAll(data.decisions, scope, (failed) => patch((was) => ({
+    ...(was.card === row?.key ? { card: null, facts: false } : {}), ...(failed === null ? {} : { note: failed }) })));
   const nodeCard = row !== null && v?.nodeReview !== undefined ? row : null;
   const nodeRow = nodeCard?.view?.nodeReview?.row ?? null;
   const nrKey = nodeCard !== null && nodeRow !== null ? nodeCard.key + ':' + nodeRow.task.taskId : '';
 
+  /* Another card in the slot ends the question 全部标为已读 asked (a card that leaves ends its confirm, ConfirmCard). */
+  const rowKey = row?.key ?? null;
+  useEffect(() => { seenAll?.keep(); }, [rowKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A card the queue no longer has leaves the slot (answered, committed, or reviewed elsewhere). */
   const gone = local.card !== null && data.decisions !== null && !rows.some((entry) => entry.key === local.card);
   useEffect(() => { if (gone) patch({ card: null, facts: false }); }, [gone, patch]);
@@ -113,7 +119,7 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
   const head: DecisionCardProps['head'] = {
     square: row.level === 'decide' ? 'decide' : 'waiting', level: row.level === 'decide' ? '要决定' : '请知悉',
     path: v?.path ?? '', locate, pos: same.length > 1 ? String(same.indexOf(row) + 1) + ' / ' + String(same.length) : '',
-    allTo: hrefOf('decide', { goal: data.selectedGoalId }), hasNext: rows.length > 1, busy: nodeBusy,
+    allTo: decideHrefOf(data.selectedGoalId, true), hasNext: rows.length > 1, busy: nodeBusy,
     onNext: () => { if (!nodeBusy) patch({ card: rows[(rows.indexOf(row) + 1) % rows.length]!.key, facts: false }); },
     onClose: () => { if (!nodeBusy) close(); },
   };
@@ -181,7 +187,9 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
     );
   }
 
-  /* A23–A30, M9: an answerable card's words, the conflict card's options, the candidate's 采用, 标为已读. */
+  /* A23–A30, M9: an answerable card's words, the conflict card's options, the candidate's 采用; on a notice
+     全部标为已读（n 条）, every notice the slot steps through at once (polish 121-178: the Host marks up to a position),
+     first asking in the card's place while files can still be recovered (W3, the Decide head's card and words). */
   const reply = data.cardReply[key] ?? null;
   const edit = edits[key] ?? {};
   const putEdit = (change: Edit) => setEdits((was) => ({ ...was, [key]: { ...was[key], ...change } }));
@@ -210,13 +218,8 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
     goals: data.goals.map((goal) => ({ goalId: goal.goalId, order: goal.order })) }));
   const primaryOff = cardBusy || (adopt && v?.primary?.off === 'true') || (isChoice && picked === null && !wordsOnly)
     || (repropose && note.trim() === '') || (hasBox && !isChoice && !wordsOnly);
-  const primary = v === null ? {
-    label: '标为已读', onClick: () => {
-      void seen.run({ scope, displayToken: row.noticeWindow?.displayToken ?? null, seenThrough: row.noticeWindow?.seenThrough ?? null,
-        workspaceRevision: data.decisions?.workspaceRevision ?? 0 })
-        .then((done) => patch((was) => ({ ...(was.card === key ? { card: null, facts: false } : {}), ...(done.ok ? {} : { note: done.error.message }) })));
-    },
-  } : speak ? { label: '让秘书补检查', tip: ASK_CHECK_TIP, onClick: () => page.prefill(v?.primary?.draft ?? '') }
+  const primary = v === null ? (seenAll === null ? null : { label: seenAll.label, ref: seenAll.focus.openerRef, onClick: () => seenAll.start() })
+    : speak ? { label: '让秘书补检查', tip: ASK_CHECK_TIP, onClick: () => page.prefill(v?.primary?.draft ?? '') }
     : stepPrimary || (v.primary === null && !isChoice && !hasBox) ? null
     : {
       label: hasBox && !isChoice ? '确定' : v.primary?.label ?? '确定', off: primaryOff,
@@ -230,8 +233,9 @@ export function MainCardSlot({ data, scope, local, patch, page, nodeGoalRevision
   /* X9/X7.3: a knowledge notice whose file can still be recovered says where the recovery lives */
   const recovery = v === null && (data.decisions?.noticeFacts?.[key] ?? []).some((fact) => fact.recover !== undefined)
     ? (row.sub === '' ? '' : /[。！？；.!?;]$/.test(row.sub) ? ' ' : '。') + '要恢复文件，到“需要你决定”页。' : '';
+  if (v === null && seenAll?.asking === true) return <SeenAllConfirm model={seenAll} />;
   return (
-    <DecisionCard placement="dock" head={head} title={row.label} line={v !== null ? v.line : row.sub + recovery}
+    <DecisionCard placement="dock" head={head} title={row.parts === undefined ? row.label : <TextParts parts={row.parts} />} line={v !== null ? v.line : row.sub + recovery}
       answer={hasBox ? {
         label: repropose || !isChoice ? '你的话（写一句才能确定）' : '你的话（可选；要说明就写在这里）',
         placeholder: repropose ? '写一句哪里不对' : '可以写一句你的话（可选）', value: note, onChange: (text) => putEdit({ note: text }),

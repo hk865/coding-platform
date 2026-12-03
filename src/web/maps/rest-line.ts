@@ -1,9 +1,8 @@
+import { fmtCount } from '../view-model/text.js';
 import type { MapNode, MapSource } from './tree.js';
 
 const CJK = /[　-鿿＀-￯]/;
 const ALERT: ReadonlyArray<[string, string]> = [['decide', '需要你决定'], ['failed', '失败'], ['blocked', '受阻']];
-
-const thousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 const alertWords = (rest: readonly MapNode<MapSource>[]): string[] => ALERT
   .map(([st, word]): [string, number] => [word, rest.reduce((a, k) => a + (k.cnt[st] ?? 0), 0)])
@@ -28,7 +27,7 @@ export function taskRestLine(rest: readonly MapNode<MapSource>[], hasPath: boole
   const alert = alertWords(rest);
   const head = (hasPath ? '另 ' : '') + rest.length + ' ' + unit;
   const tasks = rest.reduce((a, k) => a + (leaf(k) ? 1 : k.leaves), 0);
-  const taskTxt = rest.every(leaf) ? '' : '，' + thousands(tasks) + ' 个任务';
+  const taskTxt = rest.every(leaf) ? '' : '，' + fmtCount(tasks) + ' 个任务';
   const tail = alert.length > 0 ? ' · ' + alert.join(' · ') : '';
   return room !== undefined && room !== 0 && taskTxt !== '' && panelTextWidth(head + taskTxt + tail) > room ? head + tail : head + taskTxt + tail;
 }
@@ -49,7 +48,7 @@ export function archRestLine(rest: readonly MapNode<MapSource>[], hasPath: boole
   const touched = rest.reduce((a, k) => a + k.touched, 0);
   const alert = alertWords(rest);
   const head = (hasPath ? '另 ' : '') + rest.length + ' 个' + unit;
-  const fileTxt = kind === 'file' ? '' : '，' + thousands(files) + ' 个文件';
+  const fileTxt = kind === 'file' ? '' : '，' + fmtCount(files) + ' 个文件';
   const tail = (touched > 0 ? '' : '，本目标未改动') + (alert.length > 0 ? ' · ' + alert.join(' · ') : '');
   const width = [...(head + fileTxt + tail)].reduce((a, ch) => a + (CJK.test(ch) ? 12 : 6.6), 0);
   return room !== undefined && room !== 0 && fileTxt !== '' && width > room ? head + tail : head + fileTxt + tail;

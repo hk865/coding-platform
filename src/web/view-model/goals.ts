@@ -12,6 +12,7 @@
  */
 
 import { asRecord, asText } from './values.js';
+import { goalTitleOf, plainOf } from './text.js';
 import type { AuxPanelData } from './aux-panel.js';
 import { goalDisplayState, lineNameOf, stopWordOf, type GoalDisplayPhaseCode } from './task-map.js';
 import { completionRevisionOf, goalSuccessorsOf, type NavContinuationFact } from './nav.js';
@@ -160,6 +161,7 @@ export type GoalsData = {
   sourceCursor: unknown;
   selectedGoalId: string | null;
   projectId: string;
+  projectName: string;
   count: number;
   /** The resolved read scope, so the page's actions can address it. */
   scope: { projectId: string; workspaceId: string } | null;
@@ -179,6 +181,8 @@ export type GoalsInput = {
   drivers?: Record<string, unknown> | null;
   architecture?: unknown;
   projectId?: string;
+  /** The workspace's name from bootstrap: the page head names the project by it, never by its id (polish.md R4). */
+  projectName?: string;
   scope?: { projectId: string; workspaceId: string } | null;
 };
 
@@ -187,7 +191,8 @@ type GoalBase = {
   ref: GoalRef;
   revision: number;
   ordinal: number | null;
-  objective: string;
+  /** Its name (`goalTitleOf`, polish.md R3). */
+  title: string;
   order: number;
   autonomy: GoalAutonomyV1;
   waitForGoalRef: GoalRef | null;
@@ -229,8 +234,8 @@ function worstState(a: string, b: string): string {
   return WORST_ORDER.indexOf(a) <= WORST_ORDER.indexOf(b) ? a : b;
 }
 
-function ordinalLabel(ordinal: number | null, objective: string): string {
-  return ordinal === null ? objective : String(ordinal);
+function ordinalLabel(ordinal: number | null, title: string): string {
+  return ordinal === null ? title : String(ordinal);
 }
 
 export function followUpTextOf(previous: Pick<NavContinuationFact, 'ordinal' | 'name'> | null,
@@ -292,14 +297,12 @@ function taskRowsOf(graph: unknown): Array<Record<string, unknown>> {
   return Array.isArray(tasks) ? tasks.map((entry) => asRecord(entry)) : [];
 }
 
-/** §2.7 A07: the one done/total rule Goals, Main and Done share. A Goal without an
- * adopted Plan reads as 0/0, not as an error. */
+/** §2.7 A07: the one done/total rule Goals, Main and Done share. It counts the
+ * Tasks the task map draws (polish 121-178): a cancelled or superseded Task is in
+ * neither number. A Goal without an adopted Plan reads as 0/0, not as an error. */
 export function taskProgressOf(graph: unknown): { done: number; total: number } {
-  const rows = taskRowsOf(graph);
-  return {
-    done: rows.filter((row) => asText(row.effectivePhase) === 'satisfied').length,
-    total: rows.length,
-  };
+  const states = taskRowsOf(graph).map((row) => taskStateOf(row)).filter((st) => st !== null);
+  return { done: states.filter((st) => st === 'satisfied').length, total: states.length };
 }
 
 /** The one task lookup by id, shared by every sentence that names a Task. */
@@ -383,7 +386,7 @@ function goalPinsOf(card: Record<string, unknown>): GoalRef[] {
  * outside `goals/list` draws no label. */
 function labelOfEntry(entry: unknown, otherOf: (goalId: string) => GoalBase | undefined): string {
   const other = otherOf(asText(asRecord(asRecord(entry).otherGoalRef).goalId));
-  return other === undefined ? '' : '与目标 ' + ordinalLabel(other.ordinal, other.objective) + ' 并行，已接受风险';
+  return other === undefined ? '' : '与目标 ' + ordinalLabel(other.ordinal, other.title) + ' 并行，已接受风险';
 }
 
 /** Whether a label entry is the card's pair, in either direction. */
@@ -487,7 +490,7 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
       ref,
       revision: typeof row.revision === 'number' ? row.revision : 0,
       ordinal: typeof row.ordinal === 'number' ? row.ordinal : null,
-      objective: asText(row.objective),
+      title: goalTitleOf(asText(row.objective)),
       order,
       autonomy: autonomy as GoalAutonomyV1,
       followsCompletedGoal: (row.followsCompletedGoal ?? null) as GoalRef | null,
@@ -582,8 +585,8 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
     .filter((option) => option.id !== '');
   const answer = card === null ? null : card.answer;
   const open = card !== null && card.state === 'waiting_answer' && (answer === null || answer === undefined);
-  const earlierName = byId.get(earlierId)?.objective ?? '';
-  const laterName = byId.get(laterId)?.objective ?? '';
+  const earlierName = byId.get(earlierId)?.title ?? '';
+  const laterName = byId.get(laterId)?.title ?? '';
   const earlierOrdinal = byId.get(earlierId)?.ordinal ?? null;
   const laterOrdinal = byId.get(laterId)?.ordinal ?? null;
   const earlierPhaseRevision = completionRevisionOf(earlierId === '' ? null : tasks[earlierId]);
@@ -661,16 +664,16 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
     if (other === null && goal.waitForGoalRef !== null) {
       const waitId = asText(asRecord(goal.waitForGoalRef).goalId);
       const target = byId.get(waitId);
-      line += ' · 等目标 ' + ordinalLabel(target?.ordinal ?? null, target?.objective ?? waitId) + ' 完成';
+      line += ' · 等目标 ' + ordinalLabel(target?.ordinal ?? null, target?.title ?? waitId) + ' 完成';
     }
     if (wait.waiting) line += ' · 在等回复或新进展';
     const previous = goal.followsCompletedGoal && byId.get(goal.followsCompletedGoal.goalId);
-    const relation = followUpTextOf(previous ? { ordinal: previous.ordinal, name: previous.objective } : null, goal.succeededBy);
+    const relation = followUpTextOf(previous ? { ordinal: previous.ordinal, name: previous.title } : null, goal.succeededBy);
     if (relation) line += ' · ' + relation;
     const rows = taskRowsOf(graph);
     const progress = taskProgressOf(graph);
     const changed = new Set(rows.flatMap((row) => plannedFilesOf(row))).size;
-    const tip = goal.objective + '：' + statusWord
+    const tip = plainOf(goal.title) + '：' + statusWord
       + (why !== '' ? '，' + why : '')
       + (n > 0 ? '，需要你决定 ' + String(n) : '')
       + (wait.waiting ? '，有回复或新进展时平台自己接着推进' : '');
@@ -680,7 +683,7 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
       ref: goal.ref,
       revision: goal.revision,
       ordinal: goal.ordinal,
-      name: goal.objective,
+      name: goal.title,
       order: goal.order,
       autonomy: goal.autonomy,
       waitForGoalRef: goal.waitForGoalRef,
@@ -728,6 +731,7 @@ export function adaptGoals(input: GoalsInput, selected: string | null): GoalsDat
     sourceCursor: goalList.sourceCursor ?? null,
     selectedGoalId: selected,
     projectId,
+    projectName: input.projectName ?? '',
     count: goals.length,
     scope: input.scope ?? null,
   };

@@ -1,2 +1,2 @@
 export { AutonomyMenu, type AutonomyChoice, type AutonomyMenuProps } from './AutonomyMenu.js';
-export { AutonomyMenuContainer, type AutonomyMenuContainerProps } from './AutonomyMenuContainer.js';
+export { autonomyMoreGroup, useAutonomyMenu, type AutonomyMenuModel } from './useAutonomyMenu.js';

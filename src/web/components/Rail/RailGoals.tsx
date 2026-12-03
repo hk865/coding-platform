@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { RailGoalRow, RailGoalsView } from './rail-view.js';
+import { InlineText } from '../Text/index.js';
 import { RailRowControl } from './RailTarget.js';
 
 function GoalRowContent({ row }: { row: RailGoalRow }): ReactNode {
@@ -8,7 +9,8 @@ function GoalRowContent({ row }: { row: RailGoalRow }): ReactNode {
     <>
       <span className="row-ord">{row.ord}</span>
       <span className="row-main">
-        <span className="row-name">{row.name}</span>
+        {/* a Goal title may carry inline code or bold (polish.md InlineText: a short place keeps only those) */}
+        <InlineText text={row.name} className="row-name" />
         {row.subs.map((sub, index) => <span className="row-sub" key={index}>{sub}</span>)}
       </span>
       {row.count !== null ? <span className="row-meta" title="需要你决定">{row.count}</span> : null}

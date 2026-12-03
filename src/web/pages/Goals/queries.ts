@@ -103,6 +103,7 @@ export function useGoalsRead(goalParam: string | null): GoalsRead {
           tasks: Object.fromEntries(ids.map((id, i) => [id, taskQs[i]?.data ?? null])),
           drivers: Object.fromEntries(running.map((id, i) => [id, driverQs[i]?.data]).filter(([, v]) => v != null)),
           architecture: archQ?.data ?? null, projectId: scope.projectId, scope,
+          projectName: workspaces.find((workspace) => workspace.scope.workspaceId === scope.workspaceId)?.name ?? '',
         }, selectedOf(rows, displays, goalParam)),
         error: null,
       };

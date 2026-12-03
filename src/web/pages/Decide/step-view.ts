@@ -46,8 +46,6 @@ export function budgetOf(text: string): number {
 export type StepExtra = {
   /** The notice's recover item (恢复), or null. */
   recover: { path: string; source: string } | null;
-  /** 标为已读: how many files a notice can still recover. */
-  recoverable: number;
   /** The card's answer box has words (the withdraw step says they do not go). */
   hasWords: boolean;
   /** The act opening this step sends the box's words as its reason (`wordsField === 'reason'`). */
@@ -76,10 +74,6 @@ export function stepViewOf(key: StepKey, card: DecideCard | null, form: StepForm
     case 'recover':
       Object.assign(v, { title: '恢复这个文件', confirm: '恢复', off: extra.recover === null || busy,
         text: extra.recover === null ? '' : '把 ' + extra.recover.path + ' 写回' + extra.recover.source + '。只动这一个文件，之后平台会重新核对一次。' });
-      break;
-    case 'seen':
-      Object.assign(v, { title: '标为已读', confirm: '标为已读', backLabel: '取消',
-        text: '还有 ' + String(extra.recoverable) + ' 个文件没恢复，标为已读后这里就看不到恢复入口了。' });
       break;
     case 'abandon':
       Object.assign(v, { title: '放弃候选', text: '放弃这份候选：卡会关掉，现在的计划不变。要换做法，在主对话里说。', confirm: '确认放弃' });

@@ -9,6 +9,7 @@ import { Link } from 'react-router';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import { usePanel } from '../../components/AppShell/index.js';
 import { Button } from '../../components/Button/index.js';
+import { AgentProse } from '../../components/Conversation/index.js';
 import { HoverCard, useHoverCard } from '../../components/HoverCard/index.js';
 import { Icon } from '../../components/Icon/index.js';
 import { useLineRead } from '../../components/LineView/index.js';
@@ -89,7 +90,7 @@ function PanelBody({ scope, nav, row, tab, onTab, ui, setUi, onChat }: MemberPan
                   </Link>
                   {hover.openId === 'grp:' + group.key ? (
                     <HoverCard name={group.name} lead={'sq z8 ' + sqAt(group.st)} state={{ word: group.tip, tx: 'tx-plain', tail: '' }}
-                      rows={[]} hint="点一下回到主画面看这个任务" placement={{ kind: 'anchor' }} />
+                      rows={[]} hint="点一下回到主画面看这个任务" placement={{ kind: 'anchor', side: 'below' }} />
                   ) : null}
                 </div>
                 {panelRowsOf(group).map((entry) => <RecordRow key={entry.id} row={entry} on={ui.psel === entry.id} onPick={() => pick(entry.id)} />)}
@@ -111,7 +112,7 @@ function RecordRow({ row, on, onPick }: { row: PanelRow; on: boolean; onPick(): 
   return (
     <button className={'row' + (row.kid ? ' kid' : '') + (on ? ' is-on' : '')} type="button" onClick={onPick} aria-pressed={on}>
       <span className="row-lead">{row.kid ? <Icon name="ask" size="xs" /> : <span className="dot s-idle" aria-hidden="true"></span>}</span>
-      <span className="row-main"><span className="row-name">{row.name}</span><span className="row-sub">{row.sub}</span></span>
+      <span className="row-main"><span className="row-name" title={row.title}>{row.name}</span><span className="row-sub">{row.sub}</span></span>
       <span className="row-meta">{row.meta}</span>
     </button>
   );
@@ -157,7 +158,7 @@ function RecordDetail({ row, line, task, hosts, inMiddle, onClose, on }: {
           <div className="side-a">
             <div className="steps"></div>
             {ask.answer !== null ? (
-              <div className="msg-agent"><span className="msg-from">{line.title + '（只读副本）'}</span><p className="prose">{ask.answer}</p></div>
+              <AgentProse text={ask.answer} from={line.title + '（只读副本）'} />
             ) : null}
           </div>
         </div>

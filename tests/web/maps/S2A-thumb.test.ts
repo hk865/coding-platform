@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { finishTree, type MapSource } from '../../../src/web/maps/tree.js';
 import { taskSquare, archSquare, doneShare } from '../../../src/web/maps/squares.js';
 import { archRestLine, taskRestLine } from '../../../src/web/maps/rest-line.js';
-import { cardPos, posMap, relPath, type NodePos } from '../../../src/web/maps/positions.js';
-import { thumbBar, thumbCardPlace, thumbHitSquare, thumbLayout, thumbOffset, thumbViewport } from '../../../src/web/maps/thumb.js';
+import { cardBox, posMap, relPath, type NodePos } from '../../../src/web/maps/positions.js';
+import { thumbBar, thumbCardAt, thumbHitSquare, thumbLayout, thumbOffset, thumbViewport } from '../../../src/web/maps/thumb.js';
 import type { MapRowOptions } from '../../../src/web/maps/rows.js';
 
 /* The right panel's thumbnail: when the tree re-lays out, falls back to 当前工作, pans, and where the card
@@ -47,15 +47,17 @@ describe('thumbLayout', () => {
     expect(t.at).toEqual({ x: 0, y: 0, canPan: false, cls: 'tp-view is-task is-pan' });
     expect(t.bar).toMatchObject({ show: true, cls: 'tp-hint', canBack: false, text: '树只按阶段分组，不画依赖；依赖在大窗格里看' });
     expect(thumbBar(t.layout, { x: 0, y: -10, canPan: false }, null, {}, t.rows.tree).canBack).toBe(true);
-    expect(thumbCardPlace(t.layout, 'S1B0', t.at, t.vp.h)).toEqual({ x: 38, top: '107px', bottom: 'auto', hint: '点一下展开 · 双击固定 · 右键新标签打开' });
+    /* S1B0 is S1's first comb square: centre (1 + 1) × 22 + 9 = 53, top 70 + 11 + 4 + 2 = 87, square 14; anchored from 8px left of it */
+    expect(thumbCardAt(t.layout, 'S1B0', t.at)).toEqual({ box: { x: 38, y: 87, w: 22, h: 14 }, hint: '点一下展开 · 双击固定 · 右键新标签打开' });
   });
 
-  it('a taller tree keeps the pan; the card opens upward near the bottom (catches the limits and the card rule)', () => {
+  it('a taller tree keeps the pan; the card anchors at the row moved by the pan (catches the limits and the card anchor)', () => {
     const t = thumb(400, { S1: true, S2: true, S3: true }, 'T40');
     expect([t.layout.mode, t.layout.width, t.layout.height]).toEqual(['tree', 253, 484]);
     expect(t.at).toEqual({ x: 0, y: -30, canPan: true, cls: 'tp-view is-task is-pan can-pan' });
     expect(t.bar).toMatchObject({ canBack: true, text: '树只按阶段分组，依赖在大窗格里看；拖动看其余部分' });
-    expect(thumbCardPlace(t.layout, 'S2', t.at, t.vp.h)).toEqual({ x: 22, top: 'auto', bottom: 'calc(100% - 172px)', hint: null });
+    /* S2's open row: under G 34, S0 36, open S1 30 and its three batches 3 × 36, so at 208, 30 high; the pan is 30 up */
+    expect(thumbCardAt(t.layout, 'S2', t.at)).toEqual({ box: { x: 22, y: 178, w: 18, h: 30 }, hint: null });
     /* a selection below the visible part (S3B2 at 448) is scrolled into view, once */
     expect(thumbOffset(t.layout, null, 'T70', t.vp).y).toBe(-100);
     expect(thumbOffset(t.layout, { x: 0, y: 0, at: 'T70' }, 'T70', t.vp).y).toBe(0);
@@ -76,11 +78,11 @@ describe('thumbLayout', () => {
       tip: '共 21 个任务在进行或要处理；分支上的小格子是其余的节点，悬停看名字和状态；整棵树在大窗格里看' });
   });
 
-  it('the architecture map passes through: no pan, no card place, no hollow hit squares', () => {
+  it('the architecture map passes through: no pan (its card anchors at the row as laid out), no hollow hit squares', () => {
     const rows = rowsOf({}, null);
     const layout = thumbLayout({ map: 'arch', view: 'tree', rows, userOpen: {} });
     expect([layout.mode, layout.pans]).toEqual(['off', false]);
-    expect(thumbCardPlace(layout, 'S1', { x: 0, y: 0 }, 400)).toBeNull();
+    expect(thumbCardAt(layout, 'S1', { x: 5, y: 7 })).toEqual({ box: { x: 22, y: 70, w: 18, h: 36 }, hint: null });
     expect(thumbHitSquare(layout, rows.tree, 'T29')).toBeNull();
     expect(thumbHitSquare(thumb(760, {}, null).layout, rows.tree, 'T29')).toBe('sq z8 s-notyet');
   });
@@ -101,13 +103,14 @@ describe('positions and connectors', () => {
     expect(pos.get('S1B1')).toMatchObject({ row: false, cx: 71, left: 64, top: 87, bottom: 101, at: { x: 56, top: 87, bottom: 101 } });
   });
 
-  it('the connector curves below the squares in the tree and left of them in the outline; the card opens below or above', () => {
+  it('the connector curves below the squares in the tree and left of them in the outline; the card anchors at the square', () => {
     const a = { cx: 30, left: 23, top: 40, bottom: 54, at: { x: 19, top: 30, bottom: 60 }, row: false, rowTop: 30, rowBottom: 60 } as NodePos;
     const b = { cx: 120, left: 113, top: 200, bottom: 214, at: { x: 109, top: 190, bottom: 220 }, row: false, rowTop: 190, rowBottom: 220 } as NodePos;
     expect(relPath(a, b, false)).toEqual({ d: 'M30 56 C30 104 120 264 120 217', head: 'M116.5 222 L120 217 L123.5 222' });
     expect(relPath(a, b, true)).toEqual({ d: 'M20 47 C-4.8 47 85.2 207 109 207', head: 'M104 203.5 L109 207 L104 210.5' });
-    expect(cardPos(b, 300)).toEqual({ x: 109, top: '226px', bottom: 'auto' });
-    expect(cardPos({ ...b, at: { x: 109, top: 500, bottom: 530 } }, 300)).toEqual({ x: 109, top: 'auto', bottom: 'calc(100% - 494px)' });
+    /* from the anchor x to the square's right edge (centre 120 + 7), the anchor's height; a pan moves it */
+    expect(cardBox(b)).toEqual({ x: 109, y: 190, w: 18, h: 30 });
+    expect(cardBox(b, { x: 5, y: -30 })).toEqual({ x: 114, y: 160, w: 18, h: 30 });
   });
 });
 

@@ -23,6 +23,7 @@ import { PageLoading, PageReadError } from '../../components/status/PageStates.j
 import { linePageHref } from '../../hrefs.js';
 import type { ChainData } from '../../view-model/chain.js';
 import type { NavLine } from '../../view-model/nav.js';
+import { goalLabelOf } from '../../view-model/text.js';
 import { ChainDock } from './ChainDock.js';
 import { ChainAttempts, type ThreadOn, type ThreadUi } from './ChainThread.js';
 import { ChainTrace, RawRecord, type TraceFilter } from './ChainTrace.js';
@@ -117,7 +118,7 @@ function ChainCentre({ read, ui, set, density, ownKey, onDensity, openLine }: {
 
   const title = data === null ? '执行链' : data.task !== null ? data.task.title : data.line === null ? '执行链' : data.line.name;
   const sub = data === null || data.line === null || data.line.name === title ? '' : data.line.name;
-  const goalLine = data?.goal == null ? '' : (data.goal.ordinal === null ? '' : '目标 ' + String(data.goal.ordinal) + ' · ') + data.goal.objective;
+  const goalLine = data?.goal == null ? '' : goalLabelOf(data.goal);
   /* Spec Q2: back to the page's own line only while another line is shown. */
   const back = data !== null && ownKey !== null && read.key !== null && !sameKey(ownKey, read.key) ? ownKey : null;
   const row = read.nav?.lines.find((line) => sameKey(line.key, read.key)) ?? null;
@@ -126,7 +127,7 @@ function ChainCentre({ read, ui, set, density, ownKey, onDensity, openLine }: {
   return (
     <>
       <ConnectionNote />
-      <CenterHead title={title} subs={[{ text: sub }, { text: goalLine, title: '所在的目标和阶段' }]}>
+      <CenterHead title={title} gives="subs" subs={[{ text: sub, title: sub }, { text: goalLine, title: goalLine + ' · 所在的目标和阶段' }]}>
         <span className="sp"></span>
         {back !== null ? (
           <button className="btn-text lv-back" type="button" title="回到本页自己的工作记录" onClick={() => openLine(back)}>

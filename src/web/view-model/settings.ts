@@ -9,6 +9,7 @@
 import { readyValue, RouteError, type RouteReply } from '../api/client.js';
 import type { CoreScope } from '../../contracts/host-http.js';
 import { asRecord } from './values.js';
+import { goalLabelOf } from './text.js';
 import type { UiClient } from './line-shared.js';
 import { dutyWordOf } from './nav.js';
 import { localShortAt } from './task-map.js';
@@ -351,13 +352,11 @@ function localMonthDayOf(iso: string): string {
   return `${pad2(at.getMonth() + 1)}-${pad2(at.getDate())}`;
 }
 
-/** One Goal's page name: “目标 n · 〈objective〉”; a missing ordinal writes the
- *  objective alone and a missing row says the name is not readable. */
+/** One Goal's page name (`goalLabelOf`); a missing row says the name is not readable. */
 function goalTextOf(goals: Readonly<Record<string, SettingsGoalName>> | null, goalId: string,
   missing: string): string {
   const goal = goals?.[goalId];
-  if (goal === undefined) return missing;
-  return goal.ordinal === null ? goal.objective : `目标 ${String(goal.ordinal)} · ${goal.objective}`;
+  return goal === undefined ? missing : goalLabelOf(goal);
 }
 
 function ruleScopeTextOf(rule: SettingsAutonomyRule,

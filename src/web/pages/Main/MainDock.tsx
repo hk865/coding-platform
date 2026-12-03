@@ -4,6 +4,7 @@ import { useApi } from '../../api/hooks.js';
 import type { FileQuote } from '../../components/AuxPanel/index.js';
 import { Composer } from '../../components/Composer/index.js';
 import { useAskCard } from '../../components/DecisionCard/index.js';
+import { Dock } from '../../components/Dock/index.js';
 import { GoalBarContainer } from '../../components/GoalBar/index.js';
 import { useSubmitRequest } from '../../components/Composer/index.js';
 import type { GoalLocal, GoalLocalPatch } from './local.js';
@@ -57,21 +58,19 @@ export function MainDock({ read, local, patch, goalParam, draft, page }: MainDoc
   const slotShown = !local.goalCard && local.card !== null && rows.some((row) => row.key === local.card);
   const scope = nav?.scope ?? null;
   return (
-    <div className="dock">
-      <div className="dock-col">
-        <GoalBarContainer page="main" goalId={goalParam} pendingSourceRequests={read.pendingSourceRequests}
-          decide={goalRows.length === 0 ? null : {
-            count: (partial ? '至少 ' : '') + String(goalRows.length),
-            target: { onOpen: () => patch({ card: goalRows[0]!.key, facts: false }) },
-          }}
-          onReport={onReport} onCardChange={onCardChange} />
-        {data !== null && scope !== null ? (
-          <MainCardSlot data={data} scope={scope} local={local} patch={patch} page={page}
-            nodeGoalRevision={read.nodeGoalRevision} retryNode={read.retryNode} />
-        ) : null}
-        {!slotShown && !local.goalCard ? <MainComposer read={read} local={local} patch={patch} draft={draft} /> : null}
-      </div>
-    </div>
+    <Dock limit={slotShown}>
+      <GoalBarContainer page="main" goalId={goalParam} pendingSourceRequests={read.pendingSourceRequests}
+        decide={goalRows.length === 0 ? null : {
+          count: (partial ? '至少 ' : '') + String(goalRows.length),
+          target: { onOpen: () => patch({ card: goalRows[0]!.key, facts: false }) },
+        }}
+        onReport={onReport} onCardChange={onCardChange} />
+      {data !== null && scope !== null ? (
+        <MainCardSlot data={data} scope={scope} local={local} patch={patch} page={page}
+          nodeGoalRevision={read.nodeGoalRevision} retryNode={read.retryNode} />
+      ) : null}
+      {!slotShown && !local.goalCard ? <MainComposer read={read} local={local} patch={patch} draft={draft} /> : null}
+    </Dock>
   );
 }
 

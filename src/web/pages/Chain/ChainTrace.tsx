@@ -8,6 +8,7 @@ import { Fragment } from 'react';
 import { Icon } from '../../components/Icon/index.js';
 import { Seg } from '../../components/Seg/index.js';
 import type { ChainData, ChainTraceRecord } from '../../view-model/chain.js';
+import { localShortAt } from '../../view-model/task-map.js';
 
 export type TraceFilter = 'all' | 'think' | 'tool' | 'msg';
 
@@ -46,11 +47,10 @@ export function ChainTrace({ data, filter, selected, onFilter, onSelect }: {
               <p className="lg-head">{section.title}</p>
               {section.rows.map((row) => {
                 const on = row.recordId === selected;
-                const time = row.recordedAt.slice(11, 19);
                 return (
                   <button key={row.recordId} className={'lg-row' + (on ? ' is-on' : '')} id={'r-' + row.recordId.replace('#', '-')} type="button"
-                    aria-pressed={on} aria-label={time + '，' + row.kind + '，' + row.summary} onClick={() => onSelect(on ? null : row.recordId)}>
-                    <span className="lg-c num">{time}</span>
+                    aria-pressed={on} aria-label={row.time + '，' + row.kind + '，' + row.summary} onClick={() => onSelect(on ? null : row.recordId)}>
+                    <span className="lg-c num">{row.time}</span>
                     <span className="lg-c">{row.kind}</span>
                     <span className="lg-c mono">{row.recordId}</span>
                     <span className="lg-sum"><span className="wr mr">{row.summary}</span></span>
@@ -67,7 +67,7 @@ export function ChainTrace({ data, filter, selected, onFilter, onSelect }: {
 
 /** The right panel: one raw record (shown only on 轨迹 with a row selected). */
 export function RawRecord({ data, record, onClose }: { data: ChainData; record: ChainTraceRecord; onClose(): void }) {
-  const sub = record.recordedAt + ' · ' + attemptTitle(record.attemptOrdinal);
+  const sub = localShortAt(record.recordedAt, true) + ' · ' + attemptTitle(record.attemptOrdinal);
   const body = data.recordBody !== null && data.recordBody.recordId === record.recordId ? data.recordBody : null;
   const block = record.bodyKind === 'json'
     ? { label: '原文', text: record.bodyText, cls: 'step-detail' }
@@ -75,7 +75,7 @@ export function RawRecord({ data, record, onClose }: { data: ChainData; record: 
       text: body === null ? '正在读这条记录的正文…' : 'error' in body ? '暂时读不到这条记录的正文' : body.text };
   const kv = [
     { k: '编号', v: record.recordId, cls: 'mono' }, { k: '类型', v: record.kind, cls: 'mono' },
-    { k: '记录时间', v: record.recordedAt, cls: 'mono' }, { k: '尝试', v: attemptTitle(record.attemptOrdinal), cls: '' },
+    { k: '记录时间', v: localShortAt(record.recordedAt, true), cls: 'mono' }, { k: '尝试', v: attemptTitle(record.attemptOrdinal), cls: '' },
   ];
   return (
     <>

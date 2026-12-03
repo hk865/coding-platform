@@ -1,13 +1,13 @@
 /**
- * The Goal bar, its three cards and the autonomy menu (shared components §4) on the Main board scene: Goal 1
+ * The Goal bar and its three cards (shared components §4) on the Main board scene: Goal 1
  * RUNNING (Goal revision 1, no completion recorded: GoalPhase 0, 1 of 2 Tasks satisfied), the 4b Goals (paused with
  * one live Run of 「暂停中的工作一」, cancelled with a copy draft of two interventions). The scene answers no
  * control write, so each test answers the one it clicks. Expected words and pins come from E3U-4b-goal-control
- * ①–⑧, E3N-4-goal-control N30, GAPA2-goal-autonomy-queue T1/T3/T9/T10, E35-6-refresh 6.1 and lead ruling 18.
+ * ①–⑧, E3N-4-goal-control N30, GAPA2-goal-autonomy-queue T9/T10, E35-6-refresh 6.1 and lead ruling 18. The autonomy
+ * menu's T1/T3 are on the Main page (`tests/web/pages/main.test.tsx`), where the head draws it.
  */
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { AutonomyMenuContainer } from '../../../src/web/components/AutonomyMenu/index.js';
 import { GoalBarContainer, type GoalBarContainerProps } from '../../../src/web/components/GoalBar/index.js';
 import { scene } from '../scenes/Main.scene.mjs';
 import { renderInApp } from '../helpers/render.js';
@@ -141,39 +141,6 @@ describe('GoalBar', () => {
     expect(writes('goals/accept-partial')[0]!.input).toMatchObject({
       input: { goalRef: goalRef('scene-goal'), rationale: '现有结果够用了' },
       meta: { expected: [{ revision: 1 }, { ref: { aggregateType: 'GoalPhase' }, revision: 0 }] },
-    });
-  });
-});
-
-describe('AutonomyMenu', () => {
-  const renderMenu = (lock?: { off: boolean; tip: string }) => {
-    const host = sceneHost(scene);
-    const view = renderInApp(<header className="head"><AutonomyMenuContainer page="main" goalId="scene-goal" lock={lock} /></header>,
-      host.runtime(), '/main?goal=scene-goal');
-    return { host, ...view };
-  };
-
-  it('T3: a lock draws both levels disabled with its reason and writes nothing', async () => {
-    const { user, host } = renderMenu({ off: true, tip: '先采用一版架构' });
-    await user.click(await screen.findByRole('button', { name: /方案确认后自动/ }));
-    const every = screen.getByRole('menuitemradio', { name: /每一步都等你确认/ });
-    expect(every).toHaveAttribute('aria-disabled', 'true');
-    expect(every).toHaveAttribute('title', '先采用一版架构');
-    await user.click(every);
-    expect(host.calls.filter((call) => call.route === 'goals/settings/set')).toHaveLength(0);
-  });
-
-  it('T1: choosing 每一步都等你确认 writes one goals/settings/set with the Goal pin and closes the menu', async () => {
-    const { user, host } = renderMenu();
-    await user.click(await screen.findByRole('button', { name: /方案确认后自动/ }));
-    expect(screen.getByRole('menu', { name: '自治档位' })).toHaveTextContent('改了只影响以后的动作；已经在等你的派活或叫停仍逐条等你。');
-    await user.click(screen.getByRole('menuitemradio', { name: /每一步都等你确认/ }));
-    await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-    const writes = host.calls.filter((call) => call.route === 'goals/settings/set');
-    expect(writes).toHaveLength(1);
-    expect(writes[0]!.input).toMatchObject({
-      input: { goalRef: goalRef('scene-goal'), autonomy: 'every_step', waitForGoalRef: null },
-      meta: { expected: [{ ref: goalRef('scene-goal'), revision: 1 }] },
     });
   });
 });

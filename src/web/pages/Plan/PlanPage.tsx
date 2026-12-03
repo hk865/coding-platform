@@ -15,10 +15,13 @@ import {
   AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey, type FileQuote,
 } from '../../components/AuxPanel/index.js';
 import { CenterHead } from '../../components/CenterHead/index.js';
+import { InlineText } from '../../components/Text/index.js';
+import { goalNameOf } from '../../view-model/text.js';
 import { Composer } from '../../components/Composer/index.js';
-import { ConvTabs } from '../../components/ConvTabs/index.js';
+import { ConvTabs, convMoreGroup, type ConvView } from '../../components/ConvTabs/index.js';
 import { DecisionCard, useAnswerCard, useAskCard } from '../../components/DecisionCard/index.js';
-import { DensityMenu } from '../../components/DensityMenu/index.js';
+import { DensityMenu, densityMoreGroup } from '../../components/DensityMenu/index.js';
+import { Dock } from '../../components/Dock/index.js';
 import { GoalBarContainer } from '../../components/GoalBar/index.js';
 import { LineViewContainer } from '../../components/LineView/index.js';
 import { PanelToggle } from '../../components/PanelToggle/index.js';
@@ -287,6 +290,7 @@ function PlanCentre(p: CentreProps) {
     const key = row.root + ':' + (row.round?.queryJobId ?? '') + ':' + String(index);
     if (row.isUser) rows.push({ kind: 'user', key, text: row.text });
     else if (row.isAgent) rows.push({ kind: 'agent', key, text: row.text });
+    else if (row.isSys) rows.push({ kind: 'sys', key, text: row.text });
     else if (row.isRun && row.round !== null) {
       const run = p.read.runs.get(row.round.queryJobId);
       if (run !== undefined) rows.push({ kind: 'run', key: 'run:' + row.root + ':' + row.round.queryJobId, run });
@@ -306,14 +310,19 @@ function PlanCentre(p: CentreProps) {
   const note = ui.err !== '' ? ui.err : ui.quotes.length > 0 ? heldNote : '';
   const readError = p.read.state === 'error' ? { text: pageTextOf(p.read.error), onRetry: p.read.retry } : null;
   const iterate = (key: string) => set({ iterKey: key, draft: '', ask: null, menu: false, pane: 'chat', dc: false });
+  const toPane = (pane: ConvView) => set({ pane });
+  const toDensity = (dens: Density) => set({ dens, runs: {}, accOpen: false, sec: {} });
 
   return (
     <>
       <ConnectionNote />
-      <CenterHead title={shown?.objective ?? ''} subs={[{ text: '秘书（主对话）' }, { text: shown ? AUTONOMY_TEXT[shown.autonomy] : '', title: '' }]}>
-        <span className="sp"></span>
-        <ConvTabs label="对话视图" value={ui.pane} onChange={(pane) => set({ pane })} />
-        {ui.pane === 'chat' ? <DensityMenu value={ui.dens} onChange={(dens) => set({ dens, runs: {}, accOpen: false, sec: {} })} /> : null}
+      <CenterHead title={shown ? goalNameOf(shown.objective) : ''} titleNode={shown ? <InlineText text={shown.title} /> : undefined} subs={[{ text: '秘书（主对话）' }, { text: shown ? AUTONOMY_TEXT[shown.autonomy] : '', title: '' }]}
+        secondary={<>
+          <span className="sp"></span>
+          <ConvTabs label="对话视图" value={ui.pane} onChange={toPane} />
+          {ui.pane === 'chat' ? <DensityMenu value={ui.dens} onChange={toDensity} /> : null}
+        </>}
+        more={[convMoreGroup('对话视图', ui.pane, toPane), ...(ui.pane === 'chat' ? [densityMoreGroup(ui.dens, toDensity)] : [])]}>
         <PanelToggle />
       </CenterHead>
       {ui.pane === 'trace' ? <TraceLedger rows={data?.track ?? []} /> : (
@@ -348,26 +357,24 @@ function PlanCentre(p: CentreProps) {
           {(data?.gaps ?? []).map((gap) => <PlanSysRow key={'g' + gap.taskId} text={gap.text} onAskCheck={() => askCheck(gap.draft)} />)}
         </PlanThread>
       )}
-      <div className="dock">
-        <div className="dock-col">
-          <GoalBarContainer page="plan" goalId={goal} onReport={() => {}} onCardChange={(open) => set({ confirmOpen: open })}
-            decide={data?.inbox.local ? { count: data.inbox.decideText, target: { onOpen: p.openFirst } } : null} />
-          {row !== null && view !== null ? (
-            <DecisionDock row={row} view={view} count={p.decideRows.length} ui={ui} set={set} busy={p.answer.busy}
-              onAsk={() => askAbout(row, row.label)} onAnswer={(id) => { void answerRow(row, id, true); }}
-              onAskCheck={askCheck} onTask={toTask} onConflict={() => locateConflict(row)} mapTaskIds={data?.mapTaskIds ?? []} />
-          ) : null}
-          {row === null && !ui.confirmOpen ? (
-            <Composer id="plan-input" label={armed ? armText : '发给秘书'} placeholder={placeholderOf(armed ? ui.iterKey : null, phase)}
-              draft={ui.draft} onDraft={(value) => set(value === '' ? { draft: '', iterKey: null } : { draft: value })}
-              to={armed ? { text: armText, clearLabel: '不改了，作为普通消息发', onClear: () => set({ iterKey: null }) } : null}
-              reference={ui.ask !== null ? { square: ui.ask.sq, text: '引用：' + ui.ask.ref, clearLabel: '移除引用', onClear: () => set({ ask: null }) } : null}
-              quotes={ui.quotes.map((q) => ({ key: q.id, path: q.path, lines: quoteLines(q), snap: q.snap, snip: q.snip === '' ? null : q.snip,
-                onRemove: () => set((was) => ({ quotes: was.quotes.filter((x) => x.id !== q.id) })) }))}
-              notes={note === '' ? [] : [note]} send={{ off: ui.sending || ui.draft.trim() === '', onSend: () => { void send(); } }} />
-          ) : null}
-        </div>
-      </div>
+      <Dock limit={row !== null && view !== null}>
+        <GoalBarContainer page="plan" goalId={goal} onReport={() => {}} onCardChange={(open) => set({ confirmOpen: open })}
+          decide={data?.inbox.local ? { count: data.inbox.decideText, target: { onOpen: p.openFirst } } : null} />
+        {row !== null && view !== null ? (
+          <DecisionDock row={row} view={view} count={p.decideRows.length} ui={ui} set={set} busy={p.answer.busy}
+            onAsk={() => askAbout(row, row.label)} onAnswer={(id) => { void answerRow(row, id, true); }}
+            onAskCheck={askCheck} onTask={toTask} onConflict={() => locateConflict(row)} mapTaskIds={data?.mapTaskIds ?? []} />
+        ) : null}
+        {row === null && !ui.confirmOpen ? (
+          <Composer id="plan-input" label={armed ? armText : '发给秘书'} placeholder={placeholderOf(armed ? ui.iterKey : null, phase)}
+            draft={ui.draft} onDraft={(value) => set(value === '' ? { draft: '', iterKey: null } : { draft: value })}
+            to={armed ? { text: armText, clearLabel: '不改了，作为普通消息发', onClear: () => set({ iterKey: null }) } : null}
+            reference={ui.ask !== null ? { square: ui.ask.sq, text: '引用：' + ui.ask.ref, clearLabel: '移除引用', onClear: () => set({ ask: null }) } : null}
+            quotes={ui.quotes.map((q) => ({ key: q.id, path: q.path, lines: quoteLines(q), snap: q.snap, snip: q.snip === '' ? null : q.snip,
+              onRemove: () => set((was) => ({ quotes: was.quotes.filter((x) => x.id !== q.id) })) }))}
+            notes={note === '' ? [] : [note]} send={{ off: ui.sending || ui.draft.trim() === '', onSend: () => { void send(); } }} />
+        ) : null}
+      </Dock>
     </>
   );
 }

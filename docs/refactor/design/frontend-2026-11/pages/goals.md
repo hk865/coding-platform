@@ -1,6 +1,6 @@
 # 目标页（goals）：目标顺序与冲突
 
-规格和落地（11-30 起草、12-01 按代码更新，lead 裁定见 README）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q5：同一项目同时有几张冲突卡时，要不要全列出来（现在只画第一张）。
@@ -16,9 +16,9 @@
 | `GoalsPage.tsx` | 路由页。读地址；页内状态（展开的行、选的处理办法、详情、动作失败的字、记录、输入框和引用、地图的范围/视图/选中/悬停）；外框里放中栏 `GoalsCentre` 和右栏 `GoalsPanel`。 |
 | `queries.ts` | `useGoalsRead`：按接口分查询、互不依赖的并行，全部读到后用 view-model 的 `adaptGoals` 转一次。 |
 | `actions.ts` | `useGoalsWrites`：上移/下移、答冲突卡、问秘书；`movedOrder` 算移一步后的顺序（已在两端回 null）。 |
-| `GoalOrder.tsx` | “顺序”一节：每个目标一行，点名字展开 `kv`。DOM 按首读顺序排，用 CSS `order` 摆位，移动后焦点还在原行的箭头上。 |
-| `ConflictSection.tsx` | “冲突”一节：冲突卡（标题、范围、要决定、重叠文件按钮、详情、三个处理办法、问秘书、确定），答过后的一行。 |
-| `GoalsMap.tsx` | 右栏两张冲突图：工具行、范围开关和说明、地图、悬停卡、图例、节点详情。悬停、点选、右键都不读 Host。 |
+| `GoalOrder.tsx` | “顺序”一节：每个目标一行，点名字展开 `kv`。名字用 `InlineText` 画（决定 121-178）。DOM 按首读顺序排，用 CSS `order` 摆位，移动后焦点还在原行的箭头上。 |
+| `ConflictSection.tsx` | “冲突”一节：冲突卡（标题、范围、要决定、重叠文件按钮、详情、三个处理办法、问秘书、确定），答过后的一行。详情的检测时间写本地时间（`localShortAt`，决定 121-178）。 |
+| `GoalsMap.tsx` | 右栏两张冲突图：工具行、范围开关和说明、地图、悬停卡、图例、节点详情。悬停卡给被悬停的行的框，由共用的 `FloatingCard` 放在右栏 `.pane` 里，开在行下面（决定 121-178）。悬停、点选、右键都不读 Host。 |
 | `pair.ts` | 两张图的纯数据：架构图（重叠文件挂上两个目标改它的任务）和任务图（项目 → 两个目标 → 阶段 → 任务），计数句、悬停卡、详情。 |
 | `goals.css` | 旧板 `<style>` 里本页独有的规则，前缀 `:where([data-page="goals"])`。任务图缩略的 `.tp-*` 在 `styles/shared.css`。 |
 | `README.md` | 本目录说明。 |
@@ -59,7 +59,7 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`AppShell`（split，无左栏，`gx`）、`PageBar`（gx）、`ThemeToggle`、`PanelToggle`、`ConnectionNote`、`PageLoading`、`PageReadError`、`DecisionOptions`、`Composer`、`SysLine`、`UserBubble`、`AgentProse`、`AuxPanelContainer` / `useAuxState`、`MapToolbar`、`Seg`、`MapThumb` / `usePanZoom`、`HoverCard`、`FullPageLink`、`NodeDetail` / `detailFileOf`、`Icon`。布局用 `src/web/maps/` 的 `finishTree`、`focusTree`、`focusOutline`、`posMap`、`thumbLayout` 等。
+`AppShell`（split，无左栏，`gx`）、`PageBar`（gx）、`ThemeToggle`、`PanelToggle`、`ConnectionNote`、`PageLoading`、`PageReadError`、`DecisionOptions`、`Composer`、`SysLine`、`UserBubble`、`AgentProse`、`AuxPanelContainer` / `useAuxState`、`MapToolbar`、`Seg`、`MapThumb` / `usePanZoom`、`HoverCard`（经 `FloatingCard`）、`FullPageLink`、`NodeDetail` / `detailFileOf`、`InlineText`、`Icon`。布局用 `src/web/maps/` 的 `finishTree`、`focusTree`、`focusOutline`、`thumbLayout`、`thumbCardAt` 等；分位用 `view-model/text.ts` 的 `fmtCount`（`pair.ts` 自己那份删了，决定 121-178）。
 
 ### 0.5 和旧页有意不同的地方
 
@@ -71,6 +71,7 @@ flowchart TB
 - 分隔条按 → 是右栏变窄（照冻结原型，lead 12-01）；旧 Goals 是反的。测试 G42 改成 480 → 464。
 - 冲突卡答复撞上 `revision_conflict` 时，字用决定卡那句“这张卡依据的事实刚变过，等页面刷新后再看一次。”（合并时统一第 7 条）。
 - 主题、右栏开合、宽度存本机（裁定 15）。
+- 决定 121-178：页头副标题写“项目名 · n 个目标 · 当前目标名”，项目名是 `bootstrap` 里这个工作区的名字，不写项目 id。目标名一律是短标题（“完成标准：”之前那段）；行按钮和页头浅字这些只放字串的地方去掉行内记号。冲突详情的检测时间、记录里“检测到冲突”那一行的时间都写本地时间（原来详情写原样的 ISO 串，记录截 ISO 串的时分）。展开行的进度不算已取消、被替代的任务（`taskProgressOf`，目标栏、交付页同一条规则）。
 
 ## 1. 这页做什么
 
@@ -94,7 +95,7 @@ flowchart TB
 
 | # | 路由 | 参数 | 什么时候读 | 给谁用 |
 |---|---|---|---|---|
-| G1 | `bootstrap` | 无 | `HostGate` 读一次，各页共用 | 范围、能不能跑命令 |
+| G1 | `bootstrap` | 无 | `HostGate` 读一次，各页共用 | 范围、能不能跑命令、页头的项目名 |
 | G2 | `goals/read` | 每个工作区一次 | 只在有 `?goal=` 时找它的工作区 | 定范围 |
 | G3 | `goals/list` | `{workspace}` | 每次 | 行、顺序、版本、自治、前后接续；副标题；冲突卡的目标名 |
 | G4 | `goals/display` | `{goalRef}` | 只对列表里 `display.phase` 为空的行；`not_found` 跳过 | 行的状态字和方格 |
@@ -169,7 +170,7 @@ GW4（“改主意”）不画，见 §0.5。本页不做目标控制（暂停�
 
 新测试在 `tests/web/pages/Goals.test.tsx`（场景假 Host，场景 `Goals.scene.mjs`），编号沿用旧测试；真 Host 冒烟在 `tests/e2e/goals.e2e.test.ts`。
 
-- **顺序（E3G-1）**：返回链接带当前目标；按顺序显示所有目标；`?goal=` 标当前行和页头（G01、G02、G06）；没 `?goal=` 时第一个没完成的是当前（G07）；一次只开一行，展开写进度、工作线、改动数、自治档（G03、G08）；一个目标下移写整个顺序、钉每个目标版本，焦点留在动的那行（G04）；首项上移、末项下移灰且不写（G05）；行的原因句：到自动返工上限、运行中的目标在等什么和为什么、交付后接着加的工作（P16-1、P16-4、T7、T8）。
+- **顺序（E3G-1）**：返回链接带当前目标；按顺序显示所有目标；`?goal=` 标当前行和页头，页头写项目名（G01、G02、G06；决定 121-178 前钉的是项目 id）；没 `?goal=` 时第一个没完成的是当前（G07）；一次只开一行，展开写进度、工作线、改动数、自治档（G03、G08）；一个目标下移写整个顺序、钉每个目标版本，焦点留在动的那行（G04）；首项上移、末项下移灰且不写（G05）；行的原因句：到自动返工上限、运行中的目标在等什么和为什么、交付后接着加的工作（P16-1、P16-4、T7、T8）。
 - **冲突（E3G-2）**：卡点名两个目标和两个重叠文件，详情列重叠文件、检测时间为空写“—”（G10、G11）；三个选项初始都没选、选了不写，没选时确定灰且不写（G12、G18）；“调整顺序”把后者插到前者前面发整个顺序（G14）；答复被拒时三处都写失败的字，直到下一次读（GW2）；答过的卡是一行，两行都写“与 <另一个目标> 并行，已接受风险”，上移重读冲突后也在（P07-7、P19-8）；没有冲突不画卡、不读架构、冲突读一次（G17、G35）。
 - **问秘书（E3G-3、GAPB-7a）**：问秘书打开输入框带冲突引用、不写（G20）；空草稿发送灰，发送只提交打的原文、带当前目标，发出后收起、气泡和答复出现（G21–G23）；发送被拒时输入框留着、底下写原因（GW3）；“在对话里问”把选中的文件作为一条结构化引用发出（G24）；“文件”只读一次 `files/list`、画真目录，文件页引用第 1 行进草稿并发出（G4-1–G4-3）。
 - **地图（E3G-4）**：架构图是默认页签，两个重叠文件点亮成“需要你决定”，切范围、点冲突文件都是本地的（G30、G31、G36）；任务图画两个目标和改重叠文件的任务，悬停出卡不发请求，任务详情在“冲突”下列重叠文件，没有“负责”（G32–G34）。
@@ -179,7 +180,7 @@ GW4（“改主意”）不画，见 §0.5。本页不做目标控制（暂停�
 
 ## 10. 样式
 
-- 本页 CSS `pages/Goals/goals.css`：旧板的 `.gx` 两栏网格（中栏 + 480px 右栏，≤1240px 时 420px，≤960px 单列）、`.gx.is-split` 三列、行 `.gx-goal/.gx-name/.gx-line`（原因行先让位，名字最多 60%）、`.gx .d-rel` 键列 40px。根元素本身是 `.gx`，所以写成 `.gx:where([data-page="goals"])`，保住原优先级。
+- 本页 CSS `pages/Goals/goals.css`：旧板的 `.gx` 两栏网格（中栏 + 480px 右栏，≤1240px 时 420px，≤960px 单列）、`.gx.is-split` 三列、行 `.gx-goal/.gx-name/.gx-line`（原因行先让位，名字最多 60%）、`.gx .d-rel` 键列 40px。根元素本身是 `.gx`，所以写成 `.gx:where([data-page="goals"])`，保住原优先级。`.gx` 用 `overflow: clip`（决定 121-178：外框不滚）。
 - 任务图缩略 `.tp-*` 在 `styles/shared.css`（五块板原来各抄一份）。
 - 用到的 kit.css 段：页头、对话、方案卡（冲突卡用 `.plan` 那套）、输入框、右栏、方格树、目标顺序 `.row/.order-acts/.kv`、分隔、文件树、文件页、引用、命令、Diff、悬停卡、`.dc-more/.dc-facts/.d-file`、状态色。
 

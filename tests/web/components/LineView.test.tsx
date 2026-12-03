@@ -60,14 +60,15 @@ const controls = () => screen.getByRole('group', { name: '控制这条工作线'
 describe('LineView: what the open line reads and draws', () => {
   it('SPEC-6 then SPEC-4: before its read lands the head is the rail row with no control and no send; then the read\'s controls, its Run open with its steps', async () => {
     const { host, onOpenPath, user } = openLine();
-    expect(screen.getByTitle('Independent work s7c-m1')).toHaveClass('head-title');
+    expect(document.querySelector('.head-title')).toHaveAttribute('title', 'Independent work s7c-m1');
     expect(within(controls()).queryAllByRole('button')).toEqual([]);
     expect(screen.getByText('尝试').nextSibling).toHaveTextContent('—');
     expect(screen.getByRole('button', { name: '开只读副本来问' })).toHaveAttribute('aria-disabled', 'true');
 
     expect(await within(controls()).findByRole('button', { name: '暂停' })).toBeInTheDocument();
     expect(within(controls()).getByRole('button', { name: '取消' })).toBeInTheDocument();
-    const run = screen.getByRole('button', { expanded: true });
+    expect(document.querySelector('.lv-task')).toHaveAttribute('title', 'Independent work s7c-m1'); // review rl-3: no trailing “ · ”
+    const run = screen.getByRole('button', { name: /^正在执行：/, expanded: true });
     expect(run).toHaveTextContent('正在执行：用时 5 分，已读取 1 个文件、编辑 1 个文件、运行命令 2 次');
     expect(await screen.findByText(/^正在跑，已 12 分钟/)).toHaveClass('step-meta');
     await user.click(screen.getByRole('button', { name: 'src/module.ts' }));
@@ -89,6 +90,17 @@ describe('LineView: what the open line reads and draws', () => {
     };
     openLine(LINE, { reply: in2027 });
     expect(await screen.findByText('10-23 周六')).toHaveClass('lv-day');
+  });
+
+  it('a platform message whose body reads as gone (not_found) is still a row: 对话回合, as before its words were drawn', async () => {
+    openLine(LINE, { reply: (route, input) => {
+      if (route === 'messages/body') return { status: 'not_found', reason: 'gone' };
+      if (route !== 'messages/view') return undefined;
+      const view = structuredClone(memberScene.reply(route, input)) as { value: { message: { sender: unknown } } };
+      view.value.message.sender = { kind: 'host', actor: { kind: 'system', id: 'platform' } };
+      return view;
+    } });
+    expect(await screen.findAllByText('对话回合')).toHaveLength(3);
   });
 
   it.each([

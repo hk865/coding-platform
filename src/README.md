@@ -67,10 +67,12 @@
 | `web/components/Tabs/` | 文字页签 | [web/components/Tabs/README.md](web/components/Tabs/README.md) |
 | `web/components/SearchField/` | 没有框的查找框（Esc 先清词再离开） | [web/components/SearchField/README.md](web/components/SearchField/README.md) |
 | `web/components/FullPageLink/` | “在大窗格里打开”路由链接 | [web/components/FullPageLink/README.md](web/components/FullPageLink/README.md) |
-| `web/components/HoverCard/` | 悬停信息卡和开关它的 hook | [web/components/HoverCard/README.md](web/components/HoverCard/README.md) |
+| `web/components/HoverCard/` | 悬停信息卡、开关它的 hook，和 Floating UI 放卡的 `FloatingCard` | [web/components/HoverCard/README.md](web/components/HoverCard/README.md) |
+| `web/components/Dock/` | 中栏底下的停靠区；开着决定卡时限高，带一条可拖的横线 | [web/components/Dock/README.md](web/components/Dock/README.md) |
 | `web/components/ConfirmCard/` | 就地确认卡和焦点规则 | [web/components/ConfirmCard/README.md](web/components/ConfirmCard/README.md) |
 | `web/components/Rail/` | 左栏和导航读（左栏、目标栏、自治档菜单共用） | [web/components/Rail/README.md](web/components/Rail/README.md) |
 | `web/components/CenterHead/` | 中栏页头的壳 | [web/components/CenterHead/README.md](web/components/CenterHead/README.md) |
+| `web/components/MoreMenu/` | 横栏窄时收次要控件的“…”菜单（中栏页头、架构图页条、地图工具条共用） | [web/components/MoreMenu/README.md](web/components/MoreMenu/README.md) |
 | `web/components/PageBar/` | 没有左栏的页的页条和“返回工作台”；任务图、架构图在大窗格里是窗格的标题行，放大或整页时是“回到对话” | [web/components/PageBar/README.md](web/components/PageBar/README.md) |
 | `web/components/ConvTabs/` | 对话 / 轨迹页签 | [web/components/ConvTabs/README.md](web/components/ConvTabs/README.md) |
 | `web/components/DensityMenu/` | 显示档位菜单 | [web/components/DensityMenu/README.md](web/components/DensityMenu/README.md) |
@@ -80,7 +82,7 @@
 | `web/components/AutonomyMenu/` | 自治档菜单 | [web/components/AutonomyMenu/README.md](web/components/AutonomyMenu/README.md) |
 | `web/components/LineView/` | 线视图（只有一个，裁定 13）和按地址里的线读写的容器 | [web/components/LineView/README.md](web/components/LineView/README.md) |
 | `web/components/RunBlock/` | Run 步骤块、步骤行、每个 Run 自己读步骤；同路由多读的 useCoreQueries | [web/components/RunBlock/README.md](web/components/RunBlock/README.md) |
-| `web/components/Conversation/` | 对话里的小块：系统行、你的气泡和引用、回答、分隔、折叠行；对话滚动（裁定 16） | [web/components/Conversation/README.md](web/components/Conversation/README.md) |
+| `web/components/Conversation/` | 对话里的小块：系统行、你的气泡和引用、回答（Markdown，JSON 给摘要）、分隔、折叠行；对话滚动（裁定 16） | [web/components/Conversation/README.md](web/components/Conversation/README.md) |
 | `web/components/Composer/` | 各页的消息框：发送方式行、发给谁、关于哪张卡、引用到草稿的文件、框和发送；直接问秘书的框的发送 `useSubmitRequest`（主对话、目标页） | [web/components/Composer/README.md](web/components/Composer/README.md) |
 | `web/components/ModeSwitch/` | 盒形切换（问一问 / 直接干预；设置页的自动 / 出卡问我） | [web/components/ModeSwitch/README.md](web/components/ModeSwitch/README.md) |
 | `web/components/DecisionCard/` | 决定卡的各块、节点审核，和卡的写口；主对话和需要你决定页共用的决定队列读（`queue.ts`） | [web/components/DecisionCard/README.md](web/components/DecisionCard/README.md) |
@@ -94,6 +96,7 @@
 | `web/components/MapLegend/` | 右栏地图的图例 | [web/components/MapLegend/README.md](web/components/MapLegend/README.md) |
 | `web/components/Crumbs/` | 地图的层级路径 | [web/components/Crumbs/README.md](web/components/Crumbs/README.md) |
 | `web/components/ScopeSwitch/` | 架构图的“当前工作 / 全部”和完整架构图链接 | [web/components/ScopeSwitch/README.md](web/components/ScopeSwitch/README.md) |
+| `web/components/Text/` | 文字件：智能体正文的 Markdown（不用 innerHTML）、短位置的 InlineText、命令和代码块的 Code、JSON 的 StructuredOutput、平台句子的 TextParts（缩短的 id、路径、时间悬停看全值）（决定 121-178） | [web/components/Text/README.md](web/components/Text/README.md) |
 | `web/pages/` | 重建后的十页，每页一个文件夹，路由懒加载；`rebuilt.ts` 是页面的唯一一张表（类型要求每个路由一行） | [web/pages/README.md](web/pages/README.md) |
 | `web/pages/Main/` | 主对话（`/workbench/main`）：左栏、页头、对话、方案卡、线视图、目标栏、卡位和节点审核卡、输入框、右栏地图、?review=1 和 #flow= | [web/pages/Main/README.md](web/pages/Main/README.md) |
 | `web/pages/TaskMap/` | 任务图整页（`/workbench/tasks`）：DAG、大纲、轨道和活动日历，右栏的“现在”列表和节点详情；这页的读写 hook 和页面模型 | [web/pages/TaskMap/README.md](web/pages/TaskMap/README.md) |

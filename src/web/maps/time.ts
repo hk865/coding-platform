@@ -94,8 +94,3 @@ export function timeText(min: number): string {
   const d = new Date(Math.round(min) * 60000);
   return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
-
-/** `1,234`. */
-export function fmtCount(n: number): string {
-  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}

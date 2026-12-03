@@ -116,6 +116,8 @@ describe('selecting, finding and going elsewhere (E34-1, E35-7, E35-A, E3N-1)', 
     expect(within(list).getAllByRole('button').map((b) => b.querySelector('.qname')?.textContent)).toEqual(['启动核对', '检查不完整判定']);
     await user.click(within(attn).getByRole('button', { name: /1 张卡/ }));
     expect(router.state.location.pathname).toBe('/decide');
+    /* 3a-2: every Goal of this Goal's project (the Goal stays in the address to name the project) */
+    expect(router.state.location.search).toBe('?goal=g1&all=1');
   });
 });
 

@@ -15,7 +15,8 @@ export function groupsOf(line: MemberLine, brief: Array<{ k: string; v: string }
   return line.groups.map((group) => (group.key === key ? { ...group, rows: [...group.rows, item] } : group));
 }
 
-export type PanelRow = { id: string; kid: boolean; name: string; sub: string; meta: string; item: MemberItem };
+/** `title`: a message's whole text behind its first line. */
+export type PanelRow = { id: string; kid: boolean; name: string; sub: string; meta: string; item: MemberItem; title?: string };
 
 export function panelRowsOf(group: MemberRecordGroup): PanelRow[] {
   return group.rows.flatMap((item, index): PanelRow[] => {
@@ -24,7 +25,7 @@ export function panelRowsOf(group: MemberRecordGroup): PanelRow[] {
       case 'sep': case 'day': return [];
       case 'run': return [{ id, kid: false, name: '工作记录 · ' + item.head, sub: item.word, meta: item.at, item }];
       case 'ask': return [{ id, kid: true, name: item.question, sub: '咨询 · ' + (item.answer === null ? '正在回答' : '已回答'), meta: item.at, item }];
-      case 'message': return [{ id, kid: false, name: item.text, sub: '直接干预', meta: item.at, item }];
+      case 'message': return [{ id, kid: false, name: item.voice.line, sub: item.voice.from, title: item.voice.text, meta: item.at, item }];
       case 'brief': return [{ id, kid: false, name: '接续说明', sub: '', meta: '', item }];
       default: return [{ id, kid: false, name: item.text, sub: '', meta: item.at, item }];
     }

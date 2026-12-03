@@ -5,7 +5,12 @@
 :where([data-page="decide"]) .dq { display: flex; flex-direction: column; gap: 1.125rem; }
 :where([data-page="decide"]) .dq-sec { display: flex; flex-direction: column; gap: 1px; }
 :where([data-page="decide"]) .dq-label { display: flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; font-size: 0.75rem; color: var(--text-3); }
+/* 全部标为已读 at the 请知悉 head's right end: a quiet text button, never wrapped */
+:where([data-page="decide"]) .dq-label .btn-text { margin-left: auto; flex: none; font-size: 0.75rem; white-space: nowrap; }
 :where([data-page="decide"]) .dq-filter { display: flex; align-items: center; gap: 0.375rem; padding: 0 0.5rem; font-size: 0.75rem; color: var(--text-3); }
+/* one line (polish 121-178 rule 1): the Goal's name gives way with …, the whole of it on hover; the button keeps its room */
+:where([data-page="decide"]) .dq-filter > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where([data-page="decide"]) .dq-filter > .btn { flex: none; }
 :where([data-page="decide"]) .dq .row { align-items: flex-start; min-height: 2.875rem; padding: 0.375rem 0.5rem; }
 :where([data-page="decide"]) .dq .row-lead { height: 1.25rem; align-items: center; }
 :where([data-page="decide"]) .dq .row-meta { line-height: 1.25rem; }

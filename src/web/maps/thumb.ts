@@ -1,7 +1,7 @@
 import { flatOutline } from './flat-outline.js';
 import { flatTree } from './flat-tree.js';
 import { focusTree } from './focus-tree.js';
-import { posMap, type NodePos } from './positions.js';
+import { cardBox, posMap, type CardBox, type NodePos } from './positions.js';
 import { panelTextWidth, taskRestLine } from './rest-line.js';
 import { sqClassOf } from './state.js';
 import type { MapNode, MapSource, MapTree } from './tree.js';
@@ -210,27 +210,20 @@ export function thumbBar<S extends MapSource>(
 }
 
 /**
- * The hover card's place in the viewport (never cut by the pan): below the
- * hovered row or square, above it when it would leave the visible part. A comb
- * square that holds more levels gets the hint that a click opens it. Null: the
- * map does not pan, or the node is not drawn; the card keeps its own place.
+ * Where the hovered node's card anchors in the viewport (a panning map adds its offset; `FloatingCard` keeps the card
+ * on screen), and, on a panning map, the hint of a comb square that holds more levels (a click opens it). Null: the
+ * node is not drawn.
  */
-export function thumbCardPlace<S extends MapSource>(
-  layout: ThumbLayout<S>, hover: string, at: { x: number; y: number }, vh: number,
-): { x: number; top: string; bottom: string; hint: string | null } | null {
+export function thumbCardAt<S extends MapSource>(
+  layout: ThumbLayout<S>, hover: string, at: { x: number; y: number },
+): { box: CardBox; hint: string | null } | null {
   const p = layout.pos.get(hover);
-  if (!layout.pans || p === undefined) return null;
-  const top = p.at.top + at.y;
-  const bot = p.at.bottom + at.y;
-  const up = bot + 6 + 190 > vh && top - 6 > 150;
+  if (p === undefined) return null;
+  if (!layout.pans) return { box: cardBox(p), hint: null };
   const rows = layout.flat.rows;
   const host = rows.some((r) => r.id === hover) ? undefined : rows.find((r) => r.kind === 'branch' && r.comb.some((k) => k.id === hover));
   const k = host?.kind === 'branch' ? host.comb.find((q) => q.id === hover) : undefined;
-  return {
-    x: Math.max(0, Math.round(p.at.x + at.x)), top: up ? 'auto' : Math.round(bot + 6) + 'px',
-    bottom: up ? 'calc(100% - ' + Math.round(top - 6) + 'px)' : 'auto',
-    hint: k !== undefined && /\btp-more\b/.test(k.cls) ? '点一下展开 · 双击固定 · 右键新标签打开' : null,
-  };
+  return { box: cardBox(p, at), hint: k !== undefined && /\btp-more\b/.test(k.cls) ? '点一下展开 · 双击固定 · 右键新标签打开' : null };
 }
 
 /** A search hit's square in the task map: hollow until it starts; null keeps the hit row's own. */

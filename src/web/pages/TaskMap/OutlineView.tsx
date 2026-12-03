@@ -1,5 +1,5 @@
-import { useMemo, type SyntheticEvent } from 'react';
-import { scalePath, uiScale, useUiScale } from '../../components/AppShell/index.js';
+import { useMemo } from 'react';
+import { scalePath, useUiScale } from '../../components/AppShell/index.js';
 import { flatOutline } from '../../maps/flat-outline.js';
 import { posMap, posOf, type NodePos } from '../../maps/positions.js';
 import type { MapRowOptions } from '../../maps/rows.js';
@@ -10,7 +10,7 @@ import {
 } from './model.js';
 import { TmCard } from './TmCard.js';
 
-/** What the canvas shows under the bar at the 1440 × 1000 frame (used only where the page cannot be measured). */
+/** What the canvas shows under the bar at the 1440 × 1000 frame: how much the default opening and a search open. */
 const VIEW_H = 898;
 const ROW_END = 600;
 
@@ -20,11 +20,10 @@ export type OutlineState = {
 };
 export type OutlineProps = {
   tree: TmTree; data: TaskMapData; card: Parameters<typeof taskCard>[0]; st: OutlineState; note: string;
-  measured: { treeW: number; visTop: number; visBottom: number } | null;
   selRef(el: HTMLElement | null): void;
   on: {
     pick(row: { id: string; canOpen: boolean; open: boolean }): void; pin(id: string, open: string[]): void; unfold(key: string): void;
-    hover(id: string, event: SyntheticEvent<HTMLElement>): void; unhover(): void; pendingWork(): void;
+    hover(id: string): void; unhover(): void; pendingWork(): void;
   };
 };
 
@@ -49,19 +48,6 @@ function autoOpen(tree: TmTree, o: Options): Set<string> {
   return acc;
 }
 
-/** The hover card opens beside the rows (left edge right of the widest row), or below the row on a narrow canvas. */
-function sideCardPos(p: NodePos, cardX: number, m: OutlineProps['measured'], room: number) {
-  const H = 214;
-  const vis = m ?? { treeW: null, visTop: -100000, visBottom: room };
-  if (vis.treeW === null || vis.treeW >= cardX + 272 + 8) {
-    const up = p.rowTop + H > vis.visBottom - 8 && p.rowBottom - H >= vis.visTop;
-    return { x: cardX, top: up ? 'auto' : Math.round(p.rowTop) + 'px', bottom: up ? 'calc(100% - ' + Math.round(p.rowBottom) + 'px)' : 'auto' };
-  }
-  const below = Math.round(p.at.bottom + 6); const above = Math.round(p.at.top - 6);
-  const up = below + H > vis.visBottom - 8 && above - H >= vis.visTop;
-  return { x: Math.max(0, Math.round(p.at.x)), top: up ? 'auto' : below + 'px', bottom: up ? 'calc(100% - ' + above + 'px)' : 'auto' };
-}
-
 /** A row-to-row connector: it leaves each row after its text and runs in a lane right of every row it passes. */
 function rowRelPath(a: NodePos & { row: true }, b: NodePos & { row: true }, lane: number): { d: string; head: string } {
   const r = (v: number) => Math.round(v * 10) / 10;
@@ -74,7 +60,7 @@ function rowRelPath(a: NodePos & { row: true }, b: NodePos & { row: true }, lane
 }
 
 /** 大纲 (TaskMap.dc.html:284-345, `outlineVals`): Goal → Stage → Task, today's states; replay lives in the DAG and 轨道. */
-export function OutlineView({ tree, data, card: cardCtx, st, note, measured, selRef, on }: OutlineProps) {
+export function OutlineView({ tree, data, card: cardCtx, st, note, selRef, on }: OutlineProps) {
   /* the layout is the 13px design's px; the dependency line is drawn at the 字号 scale (TmCard scales its own) */
   const scale = useUiScale();
   const { byId, root } = tree;
@@ -124,8 +110,8 @@ export function OutlineView({ tree, data, card: cardCtx, st, note, measured, sel
       ...(running ? [{ k: '正在跑', v: runningValue(running, true, true) }] : []),
       ...(hovered.kind === 'task' && hovered.source.gaps ? [{ k: '缺项', v: hovered.source.gaps }] : []),
     ];
-    const pos = sideCardPos(hp, ROW_END + 24, measured, VIEW_H - 60);
-    card = <TmCard style={{ left: `clamp(0px, ${pos.x}px, calc(100% - 272px))`, top: pos.top, bottom: pos.bottom }} sq={c.sq} name={hovered.name}
+    /* beside the rows, right of the widest one (ROW_END); below the row where the canvas has no room there */
+    card = <TmCard at={{ x: hp.left, y: hp.rowTop, w: ROW_END + 18 - hp.left, h: hp.rowBottom - hp.rowTop }} sq={c.sq} name={hovered.name}
       word={c.word} tx={c.tx} why={c.why} rows={rows} dlCls={running ? 'hc-dl k3' : 'hc-dl'} hint={cardHint(st.hover!, row, sel)} />;
   }
   let relLine = null;
@@ -154,8 +140,8 @@ export function OutlineView({ tree, data, card: cardCtx, st, note, measured, sel
               <span className={r.elb}><i></i></span>
               <button className={r.kind === 'branch' ? 'nb' : r.nb} type="button" onClick={pick}
                 onDoubleClick={r.kind === 'fold' ? undefined : () => on.pin(r.id, r.canOpen ? [r.id] : [])}
-                onMouseEnter={r.kind === 'fold' ? undefined : (e) => on.hover(r.id, e)} onMouseLeave={on.unhover}
-                onFocus={r.kind === 'fold' ? undefined : (e) => on.hover(r.id, e)} onBlur={on.unhover}
+                onMouseEnter={r.kind === 'fold' ? undefined : () => on.hover(r.id)} onMouseLeave={on.unhover}
+                onFocus={r.kind === 'fold' ? undefined : () => on.hover(r.id)} onBlur={on.unhover}
                 aria-expanded={r.ex ?? undefined} title={r.title ?? undefined}>
                 <span className={r.kind === 'branch' ? 'nc' : r.nc}><span className={empty ? 'sq s-empty' : r.sq}></span></span>
                 <span className="tr-name">{r.name}</span>
@@ -190,12 +176,3 @@ function OutlineLegend() {
   );
 }
 
-/** The tree's width and the canvas's visible span (for a card's side), in the 13px design's px. */
-export function outlineMeasure(event: SyntheticEvent<HTMLElement>): { treeW: number; visTop: number; visBottom: number } | null {
-  try {
-    const tr = event.currentTarget.closest('.tree'); const cv = event.currentTarget.closest('.tm-canvas');
-    if (!tr || !cv) return null;
-    const t = tr.getBoundingClientRect(); const c = cv.getBoundingClientRect(); const s = uiScale();
-    return { treeW: t.width / s, visTop: (c.top - t.top) / s, visBottom: (c.bottom - t.top) / s };
-  } catch { return null; }
-}

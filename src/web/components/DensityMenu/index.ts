@@ -1,1 +1,1 @@
-export { DensityMenu, type Density, type DensityMenuProps } from './DensityMenu.js';
+export { DensityMenu, densityMoreGroup, type Density, type DensityMenuProps } from './DensityMenu.js';

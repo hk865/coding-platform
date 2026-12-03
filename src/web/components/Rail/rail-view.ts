@@ -50,7 +50,7 @@ export type RailLineRow = {
   archived: boolean;
   target: RailTarget;
   card: RailLineCard;
-  /** Where the card opens when the rail cannot be measured: above for the last three rows and the archived names. */
+  /** The side the card prefers: above for the last three rows and the archived names (it turns over without room). */
   defaultUp: boolean;
 };
 export type RailLinesView = {
@@ -179,7 +179,7 @@ function railGoalsOf(nav: NavData, o: RailOptions): RailGoalsView {
     return {
       goalId: goal.goalId,
       ord: String(goal.ordinal ?? index + 1),
-      name: goal.objective,
+      name: goal.title,
       subs: [...(goal.hasSub ? [goal.sub] : []), ...(o.notices?.[goal.goalId] ?? [])],
       count: goal.hasN ? goal.nText : null,
       /* nav.ts: a Goal that waits for another is drawn hollow. */

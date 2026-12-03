@@ -1,6 +1,6 @@
 # 设置页（settings）
 
-规格和落地（11-30 起草、12-01 按代码更新，lead 裁定见 README）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q5：规则有效期编辑在途时，那一行的日期框和模式钮不灰（已知缺陷，HANDOFF 记过）。新页照旧，没修。
@@ -17,7 +17,7 @@
 | `queries.ts` | `useSettingsData(goal)`：目标所在的工作区、`settings/snapshot`、规则、工作线上限、git 判断。按接口分查询、并行；规则、上限、git 判断各自失败、各自“重试”。所有读都回答过一次才画整页（不画半页）。 |
 | `actions.ts` | `useSettingWrite(路由)`：设置路由的写状态机（每行或整块一份：在途、已保存、尚未生效、失败）。`useProjectWrite`：三个项目写（改有效期、撤销规则、工作线上限），提交后重读这一块。 |
 | `parts.tsx` | 页内小件：一组、块头、说明列表、输入框（Esc 只失焦）、折叠钮、已保存行、“已保存，尚未生效 · 重试”、按钮旁的“· 默认”。 |
-| `WorkspaceSection.tsx` | 工作区与权限：每个工作区“允许改文件 / 允许跑命令”，检查行的行内“撤回”确认，“已撤回 n 条”折叠。 |
+| `WorkspaceSection.tsx` | 工作区与权限：每个工作区“允许改文件 / 允许跑命令”，检查行的行内“撤回”确认，“已撤回 n 条”折叠。检查行以检查 id 为名，命令用共用的 `Code` 画在下面（决定 121-178；原来拿命令当行名）。 |
 | `AutomationSection.tsx` | 自动化与规则：两个结构开关、启动时自动续做三档加自动返工上限，再接 `RulesBlock`。 |
 | `RulesBlock.tsx` | 规则：改有效期、撤销的行内确认、“已撤销 n 条”折叠。一个编辑槽全页共用；写成功后焦点交给接替的控件（`useFocusAfter`，工作线上限也用它）。 |
 | `LimitsSection.tsx` | 运行上限：工作线上限（查看 / 编辑）、每次执行的 token 上限、命令的内存和进程数、命令审查线。四块的“保存”在没改动时都灰。 |
@@ -39,7 +39,7 @@ flowchart TB
   Body --> States["PageLoading 正在读设置 / PageReadError"]
   Body --> WS["WorkspaceSection 工作区与权限"]
   WS --> Access["每个工作区两个勾选"]
-  WS --> Checks["检查行、行内撤回、已撤回折叠"]
+  WS --> Checks["检查行（检查 id、Code 命令）、行内撤回、已撤回折叠"]
   Body --> Auto["AutomationSection 自动化与规则"]
   Auto --> Mode["ModeSwitch：结构提案、结构修补、自动续做三档"]
   Auto --> Rules["RulesBlock 规则"]
@@ -57,7 +57,7 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`PageBar`（`st`，含 `BackLink`）、`ThemeToggle` / `useTheme`、`ModeSwitch`（`inline`，五处：两个结构开关、自动续做、有效期）、`Icon`、`ConnectionNote`、`PageLoading`（本页给了 `text`）、`PageReadError`。按钮直接写原生 `<button className="btn …">`：本页要原生 `disabled`，共用 `Button` 的 `busy` 是 `aria-disabled`。确认是行内 `.rl-edit`，不是 `ConfirmCard`。
+`PageBar`（`st`，含 `BackLink`）、`ThemeToggle` / `useTheme`、`ModeSwitch`（`inline`，五处：两个结构开关、自动续做、有效期）、`Icon`、`ConnectionNote`、`PageLoading`（本页给了 `text`）、`PageReadError`、`Code`（检查行的命令）。规则副行的目标名用 `view-model/text.ts` 的 `goalLabelOf`。按钮直接写原生 `<button className="btn …">`：本页要原生 `disabled`，共用 `Button` 的 `busy` 是 `aria-disabled`。确认是行内 `.rl-edit`，不是 `ConfirmCard`。
 
 ### 0.5 和旧页有意不同的地方
 
@@ -91,7 +91,7 @@ flowchart TB
 | 2 | `goals/read` | 每个工作区试一次 | 只在地址有 `goal` 时（没给目标是第一个工作区） | 定项目和写范围 |
 | 3 | `settings/snapshot` | `{}` | 每次 | 工作区、检查、结构开关、自动续做、token、资源上限、审查线、git 勾选的值 |
 | 4 | `autonomy-rules` | `{projectRef:{projectId}}` | 有项目时；失败只空规则块 | 规则 |
-| 5 | `goals/list` | 每个工作区一次 | 只在某条规则范围里有目标时；单个失败只少名字 | 规则副行的目标名 |
+| 5 | `goals/list` | 每个工作区一次 | 只在某条规则范围里有目标时；单个失败只少名字 | 规则副行的目标名（“目标 n · 短标题”，没有序号只写名字；`goalLabelOf`，决定 121-178） |
 | 6 | `messages/read` → `decisions/card` | 规则的来源答复和卡 | 每条“生效且有来源卡”的规则一次，同一条答复、同一张卡只读一次；失败写“你答卡时存的” | 规则副行“你在 MM-DD 答的…卡上存的” |
 | 8 | `projects/role-limits` | `{projectRef:{projectId}}` | 有项目时；失败只空上限块 | 工作线上限 |
 | 9 | `role-lines/allocation` | `{}` | 和 8 并行；失败只让“现在”列写“—” | “现在”列 |
@@ -175,11 +175,13 @@ flowchart TB
 - **工作线上限**：⑧ 显示默认值和“现在 n 条”；拒绝 0；只存改过的一格；撞版本后重读并保持可再改。
 - **规则和只留本机**：⑥ 画两条规则，改一条的有效期，行内撤销另一条；⑦ 过期的规则写显示冲突句、重读，下一次写在途时按钮灰；⑦b、⑦c 撤销失败留在确认行，规则写只管自己那一行；⑦c2、⑦c3 撤销成功后焦点的去处；⑦d 有效期保存失败时编辑槽和原日期回到发起行；⑨、⑨b “只留在本机”按工作区画，每点一次写一次；⑥b `#g-lim` 首次画完后滚到那一组并点亮导航；⑩ 规则读失败只空规则块，“重试”重读。
 
+- **决定 121-178**：真 Host 的 `tests/web/pages/settings-host.test.tsx` 里，S-3 改钉检查 id 是行名（`.rl-name`）；原来钉的是行里不出现检查 id。
+
 没在本页测试里钉的：S-1 的“左栏设置链接”（左栏的测试管）；S-2 的“主对话命令页运行灰掉”（这边只保证回答里的 bootstrap 进了缓存）；S-3 的“整表批准后回到检查列表”（要真 Host 的批准流程）。
 
 ## 10. 样式
 
-- 本页 CSS `pages/Settings/settings.css`：页面网格 `.st`（232px 导航 + 正文，头 48px）、导航 `.st-nav`、正文 `.st-body` 可滚、`.st-col` 最宽 720px、块 `.blk*`、工作区行 `.ws`、自制勾选 `.ck`、规则行 `.rl*`、开关 `.sw*`、`.saved/.err/.blk-foot`、字段 `.fld`、输入 `.in`（三种宽、`.is-bad`）、上限网格 `.lim`、`.machine`；窄屏 ≤820px 单列、导航横排。
+- 本页 CSS `pages/Settings/settings.css`：页面网格 `.st`（232px 导航 + 正文，头 48px）、导航 `.st-nav`、正文 `.st-body` 可滚、`.st-col` 最宽 720px、块 `.blk*`、工作区行 `.ws`、自制勾选 `.ck`、规则行 `.rl*`、开关 `.sw*`、`.saved/.err/.blk-foot`、字段 `.fld`、输入 `.in`（三种宽、`.is-bad`）、上限网格 `.lim`、`.machine`；窄屏 ≤820px 单列、导航横排。`.st` 用 `overflow: clip`（决定 121-178：外框不滚）。
 - `body` 规则在 `styles/shared.css`；字体经 Google Fonts（`index.html`）。
 - 用到的 kit.css：`.kit`、`.t-light`、`.head*`、`.row*`、按钮、`.mode/.mode-btn`、`.empty`、`.ico/.chev`、`.dot`。
 

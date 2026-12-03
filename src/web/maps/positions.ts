@@ -52,12 +52,13 @@ export function posOf<S extends MapSource>(map: ReadonlyMap<string, NodePos>, tr
   return null;
 }
 
-/** The card opens below the hovered row (a comb square: below the square), or above it near the end of the tree. */
-export function cardPos(p: NodePos, height: number): { x: number; top: string; bottom: string } {
-  const below = Math.round(p.at.bottom + 6);
-  const above = Math.round(p.at.top - 6);
-  const up = below + 190 > Math.max(height, 520) && above > 190;
-  return { x: Math.max(0, Math.round(p.at.x)), top: up ? 'auto' : below + 'px', bottom: up ? 'calc(100% - ' + above + 'px)' : 'auto' };
+/** A hovered thing's box in its map (13px design px), where its hover card anchors. */
+export type CardBox = { x: number; y: number; w: number; h: number };
+
+/** Where a node's card anchors: from its anchor x to its square's right edge, over the row (a comb square: the
+ * square), moved by a panning map's offset. */
+export function cardBox(p: NodePos, pan: { x: number; y: number } = { x: 0, y: 0 }): CardBox {
+  return { x: p.at.x + pan.x, y: p.at.top + pan.y, w: 2 * p.cx - p.left - p.at.x, h: p.at.bottom - p.at.top };
 }
 
 /**

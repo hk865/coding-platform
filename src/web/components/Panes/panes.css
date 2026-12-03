@@ -2,7 +2,7 @@
    one pane is laid out as the panel always was (a column: its tab strip, the open tab, the detail). */
 .panel:has(> .panes), .panel:has(> .pane-strip) { flex-direction: row; }
 .panes { flex: 1 1 auto; display: grid; min-width: 0; min-height: 0; }
-.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; container: pane / inline-size; }
 .pane.has-l { border-left: 1px solid var(--line); }
 .pane.has-t { border-top: 1px solid var(--line); }
 /* a divider between panes is the shell's divider (kit.css §15.1) in its grid track; a horizontal one is turned

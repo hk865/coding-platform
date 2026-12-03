@@ -49,6 +49,12 @@ describe('Chain page: rail, line and links', () => {
     expect(router.state.location.search).toBe('?goal=s7c-goal');
   });
 
+  it('A13 the head’s quiet words give way first, each with its whole text on hover', async () => {
+    await open(at(M1));
+    expect([...head().querySelectorAll('.head-sub')].map((sub) => sub.getAttribute('title')))
+      .toEqual(['Independent work s7c-m1 等 1 项', '目标 3 · S7C member world · 所在的目标和阶段']);
+  });
+
   it('E3C-04 / Q2 / ruling 4 a rail line replaces the chain and goes into the address; 回到 brings the own line back', async () => {
     const { host, user, router } = await open(at(M1));
     expect(screen.queryByRole('button', { name: /^回到/ })).toBeNull();
@@ -98,6 +104,19 @@ describe('Chain page: attempts, checks, steps and trace', () => {
     expect(await screen.findByRole('button', { name: '其余 1 项通过' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '其余 1 项通过' }));
     expect(screen.getByRole('button', { name: '收起通过的 1 项' })).toBeInTheDocument();
+  });
+
+  it('B11 a check row is one line, the command cut with its whole on hover; opened, the command in Code and the reason', async () => {
+    const why = patched(scene, (route, _input, answer) => (route !== 'verification/round' ? answer : JSON.parse(JSON.stringify(answer)
+      .replaceAll('"command":"test -f chain-unit.pass","reason":null', '"command":"test -f chain-unit.pass","reason":"chain-unit.pass 不存在"'))));
+    const { user } = await open(at(M1), why);
+    const round = screen.getByRole('button', { name: /正式检查 · 第 1 轮/ });
+    await user.click(round);
+    const row = await within(round.closest('.grp') as HTMLElement).findByRole('button', { name: /^test -f chain-unit\.pass/ });
+    expect([row.textContent?.includes('不存在'), row.querySelector('.step-verb')?.getAttribute('title')]).toEqual([false, 'test -f chain-unit.pass']);
+    await user.click(row);
+    const detail = row.parentElement!.querySelector('.step-detail')!;
+    expect([detail.querySelector('code')?.textContent, detail.textContent?.includes('chain-unit.pass 不存在')]).toEqual(['test -f chain-unit.pass', true]);
   });
 
   it('P06-3/4 the second attempt draws 第 2 次尝试 · 接续 and its brief; the bar counts 自动返工', async () => {

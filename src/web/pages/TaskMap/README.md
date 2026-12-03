@@ -8,10 +8,10 @@
 | `queries.ts` | 这页的读 `useTaskMapReads`：按部分分查询、能并行就并行（目标、任务图、`lines/list`、悬停、决定卡、之后加的工作、等待、正在跑的命令、轨道、详情、已取消的日期）；`TaskMapDemand` 是原 `readMore` 的需求（首屏是 `FIRST_DEMAND`），页面按点击合并它。轨道各行的固定取最新的 `lines/list`（`withLinePins`）。首屏和旧页同样只读自己的路由（E34-9）。详情的 `graph/detail` 读用共用的 `readNodeDetail`（`components/NodeDetail/read.ts`），这里只加本页的附加读。 |
 | `actions.ts` | `useTaskMapActions`：这页的七个写（停止、撤销暂缓、改处置、放开同模块门、固定工作线、补算），失败字只从 `api/error-text.ts` 取。 |
 | `model.ts` | 页面模型：目标 → 阶段 → 任务的树（`taskModel`、`taskIdOf`、`goalLabel`、`shortPath`）、状态字和方格（`WORDS`、`wordOf`、`sqAt`、`groupSq`）、按时刻的状态（回放，`statesAt`、`lastAt`）、关键路径（`critPath`）、组在 t 的计数和计数行（`groupAt`、`countLine`、`cardCount`）、悬停卡内容（`taskCard`、`dagCard`、`cardHint`、`taskTip`、`taskAgent`、`taskNote`、`runningValue`、`attemptText`、`attemptHow`）、右栏“现在”列表（`nowList`、`nowSum`、`liveWhy`）、“之后加的工作”一行（`pendingWorkText`）。 |
-| `detail.ts` | 节点详情 `detailView`：头、关系各行、架构、参与、更多、确认卡、动作按钮（按 `kind` 描述，页面接线）。 |
+| `detail.ts` | 节点详情 `detailView`：头、关系各行（每行一组 `TextPart`：返工行缩短的 id、路径带悬停，`TaskDetail` 用 `TextParts` 画）、架构、参与、更多、确认卡、动作按钮（按 `kind` 描述，页面接线）。 |
 | `track-view.ts` | 轨道的行 `trackRows`：可见单元、冻结的顺序（“顺序已变 · 重新排序”）、组内打包、条/接续线/记号、已归档行、条的悬停卡（条的名字 `barName`）。 |
 | `DagView.tsx`、`OutlineView.tsx`、`Track.tsx`、`NowList.tsx`、`TaskDetail.tsx`、`FindBar.tsx` | 各区块的组件，照旧模板的元素和类名。`Track` 量轴的宽度（按刻度的字号算整 em，往下取整，差不到一个 em 不重画，`ResizeObserver`），交给 `trackTicks`：窄时刻度的字隔几个留一个（lead 12-01）。`TaskDetail` 用共用的 `NodeDetail`，架构、参与、更多、确认卡和动作放进它的位里。 |
-| `TmCard.tsx` | 这页的悬停卡。共用的 `HoverCard` 把 `left` 夹进地图、空块不画；这页每种卡的 `left/top/bottom` 写法不同，状态行和提示行总是画，所以照旧模板另写一个（样子同，DOM 同旧页）。 |
+| `TmCard.tsx` | 这页的悬停卡。状态行和提示行总是画（共用的 `HoverCard` 空块不画），所以照旧模板另写一个（样子同，DOM 同旧页）。DAG（节点、未排定、连线）和大纲的卡给 `at`（被悬停的框），由共用的 `FloatingCard` 开在旁边、留在画布 `.tm-canvas` 里（决定 121-178，原来的 `beside()`、`sideCardPos` 和量可见范围的 `dagMeasure`、`outlineMeasure` 删了）；轨道和日历的卡照旧给 `style`。 |
 | `index.ts` | 对外导出 `TaskMapPage`（`pages/rebuilt.ts` 懒加载它）。 |
 | `taskmap.css` | 旧画板 `<style>` 里这页独有的规则，选择器前缀包成 `:where([data-page="tasks"])`（裁定 14）；`body` 的边距和底色在 `styles/shared.css`。 |
 
@@ -24,4 +24,4 @@
 - 首屏的读按部分并行，请求顺序不再固定；路由集合和次数同旧页。
 - 空阶段的方格照旧画 `s-empty`（`maps/` 给的是 `s-none`，lead 12-01 裁定页面自己保留旧样子）。
 - 没有令牌时不进这页，显示共用的“没连上 Host”（裁定 5）；示例数据和 600 任务折框的死模板不搬（规格 §11）。
-- “需要你决定 n 张卡”和“之后加的工作”用路由内跳转（`/decide`、`/plan?goal=`），不整页刷新。
+- “需要你决定 n 张卡”和“之后加的工作”用路由内跳转（`/decide?goal=&all=1`：这个目标所在工作区的全部；`/plan?goal=`），不整页刷新。

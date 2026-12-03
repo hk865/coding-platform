@@ -39,6 +39,11 @@ describe('DecisionCard', () => {
     expect([onNext.mock.calls.length, onClose.mock.calls.length, onLocate.mock.calls.length]).toEqual([1, 1, 0]);
   });
 
+  it('A2 the head’s path keeps its whole text on hover, with what a click does', () => {
+    card({});
+    expect(screen.getByRole('button', { name: '目标 2 / 拆分' })).toHaveAttribute('title', '目标 2 / 拆分 · 在任务图里看');
+  });
+
   it.each([
     ['dock', ['textbox', 'radiogroup']],
     ['page', ['radiogroup', 'textbox']],

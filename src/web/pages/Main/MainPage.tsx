@@ -21,7 +21,7 @@ import { useMapNodes } from '../../components/MapThumb/index.js';
 import { MapNodeDetail } from '../../components/NodeDetail/index.js';
 import { RailContainer, useNav } from '../../components/Rail/index.js';
 import { useArchivedLines } from '../../components/Rail/queries.js';
-import { hrefOf, settingsHrefOf } from '../../hrefs.js';
+import { decideHrefOf, settingsHrefOf } from '../../hrefs.js';
 import { finishTree, type MapSource } from '../../maps/tree.js';
 import { catalogArchTree } from '../../view-model/goals.js';
 import type { MainGoal } from '../../view-model/main.js';
@@ -127,7 +127,7 @@ export function MainPage({ big }: { big?: BigPaneSlot | undefined } = {}) {
   const openKind = (level: 'decide' | 'notice') => () => {
     const row = rows.find((entry) => entry.level === level);
     if (row === undefined) {
-      if (level === 'decide' && read.nav?.inbox.hasDecide === true) void navigate(hrefOf('decide', { goal: read.nav.selectedGoalId }));
+      if (level === 'decide' && read.nav?.inbox.hasDecide === true) void navigate(decideHrefOf(read.nav.selectedGoalId, true));
       return;
     }
     closeLine();
@@ -307,7 +307,7 @@ function MainConversation({ read, local, patch, goalParam, density, onDensity, o
   const openPath = (path: string) => { panel.show(); aux.openFile(path); };
   const nav = read.nav;
   const goal = nav?.goals.find((entry) => entry.goalId === nav.selectedGoalId);
-  const title = goal?.objective ?? (nav !== null && nav.goals.length === 0 ? '还没有目标' : '');
+  const title = goal?.title ?? (nav !== null && nav.goals.length === 0 ? '还没有目标' : '');
   return (
     <>
       <MainHead title={title} goalParam={goalParam} lock={read.lock} density={density} onDensity={onDensity} />

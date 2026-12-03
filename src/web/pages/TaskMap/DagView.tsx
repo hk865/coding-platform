@@ -1,6 +1,7 @@
-import { type RefObject, type SyntheticEvent } from 'react';
-import { px, scalePath, uiScale, useUiScale } from '../../components/AppShell/index.js';
+import { type RefObject } from 'react';
+import { px, scalePath, useUiScale } from '../../components/AppShell/index.js';
 import { pathOf, type DagGraph, type Layout } from '../../maps/dag.js';
+import type { CardBox } from '../../maps/positions.js';
 import { timeText } from '../../maps/time.js';
 import type { TaskMapData } from '../../view-model/task-map.js';
 import { dagCard, sqAt, type NodeCard, type StatesAt, type TmTree } from './model.js';
@@ -16,15 +17,11 @@ export type DagProps = {
   /** The Tasks 查找 / 需要关注 mark (they stay bright). */
   marked: ReadonlySet<string> | null;
   st: DagState; selRef(el: HTMLElement | null): void; scrollRef: RefObject<HTMLDivElement | null>;
-  /** Where the hovered node's DAG is visible (measured when the pointer arrives); null: the 1440 × 1000 frame. */
-  visible: { visTop: number; visBottom: number } | null;
   on: {
-    pick(id: string): void; pin(id: string): void; hover(key: string, event: SyntheticEvent<HTMLElement>): void; unhover(): void;
+    pick(id: string): void; pin(id: string): void; hover(key: string): void; unhover(): void;
     hoverEdge(key: string): void; unhoverEdge(): void; toggleCrit(): void; toggleDrop(): void; restore(id: string): void;
   };
 };
-
-const DAG_ROOM = 540;
 
 /** The legend's lines under the DAG (TaskMap.dc.html:168-189; the 600-task line stays off, spec §11). */
 function DagLegend() {
@@ -44,7 +41,7 @@ function DagLegend() {
 }
 
 /** The DAG (decision 26): tools, legend, nodes and lines, the 未排定 band and the dropped list (TaskMap.dc.html:160-274). */
-export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked, st, selRef, scrollRef, visible, on }: DagProps) {
+export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked, st, selRef, scrollRef, on }: DagProps) {
   /* the layout is the 13px design's px; nodes, edges and the canvas are drawn at the 字号 scale (TmCard scales its own) */
   const scale = useUiScale();
   const selN = st.sel ? tree.byId.get(st.sel) : undefined;
@@ -62,32 +59,24 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
   const focus = selTask || st.crit || marked !== null;
   const w = lay.width + 4; const h = lay.height + 8;
   const nameOf = (id: string) => tree.byId.get(id)?.name ?? id;
-  const vis = visible ?? { visTop: -100000, visBottom: DAG_ROOM };
-  const beside = (box: { x: number; y: number; w: number; h: number }) => {
-    let x = box.x + box.w + 8; if (x + 272 > w + 120) x = box.x - 280;
-    const y = Math.max(0, Math.round(box.y - 4)); const yb = Math.round(box.y + box.h + 4);
-    const up = y + 214 > vis.visBottom - 8 && yb - 214 >= vis.visTop;
-    return { left: Math.max(0, Math.round(x)) + 'px', top: up ? 'auto' : y + 'px', bottom: up ? 'calc(100% - ' + yb + 'px)' : 'auto' };
-  };
+  /* a card opens beside the hovered node or line (`TmCard` at its box), never over it */
   const hovKey = st.dHover ?? '';
-  let card: (NodeCard & { style: Record<string, string> }) | null = null;
+  let card: (NodeCard & { at: CardBox }) | null = null;
   const nodes = G.dag.map((id) => {
     const p = lay.pos.get(id)!; const x = S.map.get(id) ?? { st: 'pending', word: '', why: '', act: false };
     const n = tree.byId.get(id)!;
-    if (hovKey === 'n:' + id) card = { ...dagCard(cardCtx, id, S, sel), style: beside({ x: p.x, y: p.y, w: p.w, h: 20 }) };
+    if (hovKey === 'n:' + id) card = { ...dagCard(cardCtx, id, S, sel), at: { x: p.x, y: p.y, w: p.w, h: 20 } };
     return { id, x: p.x, y: p.y, name: nameOf(id), sq: 'sq ' + sqAt(x.st),
       cls: 'dg-node' + (n.source.gate ? ' is-gate' : '') + (x.faint ? ' is-faint' : '') + (x.act ? ' is-act' : '') + (id === sel ? ' is-sel' : '')
         + (st.crit && cp.nodes.has(id) ? ' is-crit' : '') + (focus && !bright.has(id) ? ' dim' : ''),
       tip: nameOf(id) + '，' + x.word + (x.why ? '：' + x.why : '') };
   });
   const COLS = 6; const CW = 156;
-  let bandCard: (NodeCard & { style: Record<string, string> }) | null = null;
+  let bandCard: (NodeCard & { at: CardBox }) | null = null;
   const band = G.band.map((id, i) => {
     const n = tree.byId.get(id)!; const x = S.map.get(id) ?? { st: 'pending', word: '', why: '', act: false };
     const bx = (i % COLS) * CW; const by = Math.floor(i / COLS) * 26;
-    if (hovKey === 'band:' + id) {
-      bandCard = { ...dagCard(cardCtx, id, S, sel), style: { left: Math.min(bx, COLS * CW - 272) + 'px', bottom: Math.ceil(G.band.length / COLS) * 26 + 34 + 'px' } };
-    }
+    if (hovKey === 'band:' + id) bandCard = { ...dagCard(cardCtx, id, S, sel), at: { x: bx, y: by, w: CW - 6, h: 20 } };
     return { id, x: bx, y: by, name: n.name, sq: 'sq ' + sqAt(x.st),
       cls: 'dg-node in-band' + (x.faint ? ' is-faint' : '') + (id === sel ? ' is-sel' : '') + (focus && !bright.has(id) ? ' dim' : ''),
       tip: n.name + '，' + x.word + (x.why ? '：' + x.why : '') };
@@ -107,14 +96,13 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
     if (st.eHover === k) {
       const up = S.map.get(e.a) ?? { st: 'pending', word: '' }; const pa = lay.pos.get(e.a); const pb = lay.pos.get(e.b);
       if (!pa || !pb) continue;
-      const right = Math.max(x1, pa.x + pa.w, pb.x + pb.w) + 12;
+      const left = Math.min(pa.x, pb.x, x0);
       const my = (e.pts[0]![1] + e.pts[e.pts.length - 1]![1]) / 2;
-      const cx = right + 272 > w + 60 ? Math.min(pa.x, pb.x, x0) - 284 : right;
       const sem = tree.byId.get(e.a)?.source.sem;
       card = { sq: 'sq z10 ' + sqAt(up.st), name: nameOf(e.b) + ' ← ' + nameOf(e.a), word: '需要它的产出', tx: 'tx-plain', why: sem ? '：' + sem : '',
         rows: [{ k: '上游', v: nameOf(e.a) + ' · ' + (up.word || '') + (S.live ? '' : '（' + timeText(S.t) + '）'), cls: '' }], dlCls: '',
         hint: '连线表示需要上面任务的产出，不表示要等它整个结束',
-        style: { left: Math.max(0, Math.round(cx)) + 'px', top: Math.max(0, Math.round(my - 40)) + 'px', bottom: 'auto' } };
+        at: { x: left, y: my - 10, w: Math.max(x1, pa.x + pa.w, pb.x + pb.w) - left, h: 20 } };
     }
   }
   const dropped = data.dag.dropped;
@@ -125,18 +113,18 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
     : '还有 ' + cp.list.length + ' 个没完成的任务连成一串：' + cp.list.map(nameOf).join(' → ');
   const node = (n: (typeof nodes)[number], key: string) => (
     <button key={n.id} className={n.cls} type="button" style={{ left: px(n.x, scale), top: px(n.y, scale) }} ref={n.id === sel ? selRef : undefined}
-      onClick={() => on.pick(n.id)} onDoubleClick={() => on.pin(n.id)} onMouseEnter={(e) => on.hover(key + n.id, e)} onMouseLeave={on.unhover}
-      onFocus={(e) => on.hover(key + n.id, e)} onBlur={on.unhover} aria-label={n.tip}>
+      onClick={() => on.pick(n.id)} onDoubleClick={() => on.pin(n.id)} onMouseEnter={() => on.hover(key + n.id)} onMouseLeave={on.unhover}
+      onFocus={() => on.hover(key + n.id)} onBlur={on.unhover} aria-label={n.tip}>
       <span className={n.sq} aria-hidden="true"></span><span className="dg-name">{n.name}</span>
     </button>
   );
-  const shown = card as (NodeCard & { style: Record<string, string> }) | null;
-  const shownBand = bandCard as (NodeCard & { style: Record<string, string> }) | null;
+  const shown = card as (NodeCard & { at: CardBox }) | null;
+  const shownBand = bandCard as (NodeCard & { at: CardBox }) | null;
   return (
     <>
       <div className="dg-tools">
         <button className={'seg-btn' + (st.crit ? ' is-on' : '')} type="button" aria-pressed={st.crit} onClick={on.toggleCrit}>关键路径</button>
-        <span className="dg-hint ellipsis">{critNote}</span>
+        <span className="dg-hint ellipsis" title={critNote}>{critNote}</span>
         <span className="sp"></span>
         <span className="dg-hint">连线：下面的任务需要上面任务的产出</span>
       </div>
@@ -150,14 +138,14 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
             </svg>
           ))}
           {nodes.map((n) => node(n, 'n:'))}
-          {shown ? <TmCard {...shown} style={shown.style} /> : null}
+          {shown ? <TmCard {...shown} /> : null}
         </div>
         {band.length > 0 ? (
           <div className="dg-band" aria-label="未排定">
             <p className="dg-band-h">未排定 {band.length} · 没有依赖、也没有验收条件的未来意图，不算起点；有了依赖或验收条件才进图</p>
             <div className={'dg dg-band-area' + (focus ? ' focus' : '')} style={{ height: px(Math.ceil(band.length / COLS) * 26, scale) }}>
               {band.map((n) => node(n, 'band:'))}
-              {shownBand ? <TmCard {...shownBand} style={shownBand.style} /> : null}
+              {shownBand ? <TmCard {...shownBand} /> : null}
             </div>
           </div>
         ) : null}
@@ -182,12 +170,3 @@ export function DagView({ tree, data, G, lay, S, card: cardCtx, crit: cp, marked
   );
 }
 
-/** The canvas's visible span (for a card's side), in the 13px design's px. */
-export function dagMeasure(event: SyntheticEvent<HTMLElement>): { visTop: number; visBottom: number } | null {
-  try {
-    const dg = event.currentTarget.closest('.dg'); const sc = event.currentTarget.closest('.dg-scroll');
-    if (!dg || !sc) return null;
-    const a = dg.getBoundingClientRect(); const b = sc.getBoundingClientRect(); const s = uiScale();
-    return { visTop: (b.top - a.top) / s, visBottom: (b.bottom - a.top) / s };
-  } catch { return null; }
-}

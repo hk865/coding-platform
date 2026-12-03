@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../Icon/index.js';
 import { Menu, MenuItem } from '../Menu/index.js';
+import type { MoreGroup } from '../MoreMenu/index.js';
 import './density-menu.css';
 
 export type Density = '简洁' | '标准' | '详细' | '完全展开';
@@ -13,6 +14,11 @@ export type DensityMenuProps = {
   /** Chain says what each level shows (每次尝试一行 …); then every row keeps its tick's place. */
   hints?: Readonly<Record<Density, string>> | undefined;
 };
+
+/** The levels as the head's … rows (polish 121-178 rule 4). */
+export function densityMoreGroup(value: Density, onChange: (value: Density) => void): MoreGroup {
+  return { label: '显示档位', rows: LEVELS.map((level) => ({ label: level, checked: level === value, onSelect: () => onChange(level) })) };
+}
 
 /** 显示档位: how much of the process the conversation shows. Choosing a level closes the menu; Esc closes it too. */
 export function DensityMenu({ value, onChange, hints }: DensityMenuProps) {

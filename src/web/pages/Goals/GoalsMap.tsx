@@ -12,13 +12,13 @@ import { MapToolbar } from '../../components/MapToolbar/MapToolbar.js';
 import { NodeDetail, detailFileOf, type NodeDetailProps } from '../../components/NodeDetail/index.js';
 import { Seg } from '../../components/Seg/Seg.js';
 import { focusOutline, focusTree } from '../../maps/focus-tree.js';
-import { cardPos, posMap } from '../../maps/positions.js';
 import type { FlatMap, FocusRowOptions, MapRow } from '../../maps/rows.js';
 import { archSquare } from '../../maps/squares.js';
-import { thumbBar, thumbCardPlace, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
+import { fmtCount as fmt } from '../../view-model/text.js';
+import { thumbBar, thumbCardAt, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
 import { crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import {
-  archCard, archDetail, archRest, archTip, fmt, pathTo, taskCard, taskDetail, taskRest, taskSq, taskTip,
+  archCard, archDetail, archRest, archTip, pathTo, taskCard, taskDetail, taskRest, taskSq, taskTip,
   type ArchModel, type ArchSrc, type CardBody, type DetailBody, type PairCtx, type TaskModel, type TaskSrc,
 } from './pair.js';
 
@@ -117,15 +117,14 @@ export function GoalsMapPane({ kind, md, m, patch, links, avail, tab }: GoalsMap
   const pan = usePanZoom({ pans: layout.pans, canPan: at.canPan, at, size: { width: layout.width, height: layout.height },
     onPan: (x, y) => patch({ pan: { x, y, at: laid.sel } }), onMeasure: (box) => patch({ box: { ...box, det: hasDetail } }) });
   const bar = isTask ? thumbBar(layout, at, laid.sel, {}, laid.tree) : null;
-  const pmap = posMap(layout.flat, outline);
   const hoverN = m.hover !== null ? laid.tree.byId.get(m.hover) : undefined;
   let card = null;
-  if (hoverN !== undefined && pmap.has(hoverN.id)) {
+  const place = hoverN === undefined ? null : thumbCardAt(layout, hoverN.id, at);
+  if (hoverN !== undefined && place !== null) {
     const host = !layout.flat.rows.some((r) => r.id === hoverN.id);
     const body: CardBody = isTask ? taskCard(md.tm, md.arch, hoverN as MapNode<TaskSrc>, md.ctx) : archCard(md.arch, hoverN as MapNode<ArchSrc>, md.ctx);
-    const place = (isTask ? thumbCardPlace(layout, hoverN.id, at, vp.h) : null) ?? cardPos(pmap.get(hoverN.id)!, layout.flat.height);
     card = <HoverCard name={body.name} lead={body.lead} state={body.state} rows={body.rows} items={body.items}
-      placement={{ kind: 'map', x: place.x, top: place.top, bottom: place.bottom }}
+      placement={{ kind: 'map', box: place.box, side: 'below', within: '.pane' }}
       hint={(host ? '点一下画出它的路径' : hoverN.id === laid.sel ? '再点一次取消选中' : '点一下看详情') + ' · 右键新标签打开'} />;
   }
   const { ctx, arch } = md;

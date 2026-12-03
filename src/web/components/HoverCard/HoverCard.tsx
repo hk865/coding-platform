@@ -1,5 +1,6 @@
-import { Fragment, type CSSProperties } from 'react';
-import { px, scalePx, useUiScale } from '../AppShell/index.js';
+import { Fragment } from 'react';
+import type { CardBox } from '../../maps/positions.js';
+import { FloatingCard, type CardSide } from './FloatingCard.js';
 
 export type HoverCardRow = {
   k: string;
@@ -12,14 +13,15 @@ export type HoverCardRow = {
 export type HoverCardItems = { k: string; list: ReadonlyArray<{ sq: string; name: string }>; more: string | null };
 
 /**
- * Where the card sits (kit.css §11 and §19.3): under or over a rail row (`.lv-card`, `.is-up`); at a point of a map
- * (`left` kept inside the map, `top` or `bottom` from the layout); or beside a line view's facts, controls or mode
- * row, where the parent's kit rule places a plain `.hcard`.
+ * Where the card opens (`FloatingCard`): under a rail row, as wide as it (`.lv-card`; over it when the rail asks for
+ * that, or when there is no room under it), inside the rail; at a node of a map (its box in the map, 13px design px),
+ * under it or beside it, inside the map's pane or canvas; or under (over, under at the end) a line view's fact,
+ * controls or mode row, whose own box is the anchor.
  */
 export type HoverCardPlacement =
   | { kind: 'rail'; up: boolean }
-  | { kind: 'map'; x: number; top?: string | undefined; bottom?: string | undefined }
-  | { kind: 'anchor' };
+  | { kind: 'map'; box: CardBox; side: 'below' | 'beside'; within: string }
+  | { kind: 'anchor'; side: Exclude<CardSide, 'beside'> };
 
 export type HoverCardProps = {
   name: string;
@@ -37,18 +39,13 @@ export type HoverCardProps = {
 
 /**
  * The hover information card (kit.css §11 `.hcard`): only what the page has already read, nothing is fetched for it.
- * It appears after a short CSS delay, never takes the pointer, and is a `tooltip`. A map card's place is the 13px
- * design's px (the layout code's), drawn at the 字号 scale with the card's own 272px width.
+ * It appears after a short CSS delay, never takes the pointer, and is a `tooltip`.
  */
 export function HoverCard({ name, lead, state, rows, items, hint, placement, dlClass }: HoverCardProps) {
-  const scale = useUiScale();
-  const cls = 'hcard' + (placement.kind === 'rail' ? ' lv-card' + (placement.up ? ' is-up' : '') : '');
-  const style: CSSProperties | undefined = placement.kind !== 'map' ? undefined
-    : { left: `clamp(0px, ${px(placement.x, scale)}, calc(100% - ${px(272, scale)}))`,
-      top: placement.top === undefined ? undefined : scalePx(placement.top, scale),
-      bottom: placement.bottom === undefined ? undefined : scalePx(placement.bottom, scale) };
+  const rail = placement.kind === 'rail';
   return (
-    <div className={cls} style={style} role="tooltip">
+    <FloatingCard at={placement.kind === 'map' ? placement.box : null} side={rail ? (placement.up ? 'above' : 'below') : placement.side}
+      within={rail ? '.rail' : placement.kind === 'map' ? placement.within : undefined} fit={rail} className={'hcard' + (rail ? ' lv-card' : '')}>
       <div className="hc-head">
         {lead ? <span className={lead} aria-hidden="true"></span> : null}
         <span className="hc-name">{name}</span>
@@ -78,6 +75,6 @@ export function HoverCard({ name, lead, state, rows, items, hint, placement, dlC
         </dl>
       ) : null}
       {hint ? <p className="hc-hint">{hint}</p> : null}
-    </div>
+    </FloatingCard>
   );
 }

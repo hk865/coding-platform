@@ -228,7 +228,7 @@ describe('Plan page: plan card and adoption', () => {
   it('⑤ E3N-CU6 the tail lists the version line, the deviation notice without prefixes, then the gap row', async () => {
     await open();
     expect(screen.getByText('第 1 版 · 先跑通检查链')).toBeInTheDocument();
-    const notice = screen.getByText(/^偏差：用量 2100000 token/);
+    const notice = screen.getByText(/^偏差：用量 2,100,000 token/);
     expect(notice.textContent).not.toMatch(/usage:|lines:/);
     const gap = screen.getByText(/^缺项：改重叠文件二/);
     expect(notice.compareDocumentPosition(gap) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

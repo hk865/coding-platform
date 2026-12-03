@@ -16,7 +16,7 @@ export type DecisionCardProps = {
   head: DecisionCardHeadProps;
   /** 121-45: the node review body takes the place of everything under the head (Main:887-930). */
   nodeReview?: NodeReviewBodyProps | null | undefined;
-  title?: string | undefined;
+  title?: ReactNode;
   line?: string | undefined;
   /** Done's line keeps its own class (`dc-line dv-choices`). */
   lineClass?: string | undefined;
@@ -35,8 +35,9 @@ export type DecisionCardProps = {
 };
 
 /**
- * The decision card (kit.css `.decision`, shared components §14): one head, then the body this card's kind has. The
- * page computes what each block shows; the card draws the blocks it is given, in its board's order.
+ * The decision card (kit.css `.decision`, shared components §14): one head, then the body this card's kind has, then
+ * its foot. The page computes what each block shows; the card draws the blocks it is given, in its board's order. In a
+ * dock with a limit only the body scrolls (`.dc-body`), the head and the foot stay (polish 121-178 rule 3).
  */
 export function DecisionCard(props: DecisionCardProps) {
   const { placement, head, nodeReview, options, answer, facts } = props;
@@ -48,15 +49,17 @@ export function DecisionCard(props: DecisionCardProps) {
       <DecisionCardHead {...head} />
       {nodeReview ? <NodeReviewBody {...nodeReview} /> : (
         <>
-          <p className="dc-title">{props.title}</p>
-          <p className={props.lineClass ?? 'dc-line'}>{props.line}</p>
-          {page ? optionBlock : answerBlock}
-          {props.replyFailed ? <p className="dc-line"><span className="tx-failed">{props.replyFailed}</span></p> : null}
-          {page ? answerBlock : optionBlock}
-          {facts ? <DecisionFacts {...facts} named={page} /> : null}
-          {props.children}
-          {props.application ? <p className="dc-line">{props.application}</p> : null}
-          {props.failed ? <p className="dc-line"><span className="tx-failed">{props.failed}</span></p> : null}
+          <div className="dc-body">
+            <p className="dc-title">{props.title}</p>
+            <p className={props.lineClass ?? 'dc-line'}>{props.line}</p>
+            {page ? optionBlock : answerBlock}
+            {props.replyFailed ? <p className="dc-line"><span className="tx-failed">{props.replyFailed}</span></p> : null}
+            {page ? answerBlock : optionBlock}
+            {facts ? <DecisionFacts {...facts} named={page} /> : null}
+            {props.children}
+            {props.application ? <p className="dc-line">{props.application}</p> : null}
+            {props.failed ? <p className="dc-line"><span className="tx-failed">{props.failed}</span></p> : null}
+          </div>
           {props.foot ? <DecisionFoot {...props.foot} grouped={page} /> : null}
         </>
       )}

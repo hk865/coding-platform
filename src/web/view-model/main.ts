@@ -10,7 +10,7 @@
  */
 import type { SessionRef } from '../../contracts/core/identity.js';
 import type { DecisionSubjectV1 } from '../../contracts/goal-decisions.js';
-import type { QueryJobRef, QueryRunRef, RequestReferenceV1 } from '../../contracts/query-job.js';
+import type { QueryJobRef, QueryRoundKind, QueryRunRef, RequestReferenceV1 } from '../../contracts/query-job.js';
 import type { RunRef } from '../../contracts/dispatch.js';
 import type { TaskGraph } from '../../contracts/task-graph.js';
 import type { SessionMessageRef } from '../../contracts/core/session-message.js';
@@ -20,7 +20,10 @@ import type { SessionMessageReadV1, MessageBody } from '../../contracts/mailbox.
 import type { GoalCopyDraftResultV1, GoalCopyConfirmResultV1 } from '../../contracts/goal-card.js';
 import type { ControlIntentRef, ControlIntentSnapshotV1 } from '../../contracts/control-intent.js';
 import { asRecord, asText } from './values.js';
-import { holdKindWordOf, localShortAt, planRefText, planVersionText, stopRunText } from './task-map.js';
+import { idNamesOf, shortCommitOf, textOf, textPartsOf, type IdNames, type TextPart } from './text.js';
+import {
+  holdKindWordOf, localClockOf, localShortAt, planRefText, planVersionText, QUERY_PHASE_WORD, QUERY_RESULT_WORD, stopRunText,
+} from './task-map.js';
 import {
   runStepsHeadOf, runStepsOf, runStepsSentenceOf, runStepsTimeOf, type RunStepView,
 } from './run-steps.js';
@@ -29,7 +32,8 @@ import { subjectGoalId, adaptDecide, answerBodyViewOf, cardFromOf, cardReplyOf, 
 import { AUTONOMY_EFFECT, AUTONOMY_TEXT, autonomyChoicesOf, FOLLOW_UP_RECEIPT, followUpTextOf,
   goalCauseSentenceOf, taskProgressOf, taskRowIn, taskTitleOf } from './goals.js';
 import {
-  messageBodyKey, messageFlagsOf, runWordOf, type MemberCopySource, type MemberLine, type MemberWriteBasis,
+  messageBodyKey, messageFlagsOf, messageVoiceOf, runWordOf, type MemberCopySource, type MemberLine, type MessageVoice,
+  type MemberWriteBasis,
 } from './member.js';
 import type { LineReview } from './line-shared.js';
 import {
@@ -159,6 +163,9 @@ export type MainFoldAct = {
   tip: string;
 };
 
+/** One fact of a fold; `code` is a command drawn in `Code` after `v` (polish.md R6). */
+export type MainFact = { k: string; v: string; code?: string };
+
 /** M2/M4/M6: one folded line of the conversation (`isFold`). `openable` is the
  * toggle; `opens` says whether it opens the centre card (`card`) or its own
  * facts (`fold`). */
@@ -168,7 +175,9 @@ export type MainFoldRow = {
   text: string;
   title: string;
   from: string;
-  facts: { k: string; v: string }[];
+  facts: MainFact[];
+  /** A notice's words with each shortened id, path or time keeping its whole value for the hover (`text` joined). */
+  parts?: TextPart[];
   openable: boolean;
   opens: 'card' | 'fold' | null;
   /** A4: the one on-demand read this fold's open asks for; null reads none. */
@@ -177,7 +186,6 @@ export type MainFoldRow = {
   noticeKey?: string;
   acts?: MainFoldAct[];
 };
-
 
 /** §2.2: one run/check/query/talk/mark row of the line's record (the
  * prototype's `wlRecord` shape). `day`/`sep` stay the page's. */
@@ -198,6 +206,8 @@ export type LvEntry = {
   runSteps: MainRunSteps | null;
   /** §2.8: the stored message's wake word; only a line message has it. */
   wakeWord?: string;
+  /** A line message's words by whoever wrote them; only a talk row has it. */
+  voice?: MessageVoice;
 };
 export type LvAct = {
   id: string; start: string; day: string; time: string;
@@ -303,12 +313,16 @@ export type MainRoundRead = {
   runRef: QueryRunRef | null;
   /** A1: this round's `executions/steps` answer; filled by `readMainThread`. */
   runSteps: MainRunSteps | null;
+  /** A `routing` round is the platform's own hand-off record, not a person's words nor an answer. */
+  kind: QueryRoundKind;
   input: string;
   references: RequestReferenceV1[];
   answer: string | null;
   ideas: { title: string; detail: string }[];
   session: SessionRef | null;
   status: string;
+  /** The round the platform absorbed this follow-up into, the one it was running; null on every other round. */
+  absorbedInto: QueryJobRef | null;
   closeCode: string | null;
   closeMessage: string | null;
 };
@@ -500,7 +514,7 @@ export function lastAnsweredRoundOf(
 function logRowOf(
   requestRoot: QueryJobRef,
   fields: Pick<MainLogRow, 'text'>
-  & Partial<Pick<MainLogRow, 'isUser' | 'isAgent' | 'isRun' | 'quotes' | 'ideas' | 'round' | 'selectable' | 'run' | 'to' | 'toKey'>>,
+  & Partial<Pick<MainLogRow, 'isSys' | 'isUser' | 'isAgent' | 'isRun' | 'quotes' | 'ideas' | 'round' | 'selectable' | 'run' | 'to' | 'toKey'>>,
 ): MainLogRow {
   const quotes = fields.quotes ?? [];
   const ideas = fields.ideas ?? [];
@@ -509,7 +523,7 @@ function logRowOf(
     requestRoot,
     round: fields.round ?? null,
     selectable: fields.selectable === true,
-    isSys: false,
+    isSys: fields.isSys === true,
     isUser: fields.isUser === true,
     isAgent: fields.isAgent === true,
     isRun: fields.isRun === true,
@@ -551,6 +565,11 @@ function toOf(request: MainRequestRead, nav: NavData): { to: string; toKey: stri
   return { to: '交给 ' + line.name, toKey: line.key.projectId + '/' + line.key.sessionId };
 }
 
+/** A routing round's line: the view does not say whether it handed the request over or attributed it to a Goal. */
+const ROUTING_ROUND_TEXT = '平台内部路由：这条请求转交或归入目标';
+/** An absorbed follow-up's line: the platform handed it to the round it was running. */
+const ABSORBED_ROUND_TEXT = '这条追问并进了正在进行的一轮，一起回答';
+
 /** §2.4: pages are newest first and so are their requests; dedupe by request
  * root, then reverse once so the oldest request draws first. A round is one
  * user line, an optional run line, then its answer or its failure line. */
@@ -572,13 +591,20 @@ export function conversationOf(pages: readonly MainPageV1[], nav: NavData): Main
     const to = toOf(request, nav);
     let firstRow = true;
     for (const round of request.rounds) {
+      if (round.kind === 'routing') {
+        /* polish.md R7: a routing round repeats the request's words and closes with a code; it is the platform's
+           hand-off or Goal attribution, so it is one quiet line, never a bubble or the secretary's answer */
+        rows.push(logRowOf(root, { text: ROUTING_ROUND_TEXT, isSys: true, round: round.ref }));
+        continue;
+      }
       const selectable = lastAnswered !== null && lastAnswered.queryJobId === round.ref.queryJobId;
       rows.push(logRowOf(root, {
         text: round.input, isUser: true, round: round.ref, selectable, quotes: round.references.map(quoteOf),
         ...(firstRow ? to : {}),
       }));
       firstRow = false;
-      if (round.runRef !== null) {
+      /* an absorbed follow-up's Run never started (it closed with the round it joined): no Run block */
+      if (round.runRef !== null && round.absorbedInto === null) {
         rows.push(logRowOf(root, {
           text: '', isRun: true, round: round.ref, selectable, run: round.runSteps,
         }));
@@ -591,6 +617,10 @@ export function conversationOf(pages: readonly MainPageV1[], nav: NavData): Main
           selectable,
           ideas: round.ideas.map((idea) => ({ title: idea.title, detail: idea.detail })),
         }));
+      } else if (round.absorbedInto !== null) {
+        /* the same rule as a routing round (polish.md R7): the absorbed close's code is the platform's, not the secretary's
+           words, so one quiet line under the person's own follow-up */
+        rows.push(logRowOf(root, { text: ABSORBED_ROUND_TEXT, isSys: true, round: round.ref }));
       } else if (round.status === 'ended' && round.closeMessage !== null) {
         /* §2.4: a failed secretary round is still the secretary's line, never a
            system line; the page shows the message alone, the code stays in logs. */
@@ -616,7 +646,7 @@ export function receiptRowsOf(receipts: readonly MainNodeReceipt[] | undefined):
     const name = receipt.taskRef.title ?? receipt.taskRef.taskId;
     const files = String(receipt.files) + ' 个文件';
     const text = receipt.decision === 'committed'
-      ? '已提交「' + name + '」：' + files + '，提交 ' + (receipt.sha ?? '').slice(0, 7) + '，没有推送'
+      ? '已提交「' + name + '」：' + files + '，提交 ' + shortCommitOf(receipt.sha ?? '') + '，没有推送'
       : '已认可「' + name + '」：' + files + '和最近一次提交一样，不用再提交';
     return { key: receipt.taskRef.taskId + ':' + receipt.reviewedAt + ':' + String(index),
       text, time: localShortAt(receipt.reviewedAt) };
@@ -625,14 +655,12 @@ export function receiptRowsOf(receipts: readonly MainNodeReceipt[] | undefined):
 
 const WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
-/** `lvView`'s day and time cells: `localShortAt` (the one stamp rule) split at
- * its space; `''` stays `''`. Decide's `timeOf` keeps the whole stamp or null.
- * `weekday` is that local day's own (the board's `lvWeekday` took every day as 2026). */
+/** `lvView`'s day and time cells: `localShortAt`'s day and `localClockOf`; `''` stays `''`. Decide's `timeOf` keeps
+ * the whole stamp or null. `weekday` is that local day's own (the board's `lvWeekday` took every day as 2026). */
 function dayTimeOf(at: string): { day: string; time: string; weekday: string; ms: number | null } {
-  const text = at === '' ? '' : localShortAt(at);
   const ms = Date.parse(at);
-  return { day: text.slice(0, 5), time: text.slice(6), weekday: Number.isNaN(ms) ? '' : WEEKDAY[new Date(ms).getDay()] ?? '',
-    ms: Number.isNaN(ms) ? null : ms };
+  return { day: at === '' ? '' : localShortAt(at).slice(0, 5), time: localClockOf(at),
+    weekday: Number.isNaN(ms) ? '' : WEEKDAY[new Date(ms).getDay()] ?? '', ms: Number.isNaN(ms) ? null : ms };
 }
 
 function runTx(status: string, outcome: string | null): string {
@@ -658,6 +686,9 @@ export function lvRecordOf(f: {
   runStepsByRun: ReadonlyMap<string, MainRunSteps>;
   /** L2: each drawn message's closed fact, keyed by its message id. */
   closedByMessage?: Readonly<Record<string, string>>;
+  /** Names for the ids a platform message writes into its words (polish.md R4: a disconnect notice's Session and time)
+   * and for the line an agent's message came from. */
+  names: IdNames;
 }): LvRecord {
   const line = f.line;
   const entries: LvEntry[] = [];
@@ -673,8 +704,8 @@ export function lvRecordOf(f: {
         id: item.queryRunRef.runId, kind: 'query', task: taskId, taskName: line.title,
         att: line.attempt.ordinal, seg: 1, round: 0, start: item.startedAt === null ? '' : localShortAt(item.startedAt),
         end: '', ...stamp, dur: '',
-        res: item.outcome ?? item.phase, word: item.phase, tx: 'tx-plain',
-        label: '只读咨询 · ' + item.phase + (item.outcome === null ? '' : ' · ' + item.outcome),
+        res: item.outcome ?? item.phase, word: QUERY_PHASE_WORD[item.phase] ?? item.phase, tx: 'tx-plain',
+        label: '只读咨询' + (item.outcome === null ? '' : ' · ' + (QUERY_RESULT_WORD[item.outcome] ?? item.outcome)),
         gap: '', asker: null, steps: 0, edits: 0, checks: 0, live: false, runSteps: null,
       });
       continue;
@@ -709,10 +740,10 @@ export function lvRecordOf(f: {
     const recipient = message.recipient;
     const toLine = !('kind' in recipient) && recipient.projectId === line.key.projectId
       && recipient.sessionId === line.key.sessionId;
-    const human = message.sender.kind === 'host' && message.sender.actor.kind === 'human';
+    const voice = messageVoiceOf(message.sender, text, f.names);
     const lineState = messageStates.get(message.ref.messageId);
     const flags = lineState === undefined ? null : messageFlagsOf(lineState);
-    if (human && toLine) {
+    if (voice.kind === 'person' && toLine) {
       const act: LvAct = {
         id: message.ref.messageId, start: localShortAt(at), ...stamp,
         text, stage,
@@ -734,7 +765,7 @@ export function lvRecordOf(f: {
     entries.push({
       id: message.ref.messageId, kind: 'talk', task: taskId, taskName: line.title,
       att: 1, seg: 1, round: 0, start: localShortAt(at), end: '', ...stamp, dur: '',
-      res: '', word: flags === null ? '' : flags.replyWord, tx: 'tx-plain', label: text, gap: '', asker: null,
+      res: '', word: flags === null ? '' : flags.replyWord, tx: 'tx-plain', label: textOf(voice.parts), voice, gap: '', asker: null,
       ...(flags === null ? {} : { wakeWord: flags.wakeWord }),
       steps: 0, edits: 0, checks: 0, live: false, runSteps: null,
     });
@@ -1191,10 +1222,10 @@ function snapshotWorkspacesOf(snapshot: unknown): SnapshotWorkspace[] {
  * is `objects[0].pin.ref`; both `checkApprovals` and `withdrawnChecks` name it. */
 function checkNoticeRowsOf(
   notice: MainNoticeRead, nav: NavData, snapshot: unknown, snapshotError: boolean, settingsHref: string,
-): { facts: { k: string; v: string }[]; acts: MainFoldAct[] } {
+): { facts: MainFact[]; acts: MainFoldAct[] } {
   const candidate = asText(asRecord(asRecord(asRecord((notice.objects ?? [])[0]).pin).ref).proposalId);
   if (snapshotError) return { facts: [{ k: '设置', v: '暂时读不到' }], acts: [] };
-  const facts: { k: string; v: string }[] = [];
+  const facts: MainFact[] = [];
   const acts: MainFoldAct[] = [];
   let matched = false;
   for (const workspace of snapshotWorkspacesOf(snapshot)) {
@@ -1203,10 +1234,9 @@ function checkNoticeRowsOf(
       matched = true;
       const check = workspace.checks.find((entry) => asText(entry.checkId) === asText(approval.checkId));
       const checkId = asText(approval.checkId);
-      facts.push({ k: '检查', v: checkId });
+      const command = check === undefined ? '' : asText(check.command);
+      facts.push({ k: '检查', v: checkId, ...(command === '' ? {} : { code: command }) });
       if (check !== undefined) {
-        const command = asText(check.command);
-        if (command !== '') facts.push({ k: '命令', v: command });
         const taskIds = check.taskIds;
         facts.push({ k: '查哪些任务', v: taskIds === 'all' ? '全部任务'
           : Array.isArray(taskIds) ? taskIds.map((id) => taskTitleOf(nav.tasks?.tasks ?? null, asText(id), '一个任务')).join('、') : '全部任务' });
@@ -1250,11 +1280,14 @@ function checkNoticeRowsOf(
 /** M4: one notice's folded line; only an automatic-rework fold and a check
  * notice open. The handoff never prints its summary (it carries Session ids). */
 function noticeFoldRow(
-  notice: MainNoticeRead, nav: NavData, snapshot: unknown, snapshotError: boolean, settingsHref: string,
+  notice: MainNoticeRead, nav: NavData, names: IdNames, snapshot: unknown, snapshotError: boolean, settingsHref: string,
 ): MainFoldRow {
   const itemKey = asText(asRecord(notice).itemKey);
   const key = 'notice:' + (itemKey || notice.summary);
-  const summary = notice.summary;
+  /* polish.md R4: the platform's sentence with its ids, paths and times in the page's words */
+  const parts = textPartsOf(notice.summary, names);
+  const summary = textOf(parts);
+  const said = [{ text: '请知悉：' }, ...parts];
   if (notice.category === 'handoff') {
     return { key, kind: 'notice', text: '请知悉：秘书换了一次手', title: '秘书换了一次手',
       from: '', facts: [], openable: false, opens: null, reads: null, noticeKey: itemKey };
@@ -1267,7 +1300,7 @@ function noticeFoldRow(
     });
     const hasCap = members.some((member) => (member.actions ?? []).some((action) => action.kind === 'raise_memory_cap'));
     return {
-      key, kind: 'notice', text: '请知悉：' + summary, title: summary, from: '', facts,
+      key, kind: 'notice', text: '请知悉：' + summary, parts: said, title: summary, from: '', facts,
       openable: true, opens: 'fold', reads: null, noticeKey: itemKey,
       ...(hasCap && settingsHref !== '' ? { acts: [{ kind: 'raise_cap' as const, label: '调高上限',
         href: settingsHref + '#g-lim', off: 'false', tip: '到设置页的“运行上限”一节调高' }] } : {}),
@@ -1275,11 +1308,11 @@ function noticeFoldRow(
   }
   if (notice.noticeKind === 'check_approved') {
     const checked = checkNoticeRowsOf(notice, nav, snapshot, snapshotError, settingsHref);
-    return { key, kind: 'notice', text: '请知悉：' + summary, title: summary, from: '', facts: checked.facts,
+    return { key, kind: 'notice', text: '请知悉：' + summary, parts: said, title: summary, from: '', facts: checked.facts,
       openable: true, opens: 'fold', reads: 'snapshot', noticeKey: itemKey,
       ...(checked.acts.length === 0 ? {} : { acts: checked.acts }) };
   }
-  return { key, kind: 'notice', text: '请知悉：' + summary, title: summary, from: '', facts: [],
+  return { key, kind: 'notice', text: '请知悉：' + summary, parts: said, title: summary, from: '', facts: [],
     openable: false, opens: null, reads: null, noticeKey: itemKey };
 }
 
@@ -1294,7 +1327,7 @@ export function unreadableLineOf(words: readonly string[]): string {
  * already deduplicates by cardKey); a card whose request is not on this page
  * falls back to the page-level lines rather than disappearing. */
 function foldRowsOf(input: {
-  nav: NavData; pages: MainPageV1[]; decisions: DecideData | null; page: MainPageV1 | null;
+  nav: NavData; names: IdNames; pages: MainPageV1[]; decisions: DecideData | null; page: MainPageV1 | null;
   cardAnswers: Record<string, string | null>; noticeSnapshot: unknown; noticeSnapshotError: boolean;
   settingsHref: string;
 }): {
@@ -1358,7 +1391,7 @@ function foldRowsOf(input: {
       facts: [], openable: false, opens: null, reads: null });
   }
   for (const notice of page?.notices ?? []) {
-    pageLines.push(noticeFoldRow(notice, nav, input.noticeSnapshot, input.noticeSnapshotError, input.settingsHref));
+    pageLines.push(noticeFoldRow(notice, nav, input.names, input.noticeSnapshot, input.noticeSnapshotError, input.settingsHref));
   }
   const waiting = pageCards.filter((card) => card.state === 'waiting_answer');
   const closed = pageCards.filter((card) => card.state === 'closed' && card.answer === null);
@@ -1402,16 +1435,17 @@ export function adaptMain(input: {
 }): MainData {
   const page = input.pages[0] ?? null;
   const notices = page === null ? [] : page.notices;
+  const names = idNamesOf(input.nav);
   const goals = input.nav.goals.map((goal) => ({
     ...goal,
-    notices: notices.filter((notice) => subjectGoalId(notice.subject) === goal.goalId).map((notice) => notice.summary),
+    notices: notices.filter((notice) => subjectGoalId(notice.subject) === goal.goalId).map((notice) => textOf(textPartsOf(notice.summary, names))),
   }));
   const display = input.nav.selectedDisplay;
   const selected = goals.find((goal) => goal.goalId === input.nav.selectedGoalId);
   const lineGoal = goals.find((goal) => goal.goalId === input.line?.line.goalId);
   const linePhase = lineGoal?.displayPhase ?? lineGoal?.phase;
   const folds = foldRowsOf({
-    nav: input.nav, pages: input.pages, decisions: input.decisions, page,
+    nav: input.nav, names, pages: input.pages, decisions: input.decisions, page,
     cardAnswers: input.cardAnswers ?? {}, noticeSnapshot: input.noticeSnapshot,
     noticeSnapshotError: input.noticeSnapshotError === true, settingsHref: input.settingsHref ?? '',
   });

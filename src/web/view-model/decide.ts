@@ -14,6 +14,9 @@
  */
 
 import { asRecord, asText } from './values.js';
+import {
+  fmtCount, goalNameOf, goalQuoteOf, idNamesOf, idPartsOf, pathTextOf, textOf, textPartsOf, type IdNames, type TextPart,
+} from './text.js';
 import { tasksOf } from './plan.js';
 import type { PlanRevisionDraft } from '../../contracts/plan.js';
 import type { ReadResult } from '../../contracts/core/results.js';
@@ -245,11 +248,31 @@ export type DecideData = {
 export type DecideFact = {
   k: string;
   v: string;
+  /** `v` with its ids, paths and times in the page's words (polish.md R4), drawn in its place with each whole value in
+   * the hover. */
+  parts?: TextPart[];
   files?: { path: string; parts: string[] }[];
+  /** A command or check drawn in `Code` after `v` (polish.md R6: never “id：command” in one sentence). */
+  code?: string;
+  /** Several entries (review findings, lowered standards, check gaps): a list, each drawn as Markdown (polish.md R8). */
+  items?: string[];
   recover?: { itemNo: number; label: string; path: string; source: string };
 };
 
 export type DecideSection = { name: '要决定' | '请知悉' | '已处理' | '已答复、待落实'; level: 'decide' | 'notice' | 'done'; rows: DecideRow[] };
+
+/**
+ * 全部标为已读（n 条） (polish 121-178): the 请知悉 rows shown, the files they can still recover, and the last row's
+ * page window. The Host marks by category up to `seenThrough`, and a later queue page's `seenThrough` covers the pages
+ * before it, so one write with the last window marks every shown notice; null when none is shown.
+ */
+export function noticesShownOf(data: Pick<DecideData, 'sections' | 'noticeFacts'>):
+  { n: number; recoverable: number; window: DecideRow['noticeWindow'] } | null {
+  const rows = data.sections.filter((section) => section.level === 'notice').flatMap((section) => section.rows);
+  if (rows.length === 0) return null;
+  const recoverable = rows.reduce((sum, row) => sum + (data.noticeFacts[row.key] ?? []).filter((fact) => fact.recover !== undefined).length, 0);
+  return { n: rows.length, recoverable, window: rows[rows.length - 1]!.noticeWindow };
+}
 
 export type DecideRow = {
   key: string;
@@ -257,6 +280,8 @@ export type DecideRow = {
   card: DecisionCardV1 | null;
   notice: NoticeItemV1 | null;
   label: string;
+  /** A notice's label with each shortened id, path or time keeping its whole value for the hover. */
+  parts?: TextPart[];
   sub: string;
   time: string | null;
   state: string;
@@ -369,13 +394,13 @@ export type DecideAct = {
 };
 
 export type DecideActionKey =
-  | 'answer' | 'ask' | 'seen' | 'locate' | 'adopt' | 'abandon'
+  | 'answer' | 'ask' | 'locate' | 'adopt' | 'abandon'
   | 'defer' | 'cancel' | 'restore' | 'continue'
   | 'requeue' | 'fix' | 'note' | 'attest' | 'answer-body'
   | 'reverify' | 'withdraw' | 'speak' | 'saveRule';
 
 export type DecideStepKey = 'requeue' | 'fix' | 'note' | 'attest'
-  | 'defer' | 'cancel' | 'restore' | 'continue' | 'recover' | 'seen' | 'reverify' | 'withdraw' | 'abandon' | 'saveRule';
+  | 'defer' | 'cancel' | 'restore' | 'continue' | 'recover' | 'reverify' | 'withdraw' | 'abandon' | 'saveRule';
 export type DecideForm = {
   ruleScope?: 'goal' | 'project';
   reason?: string; budget?: string; name?: string; checks?: boolean[]; note?: string;
@@ -607,7 +632,7 @@ export function roundChainFactsOf(rounds: unknown): Array<{ k: string; v: string
  * The first three keys and their order are the unknown-outcome step's known facts
  * (`Decide.dc.html` takes `facts.slice(0, 3)`). `rows` hides the three facts the
  * TaskMap draws elsewhere. */
-export function factsOf(row: Record<string, unknown>, checkRows?: Record<string, DecideCheckRow> | null,
+export function factsOf(row: Record<string, unknown>, names: IdNames, checkRows?: Record<string, DecideCheckRow> | null,
   rows: { attempt?: boolean; rework?: boolean; exit?: boolean } = {}): DecideCard['facts'] {
   const failure = asRecord(row.failure);
   if (Object.keys(failure).length === 0) return [];
@@ -642,7 +667,7 @@ export function factsOf(row: Record<string, unknown>, checkRows?: Record<string,
   if (Object.keys(run).length > 0) {
     let text = OUTCOME_WORD[asText(run.outcome) as keyof typeof OUTCOME_WORD] ?? '';
     const budget = asRecord(run.budget).tokenBudget;
-    if (typeof budget === 'number') text += ' · 预算 ' + String(Math.round(budget / 1000)) + 'K';
+    if (typeof budget === 'number') text += ' · 预算 ' + fmtCount(Math.round(budget / 1000)) + 'K';
     const endedAt = asText(run.endedAt);
     if (endedAt !== '') text += ' · ' + localShortAt(endedAt) + ' 结束';
     out.push({ k: '执行', v: text });
@@ -691,7 +716,7 @@ export function factsOf(row: Record<string, unknown>, checkRows?: Record<string,
     if (text !== '') out.push({ k: '判定', v: text });
   }
   /* 12…: one row per rework history line. */
-  if (rows.rework !== false) for (const line of reworkLines(row.rework)) out.push({ k: '返工', v: line });
+  if (rows.rework !== false) for (const line of reworkLines(row.rework, names)) out.push({ k: '返工', v: textOf(line), parts: line });
   /* 末: the one exit when no check covers the requirement. */
   const stopReason = kind === 'stopped' ? asText(verdict.reason) : '';
   const lastReverify = asRecord(automation.lastReverifyRefusal);
@@ -792,8 +817,7 @@ export function cardFromOf(card: DecisionCardV1, nav: NavData): string {
   if (asText(subject.kind) === 'goal') {
     const goalId = asText(asRecord(subject.goalRef).goalId);
     const goal = nav.goals.find((entry) => entry.goalId === goalId);
-    range = goal === undefined ? '这个目标'
-      : '目标 ' + String(goal.ordinal ?? '') + '「' + goal.objective + '」';
+    range = goal === undefined ? '这个目标' : goalQuoteOf(goal);
   } else if (asText(subject.kind) === 'project') {
     range = '项目';
   }
@@ -1080,26 +1104,28 @@ export function candidateStaleTextOf(reason: string | null | undefined): string 
   }
 }
 
-function candidateReviewText(read: CandidateFactsRead['exactReview'], draft: PlanRevisionDraft | null): string {
-  if (read.status !== 'ready') return '审阅暂时读不到';
+/** The candidate's review in words; 要改 lists one finding per item, its task's title first (polish.md R8). */
+function candidateReviewFact(read: CandidateFactsRead['exactReview'], draft: PlanRevisionDraft | null): FactBody {
+  if (read.status !== 'ready') return { v: '审阅暂时读不到' };
   const review = read.value;
   switch (review.status) {
-    case 'not_sent': return '';
-    case 'waiting': return '审阅中';
-    case 'terminal_invalid': return '审阅没有给出有效结论';
+    case 'not_sent': return { v: '' };
+    case 'waiting': return { v: '审阅中' };
+    case 'terminal_invalid': return { v: '审阅没有给出有效结论' };
     case 'decided':
-      if (review.verdict === 'pass') return '审阅通过';
-      return '审阅要改：' + review.findings.map(({ taskId, text }) => {
+      if (review.verdict === 'pass') return { v: '审阅通过' };
+      return { v: '审阅要改：', items: review.findings.map(({ taskId, text }) => {
         const title = draft?.tasks.find((task) => task.taskId === taskId)?.title;
         return title ? '「' + title + '」' + text : text;
-      }).join('；');
+      }) };
   }
 }
 
-function standardChangeText(read: CandidateFactsRead['standardChange'], nav: NavData): string {
-  if (read.status !== 'ready') return '降标的事实暂时读不到';
+/** A lowered standard: one item per superseded gate, dropped or new requirement, the reason, who and the person's words. */
+function standardChangeFact(read: CandidateFactsRead['standardChange'], nav: NavData): FactBody {
+  if (read.status !== 'ready') return { v: '降标的事实暂时读不到' };
   const change = read.value;
-  if (change === null) return '';
+  if (change === null) return { v: '' };
   const requirement = (row: ChangedRequirement) =>
     '「' + row.title + '」：' + row.requirements.map((item) => item.description).join('；');
   const lines = [
@@ -1112,32 +1138,38 @@ function standardChangeText(read: CandidateFactsRead['standardChange'], nav: Nav
   if (session !== null) lines.push('提出者：' + (lineNameOfSession(nav.lines, session)
     || lineNameOfSession(nav.archived, session) || '另一条线'));
   if (change.personWords !== null) lines.push('人的原话：' + change.personWords);
-  return lines.join('；');
+  return { v: '', items: lines };
 }
+
+type FactBody = Pick<DecideFact, 'v' | 'items'>;
 
 /** 一项没读到只盖住它自己的行；没有缺口、审阅或降标时省去相应的行。 */
 export function candidateFactsOf(facts: CandidateFactsRead | null, draft: PlanRevisionDraft | null,
   nav: NavData): DecideFact[] {
   if (facts === null) return ['检查缺口', '审阅', '任务书', '降标'].map((k) => ({ k, v: '暂时读不到' }));
   const rows: DecideFact[] = [];
-  const add = (k: string, v: string): void => { if (v !== '') rows.push({ k, v }); };
-  add('检查缺口', facts.diagnosis === null ? '这次没算' : facts.diagnosis.map((item) => item.message).join('；'));
-  add('审阅', candidateReviewText(facts.exactReview, draft));
+  const add = (k: string, body: FactBody): void => { if (body.v !== '' || (body.items ?? []).length > 0) rows.push({ k, ...body }); };
+  add('检查缺口', facts.diagnosis === null ? { v: '这次没算' } : { v: '', items: facts.diagnosis.map((item) => item.message) });
+  add('审阅', candidateReviewFact(facts.exactReview, draft));
   const exported = facts.exportRead;
-  if (exported.status === 'unavailable') add('任务书', '这次没导出，不挡采用');
+  if (exported.status === 'unavailable') add('任务书', { v: '这次没导出，不挡采用' });
   if (exported.status === 'ready') {
     for (const stage of exported.stages) {
       const suffix = stage.state === 'incomplete' ? '（没写完）' : stage.state === 'missing' ? '（没写出来）' : '';
-      add('任务书', stage.path + suffix);
+      /* polish.md R4: the file's name, the whole path in the hover */
+      const path = pathTextOf(stage.path, null);
+      rows.push({ k: '任务书', v: suffix, files: [{ path: path.full ?? path.text, parts: filePartsOf(path.text) }] });
     }
   }
-  add('降标', standardChangeText(facts.standardChange, nav));
+  add('降标', standardChangeFact(facts.standardChange, nav));
   return rows;
 }
 
-function candidateDetailRows(card: DecisionCardV1, detail: CandidateDetail, nav: NavData): DecideFact[] {
+function candidateDetailRows(card: DecisionCardV1, detail: CandidateDetail, nav: NavData, names: IdNames): DecideFact[] {
   const { proposal } = detail;
-  const rows = [{ k: '理由', v: proposal === null ? '暂时读不到' : proposal.reason.text }];
+  /* polish.md R4: the ids the planner wrote into its reason (a Session it consulted) in the page's words */
+  const reason = proposal === null ? null : idPartsOf(proposal.reason.text, names);
+  const rows: DecideFact[] = [reason === null ? { k: '理由', v: '暂时读不到' } : { k: '理由', v: textOf(reason), parts: reason }];
   if (proposal === null) {
     rows.push({ k: '任务', v: '暂时读不到' });
   } else {
@@ -1146,7 +1178,7 @@ function candidateDetailRows(card: DecisionCardV1, detail: CandidateDetail, nav:
       rows.push({ k: '任务', v: stage.name ? stage.name + '：' + taskNames : taskNames });
     }
   }
-  for (const check of card.proposedChecks ?? []) rows.push({ k: '会装上的检查', v: check.checkId + '：' + check.command });
+  for (const check of card.proposedChecks ?? []) rows.push({ k: '会装上的检查', v: check.checkId, code: check.command });
   return rows.concat(candidateFactsOf(detail.facts, proposal?.draft ?? null, nav));
 }
 
@@ -1324,7 +1356,7 @@ function cardTitleOf(card: DecisionCardV1, label: string): string {
 }
 
 function makeView(args: {
-  card: DecisionCardV1; nav: NavData; level: DecideRow['level']; key: string; label: string; title: string;
+  card: DecisionCardV1; nav: NavData; names: IdNames; level: DecideRow['level']; key: string; label: string; title: string;
   path: string; state: string; goalId: string; ordinal: number | null; taskRef: TaskTriple | null;
   goalName: string; taskName: string; taskRow: Record<string, unknown> | null;
   plan: unknown; pins: Array<{ ref: unknown; revision: number }>; files: { path: string; parts: string[] }[];
@@ -1395,10 +1427,10 @@ function makeView(args: {
   }
   const body = args.answerBody === undefined ? null : answerBodyViewOf(args.answerBody, card.objects);
   const baseLine = answer !== null ? answer.selection + (answer.application === 'pending' ? '；等落实' : answer.application === 'applied' ? '；已落实' : '') : sourceLine;
-  const factsBase = args.candidate !== undefined ? candidateDetailRows(card, args.candidate, args.nav)
+  const factsBase = args.candidate !== undefined ? candidateDetailRows(card, args.candidate, args.nav, args.names)
     : args.proposalFiles !== undefined ? proposalFileFactsOf(args.proposalFiles, args.workspaceNames)
     : release !== null ? actionFacts
-      : taskRow !== null ? factsOf(taskRow, args.checkRows)
+      : taskRow !== null ? factsOf(taskRow, args.names, args.checkRows)
         : conflict ? [{ k: '重叠文件', v: '', files }] : [];
   let line = body !== null && body.line !== '' ? body.line : baseLine;
   const facts = body === null ? factsBase : [...factsBase, ...body.facts];
@@ -1465,9 +1497,10 @@ function makeView(args: {
  */
 export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
   const goalById = new Map(source.nav.goals.map((row) => [row.goalId, row]));
+  const names = idNamesOf(source.nav);
   const ordinalOf = (id: string | null): number | null => (id === null ? null : goalById.get(id)?.ordinal ?? null);
   const orderOf = (id: string): number => goalById.get(id)?.order ?? 0;
-  const nameOf = (id: string | null): string => (id === null ? '' : goalById.get(id)?.objective ?? '');
+  const nameOf = (id: string | null): string => (id === null ? '' : goalNameOf(goalById.get(id)?.objective ?? ''));
   const stateOfGoal = (id: string): string => {
     const row = goalById.get(id);
     if (row === undefined) return 'pending';
@@ -1534,13 +1567,13 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
         : card.source.kind === 'goal_cause'
           ? nameOf(goalId) + (taskName === '' ? '' : ' / ' + taskName)
           : STATE_WORD[card.state] ?? card.state;
-    const path = '目标 ' + String(ordinal ?? '') + (taskName === '' ? ' / ' + nameOf(goalId) : ' / ' + taskName);
+    const path = (ordinal === null ? '目标' : '目标 ' + String(ordinal)) + ' / ' + (taskName === '' ? nameOf(goalId) : taskName);
     const time = timeOf(level === 'done'
       ? card.answer?.respondedAt ?? card.openedAt : card.openedAt);
     const proposalFiles = card.source.kind === 'structural_proposal'
       ? source.proposalFiles?.[card.cardKey] : undefined;
     const view = makeView({
-      card, nav: source.nav, level, key: card.cardKey, label, title: label, path, state,
+      card, nav: source.nav, names, level, key: card.cardKey, label, title: label, path, state,
       goalId: goalId ?? '', ordinal, goalName: nameOf(goalId), taskName, taskRow, taskRef: triple,
       plan: taskGoalId === null ? null : source.tasks[taskGoalId] ?? null, pins, files,
       ...(proposalFiles === undefined ? {} : { proposalFiles }), workspaceNames: source.workspaceNames ?? {},
@@ -1590,9 +1623,11 @@ export function adaptDecide(source: DecideSource, ui: DecideUi): DecideData {
     const time = timeOf(rework === null ? null : rework.requestedAt);
     const sub = nameOf(goalId) + ' · ' + (CATEGORY_WORD[notice.category] ?? notice.category);
     const detail = source.noticeFacts?.[notice.itemKey];
+    /* polish.md R4: the platform's sentence with its ids, paths and times in the page's words */
+    const parts = textPartsOf(notice.summary, names);
     if (detail !== undefined) noticeFacts[notice.itemKey] = knowledgeNoticeFactsOf(notice.noticeKind, detail);
     rows.push({
-      key: notice.itemKey, level: 'notice', card: null, notice, label: notice.summary, sub, time,
+      key: notice.itemKey, level: 'notice', card: null, notice, label: textOf(parts), parts, sub, time,
       state: 'waiting', goalId, askRef: notice.summary, noticeWindow: window, view: null,
     });
   };

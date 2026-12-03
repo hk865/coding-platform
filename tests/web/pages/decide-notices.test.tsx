@@ -11,41 +11,43 @@ const footButton = (name: string) => within(document.querySelector('.dc-foot') a
 const SUBMITTED = { 'requests/submit': () => ({ status: 'queued', requestRoot: { queryJobId: 'r1' }, round: { queryJobId: 'q1' } }),
   'requests/read': () => ({ status: 'ready', value: { requestRoot: { queryJobId: 'r1' }, rounds: [] } }) };
 
+const confirmButton = (name: string) => within(screen.getByRole('alertdialog', { name: '确认全部标为已读' })).getByRole('button', { name });
+
 describe('请知悉', () => {
-  it('D28 标为已读 sends this page\'s token and positions with the Workspace pin, and the notices go', async () => {
+  it('D28 a notice has no 标为已读 of its own; 全部标为已读（5 条） on the 请知悉 head asks first while files can still be recovered, then sends this page\'s token and positions with the Workspace pin once, and the notices go', async () => {
     const { user, sent, write } = await openDecide();
     await screen.findByRole('group', { name: '请知悉' });
     await user.click(rowNamed('自动返工 · '));
     expect(document.querySelector('section.decision .lvl')?.textContent).toBe('请知悉');
-    await user.click(cardButton('标为已读'));
+    expect(within(document.querySelector('section.decision') as HTMLElement).queryByRole('button', { name: /标为已读/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '全部标为已读（5 条）' }));
+    expect(screen.getByText(/还有 \d+ 个文件没恢复，标为已读后这里就看不到恢复入口了。/)).toBeTruthy();
+    await user.click(confirmButton('取消'));
+    expect(sent('decisions/notices/seen')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: '全部标为已读（5 条）' }));
+    await user.click(confirmButton('全部标为已读'));
     await waitFor(() => expect(sent('decisions/notices/seen')).toHaveLength(1));
     const { input, meta } = write('decisions/notices/seen');
     expect(input.displayToken).toBe('scene-display-token');
     expect(Object.keys(input.seenThrough)).toEqual(['automatic_rework']);
     expect(meta.expected).toEqual([{ ref: { aggregateType: 'Workspace', projectId: 'ag2b-collab-project', workspaceId: 'ag2b-collab-workspace' }, revision: 1 }]);
-    await waitFor(() => expect(sectionRows('请知悉')).toEqual(['自动返工 · ag2b-work · 第 1 次（1/3）', '自动返工 · ag2b-work · 第 1 次（1/3）', '自动返工 · s6a-cards-work-2 · 第 1 次（1/3）']));
+    /* polish.md R4: a task id the page read (this Goal's) is written as its title; another Goal's task stays its id */
+    await waitFor(() => expect(sectionRows('请知悉')).toEqual(['自动返工 · Independent work ag2b-work · 第 1 次（1/3）', '自动返工 · Independent work ag2b-work · 第 1 次（1/3）', '自动返工 · s6a-cards-work-2 · 第 1 次（1/3）']));
   });
 
-  it('N06 with a Goal filter 标为已读 is not drawn (ruling 9) and nothing is written', async () => {
-    const { user, sent } = await openDecide('/decide?goal=ag2b-goal');
+  it('N06 with a Goal filter 全部标为已读 is not drawn (the filtered page\'s token cannot mark, ruling 9)', async () => {
+    await openDecide('/decide?goal=ag2b-goal');
     await screen.findByRole('group', { name: '请知悉' });
-    await user.click(rowNamed('自动返工 · '));
-    expect(document.querySelector('section.decision .lvl')?.textContent).toBe('请知悉');
-    expect(within(document.querySelector('section.decision') as HTMLElement).queryByRole('button', { name: '标为已读' })).toBeNull();
-    expect(sent('decisions/notices/seen')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /全部标为已读/ })).toBeNull();
   });
 
-  it('⑤a a reverted notice lists its files; 标为已读 asks first, 恢复 writes the one item and the row goes', async () => {
+  it('⑤a a reverted notice lists its files; 恢复 writes the one item and the row goes', async () => {
     const { user, sent } = await openDecide();
     await screen.findByRole('group', { name: '请知悉' });
     await user.click(rowNamed('被撤回'));
     await user.click(cardButton('详情'));
     const recover = await screen.findAllByRole('button', { name: /恢复/ });
     const before = recover.length;
-    await user.click(cardButton('标为已读'));
-    expect(screen.getByText(/还有 \d+ 个文件没恢复/)).toBeTruthy();
-    await user.click(footButton('取消'));
-    await user.click(cardButton('详情'));
     await user.click(screen.getAllByRole('button', { name: /恢复/ })[0]!);
     expect(screen.getByText('恢复这个文件')).toBeTruthy();
     await user.click(footButton('恢复'));

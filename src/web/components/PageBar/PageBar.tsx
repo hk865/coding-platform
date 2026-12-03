@@ -67,10 +67,10 @@ export function PageBar({ variant, back, title, sub, children }: PageBarProps) {
   const tail = pane === null ? null : <PaneButtons pane={pane} back={back} toTalk={toTalk} />;
   const own = pane?.where === 'pane' ? ' is-pane' : '';
   if (variant === 'tm') {
-    return <header className={'tm-bar' + own}>{link}<span className="head-title">{title}</span><span className="tm-gname">{sub}</span>{children}{tail}</header>;
+    return <header className={'tm-bar' + own}>{link}<span className="head-title">{title}</span><span className="tm-gname" title={sub}>{sub}</span>{children}{tail}</header>;
   }
   if (variant === 'ov') {
-    return <header className={'ov-bar' + own}>{link}<span className="ov-title">{title}</span><span className="ov-goal">{sub}</span>{children}{tail}</header>;
+    return <header className={'ov-bar' + own}>{link}<span className="ov-title">{title}</span><span className="ov-goal" title={sub}>{sub}</span>{children}{tail}</header>;
   }
-  return <header className="head">{link}<span className="head-title">{title}</span><span className="head-sub">{sub}</span>{children}</header>;
+  return <header className="head">{link}<span className="head-title">{title}</span><span className="head-sub" title={sub}>{sub}</span>{children}</header>;
 }

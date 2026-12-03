@@ -22,14 +22,15 @@ import type { RunRef } from '../../contracts/dispatch.js';
 import type { TaskExecutionRecord } from '../../contracts/execution-read.js';
 import type { TaskRow } from '../../contracts/task-graph.js';
 import type { UncommittedFileListV1, UncommittedFileV1 } from '../../contracts/workspace-files.js';
-import type { CheckHostActor } from '../../contracts/verification.js';
+import type { CheckHostActor, RoundCheckIncompleteCause } from '../../contracts/verification.js';
 import { asText } from './values.js';
 import { goalHref, type NavData } from './nav.js';
 import { AUTONOMY_TEXT, autonomyChoicesOf, FOLLOW_UP_RECEIPT, goalTaskIdsOf, taskProgressOf } from './goals.js';
 import type { AuxPanelData } from './aux-panel.js';
 import { splitWorkspacePath } from '../../contracts/workspace-path.js';
 import { briefRowsOf } from './member.js';
-import { WITNESS_CHECK_WORD } from './chain.js';
+import { INCOMPLETE_CAUSE_WORD, WITNESS_CHECK_WORD } from './chain.js';
+import { fmtCount, goalTitleOf, idNamesOf, shortIdOf, type TextPart } from './text.js';
 import {
   CHECK_RESULT_WORD, requirementWordOf, FAILURE_CLASS_WORD, goalDisplayState, localShortAt, reworkLines, taskStateOfRow,
 } from './task-map.js';
@@ -100,7 +101,8 @@ export type DoneDeliveryWrite = {
 export type DoneBlank = 'no_goal' | 'no_completed_goal' | null;
 export type DoneDeliveryState = 'no_plan' | 'no_gate' | 'no_round' | 'many_gates' | 'ready';
 
-const CHECK_ACTOR_WORD: Record<string, string> = { human: '人', system: '系统' };
+/** Who ran a check; the person is 你, as everywhere on the pages. */
+const CHECK_ACTOR_WORD: Record<string, string> = { human: '你', system: '系统' };
 
 export type DoneRequirement = {
   key: string;
@@ -110,14 +112,22 @@ export type DoneRequirement = {
   who: string;
   report: string;
   reportRef: ArtifactRef | null;
+  /** The command of the check whose report `reportRef` is (the report names only the check id); null for the witness. */
+  reportCommand: string | null;
   state: DoneRequirementState;
   /** §2.5's word, square and text classes; the state word table lives here, not in the page. */
   word: string;
   sq: string;
   tx: string;
-  rounds: { n: number; outcome: EvidenceOutcome | null; word: string; why: string; tx: string }[];
+  /** Each check once (first seen first), its command and its result in every round it ran. */
+  checks: DoneCheck[];
+  /** The rounds' results, each distinct line once. */
+  rounds: DoneRoundResult[];
   taskIds: string[];
 };
+export type DoneRoundResult = { n: number; outcome: EvidenceOutcome | null; word: string; why: string; tx: string };
+/** One check of a requirement: its command (`code`: a real command, mono) and its results by round. */
+export type DoneCheck = { checkId: string; command: string; code: boolean; results: DoneRoundResult[] };
 
 export type DoneFileRow = {
   key: string;
@@ -159,7 +169,7 @@ export type DoneReworkSection = {
   sum: string;
   rows: {
     key: string; taskId: string; name: string; kind: 'rework' | 'cont'; state: string;
-    failureClass: string; lines: string[]; sum: string;
+    failureClass: string; lines: TextPart[][]; sum: string;
   }[];
   autoNote: string;
 };
@@ -266,7 +276,7 @@ const REQUIREMENT_VIEW: Record<DoneRequirementState, [string, string, string]> =
 };
 
 function digestShort(ref: ArtifactRef | null): string {
-  return ref === null ? NO_REPORT : ref.digest.slice(0, 12);
+  return ref === null ? NO_REPORT : shortIdOf(ref.digest);
 }
 
 function doneTaskTitle(row: TaskRow): string {
@@ -278,28 +288,41 @@ function requirementsOf(round: DoneRoundRead): DoneRequirement[] {
   for (const obligation of round.delivery.obligations) taskIdsOf.set(obligation.obligationId, obligation.taskIds);
   return round.delivery.requirements.map((requirement) => {
     const first = requirement.checks[0] ?? null;
-    const firstReport = requirement.checks.find((check) => check.reportRef !== null)?.reportRef ?? null;
+    const reported = requirement.checks.find((check) => check.reportRef !== null) ?? null;
+    const firstReport = reported?.reportRef ?? null;
     const view = REQUIREMENT_VIEW[requirement.state];
+    const resultOf = (check: (typeof requirement.checks)[number]): DoneRoundResult => ({
+      n: check.roundOrdinal,
+      outcome: check.outcome,
+      word: check.outcome === null ? '' : CHECK_RESULT_WORD[check.outcome] ?? check.outcome,
+      why: check.incompleteCause === null ? '' : '：' + (INCOMPLETE_CAUSE_WORD[check.incompleteCause as RoundCheckIncompleteCause] ?? check.incompleteCause),
+      tx: check.outcome === 'PASS' ? 'tx-satisfied' : check.outcome === 'FAIL' ? 'tx-failed'
+        : check.outcome === null ? '' : 'tx-blocked',
+    });
+    const checks = new Map<string, DoneCheck>();
+    for (const check of requirement.checks) {
+      const seen = checks.get(check.checkId)
+        ?? { checkId: check.checkId, command: check.command ?? WITNESS_CHECK_WORD, code: check.command !== null, results: [] };
+      seen.results.push(resultOf(check));
+      checks.set(check.checkId, seen);
+    }
+    const lines = new Map(requirement.checks.map(resultOf).map((result) => [String(result.n) + result.word + result.why, result]));
     return {
       key: requirement.obligationId + '/' + requirement.requirementId,
       req: requirement.description,
       gate: requirement.obligationTitle,
-      check: first === null ? NO_CHECK : first.command ?? WITNESS_CHECK_WORD,
+      /* one check: its command; several: how many (each writes its own under 检查) */
+      check: first === null ? NO_CHECK : checks.size > 1 ? String(checks.size) + ' 条检查' : first.command ?? WITNESS_CHECK_WORD,
       who: first === null ? NO_CHECK : CHECK_ACTOR_WORD[first.executor.kind] ?? first.executor.kind,
       report: digestShort(firstReport),
       reportRef: firstReport,
+      reportCommand: reported?.command ?? null,
       state: requirement.state,
       word: view[0],
       sq: view[1],
       tx: view[2],
-      rounds: requirement.checks.map((check) => ({
-        n: check.roundOrdinal,
-        outcome: check.outcome,
-        word: check.outcome === null ? '' : CHECK_RESULT_WORD[check.outcome] ?? check.outcome,
-        why: check.incompleteCause === null ? '' : '：' + check.incompleteCause,
-        tx: check.outcome === 'PASS' ? 'tx-satisfied' : check.outcome === 'FAIL' ? 'tx-failed'
-          : check.outcome === null ? '' : 'tx-blocked',
-      })),
+      checks: [...checks.values()],
+      rounds: [...lines.values()],
       taskIds: taskIdsOf.get(requirement.obligationId) ?? [],
     };
   });
@@ -415,13 +438,14 @@ function reworkSectionOf(source: DoneSource, tasks: readonly TaskRow[]): DoneRew
   let entries = 0;
   let automatic = 0;
   const taskIds: string[] = [];
+  const names = idNamesOf(source.nav);
   for (const row of tasks) {
     const state = taskStateOfRow(row);
     const reworks = row.rework?.entries ?? [];
     if (reworks.length > 0) {
       taskIds.push(row.ref.taskId);
       entries += reworks.length;
-      const lines = reworkLines(row.rework);
+      const lines = reworkLines(row.rework, names);
       reworks.forEach((entry, index) => {
         if (entry.automatic) automatic += 1;
         rows.push({
@@ -431,7 +455,7 @@ function reworkSectionOf(source: DoneSource, tasks: readonly TaskRow[]): DoneRew
           kind: 'rework',
           state: state ?? 'cancelled',
           failureClass: FAILURE_CLASS_WORD[entry.failureClass] ?? entry.failureClass,
-          lines: [lines[index] ?? ''],
+          lines: [lines[index] ?? []],
           sum: '第 ' + String(row.attemptOrdinal ?? '—') + ' 次尝试' + (state === 'satisfied' ? '通过' : ''),
         });
       });
@@ -446,7 +470,7 @@ function reworkSectionOf(source: DoneSource, tasks: readonly TaskRow[]): DoneRew
         kind: 'cont',
         state: state ?? 'cancelled',
         failureClass: FAILURE_CLASS_WORD[brief.failureClass] ?? brief.failureClass,
-        lines: briefRowsOf(brief).map((entry) => entry.k + '：' + entry.v),
+        lines: briefRowsOf(brief).map((entry) => [{ text: entry.k + '：' + entry.v }]),
         sum: '接续 1 次',
       });
     }
@@ -482,7 +506,7 @@ function usageSectionOf(source: DoneSource): DoneUsageSection {
   const totalTokens = rows.reduce((sum, row) => sum + row.tokens, 0);
   const counts = [counted === 0 ? '没有计数的执行' : '', uncounted > 0 ? String(uncounted) + ' 次执行没有计数' : ''].filter((part) => part !== '');
   const note = [...counts, '请求数和工作时长没有读口，还没接通'].join('；');
-  const tokens = String(totalTokens) + ' token';
+  const tokens = fmtCount(totalTokens) + ' token';
   return { sum: '模型请求 — · ' + tokens, rows, totalTokens, note, wired: { sum: tokens, note: counts.join('；') } };
 }
 
@@ -518,7 +542,7 @@ function deliveryWriteOf(source: DoneSource, goalId: string | null, ordinal: num
     secretary: delivery.secretary,
     scope: { projectId: delivery.goal.workspaceRef.projectId, workspaceId: delivery.goal.workspaceRef.workspaceId },
     goalOrdinal: ordinal,
-    goalName: delivery.goal.objective,
+    goalName: goalTitleOf(delivery.goal.objective),
   };
 }
 

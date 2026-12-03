@@ -33,6 +33,7 @@ import {
   adaptMemberLine, messageBodyKey, taskOfLine, type MemberCopySource, type MemberLine, type MemberWriteBasis,
 } from '../../view-model/member.js';
 import { lineNameOfSession, sessionRefAtEdge, type LineKey, type NavData } from '../../view-model/nav.js';
+import { idNamesOf } from '../../view-model/text.js';
 import { runStepsInput } from '../RunBlock/index.js';
 
 export type LineRun = { ref: RunRef; scope: CoreScope | null; ended: boolean };
@@ -202,7 +203,7 @@ export function useLineRead(scope: CoreScope, nav: NavData, key: LineKey, rawTo:
     files: null, hover: null, execution, taskGraph, write: null, startup: null, startupError: null, creators: null,
     runStepsByRun, runHosts: null, waits: [], attestWhy: null,
   }, detail);
-  const record = lvRecordOf({ executions, messages, messageViews: views, bodies, copies, line, runStepsByRun, closedByMessage });
+  const record = lvRecordOf({ executions, messages, messageViews: views, bodies, copies, line, runStepsByRun, closedByMessage, names: idNamesOf(nav) });
   last.current = { state: 'ready', error: null, line, record, write: writeBasisOf(nav, line, execution, taskGraph), runs };
   return last.current;
 }

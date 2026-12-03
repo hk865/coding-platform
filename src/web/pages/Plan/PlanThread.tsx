@@ -73,6 +73,8 @@ export function PlanLine({ text }: { text: string }) {
 export type ThreadRow =
   | { kind: 'user'; key: string; text: string }
   | { kind: 'agent'; key: string; text: string }
+  /** The platform's own round (polish.md R7): one quiet line. */
+  | { kind: 'sys'; key: string; text: string }
   | { kind: 'run'; key: string; run: RoundRun };
 
 export type PlanThreadProps = {
@@ -102,6 +104,7 @@ export function PlanThread({ rows, readError, children, runs, onRun, ...run }: P
         ) : null}
         {rows.map((row) => row.kind === 'user' ? <UserBubble key={row.key} text={row.text} time="" />
           : row.kind === 'agent' ? <AgentProse key={row.key} text={row.text} />
+            : row.kind === 'sys' ? <SysLine key={row.key} text={row.text} />
             : <ThreadRun key={row.key} {...run} run={row.run} saved={runs[row.key]} onToggle={(open) => onRun(row.key, open)} />)}
         {children}
       </div>

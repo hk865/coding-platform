@@ -18,6 +18,7 @@ import type { GoalAdviserQueueV1 } from '../../contracts/role-lines.js';
 import type { SessionRef } from '../../contracts/core/identity.js';
 import type { LineWokenByV1 } from '../../contracts/work-line.js';
 import { asRecord, asText } from './values.js';
+import { goalLabelOf, goalNameOf, goalTitleOf } from './text.js';
 import { decisionCardCountPartial, goalDisplayState, isFinishedGoalDisplayPhase, lineNameOf, lineStatusView, localShortAt,
   type GoalDisplayPhaseCode, type LineStatusContext, type TaskMapQueueRead } from './task-map.js';
 import type { LineReadValue } from './line-shared.js';
@@ -33,7 +34,10 @@ export type NavGoal = {
   goalId: string;
   revision: number;
   ordinal: number | null;
+  /** The whole confirmed objective (with its 完成标准 list): details only. */
   objective: string;
+  /** Its name everywhere else (`goalTitleOf`, polish.md R3). */
+  title: string;
   order: number;
   autonomy: GoalAutonomyV1;
   waitForGoalRef: GoalRef | null;
@@ -152,7 +156,7 @@ export type NavResumePendingFact = { runRef: NavRunRefFact; intentKind: string; 
  * and never drawn. */
 export type NavReentryFailureFact = { runRef: NavRunRefFact; reason: string };
 
-/** The cancelled Goal a copy continues from, with its rail number and objective. */
+/** The cancelled Goal a copy continues from, with its rail number and title. */
 export type NavContinuationFact = { goalId: string; ordinal: number | null; name: string };
 
 /** One `GoalDisplayCauseV1` row, kept at the JSON edge; `main.ts` owns the words. */
@@ -206,6 +210,8 @@ export type NavData = {
    * `null` when no Goal is selected. */
   phaseRevision: number | null;
   scope: { projectId: string; workspaceId: string } | null;
+  /** The workspace's name from bootstrap ('' when the read had none): its project id's name (polish.md R4). */
+  projectName: string;
 };
 
 export type NavReads = {
@@ -218,6 +224,8 @@ export type NavReads = {
   detail?: unknown;
   phase?: unknown;
   tasks?: unknown;
+  /** The workspace's own name (bootstrap), which names its project id in platform sentences. */
+  projectName?: string;
 };
 
 function countValue(count: unknown): number {
@@ -437,7 +445,7 @@ function goalFactsOf(
   const source = sourceId === '' ? null : goals.find((row) => row.goalId === sourceId) ?? null;
   const previous = goals.find((row) => row.goalId === selected?.followsCompletedGoal?.goalId);
   return {
-    followsCompletedGoal: previous ? { goalId: previous.goalId, ordinal: previous.ordinal, name: previous.objective } : null,
+    followsCompletedGoal: previous ? { goalId: previous.goalId, ordinal: previous.ordinal, name: goalNameOf(previous.objective) } : null,
     succeededBy: selected?.succeededBy ?? [],
     queuePosition: selected?.queuePosition ?? null,
     cause: Object.keys(cause).length === 0 ? null : cause,
@@ -446,7 +454,8 @@ function goalFactsOf(
     liveRuns,
     resumePending,
     reentryFailures,
-    continuedFrom: sourceId === '' ? null : { goalId: sourceId, ordinal: source?.ordinal ?? null, name: source?.objective ?? '' },
+    continuedFrom: sourceId === '' ? null
+      : { goalId: sourceId, ordinal: source?.ordinal ?? null, name: source === null ? '' : goalNameOf(source.objective) },
   };
 }
 
@@ -472,7 +481,7 @@ export function goalSuccessorsOf(rows: readonly unknown[]): Map<string, NavConti
     if (!previous) continue;
     const next = successors.get(previous) ?? [];
     next.push({ goalId: asText(asRecord(row.ref).goalId),
-      ordinal: typeof row.ordinal === 'number' ? row.ordinal : null, name: asText(row.objective) });
+      ordinal: typeof row.ordinal === 'number' ? row.ordinal : null, name: goalNameOf(asText(row.objective)) });
     successors.set(previous, next);
   }
   return successors;
@@ -535,6 +544,7 @@ export function adaptNav(
     const state = isSelected && displayState !== null ? displayState
       : listPhase === null ? null : goalDisplayState(listPhase as unknown as GoalDisplayPhaseCode);
     const objective = asText(row.objective);
+    const title = goalTitleOf(objective);
     /* The row's sub-line is a setting, not a second display read: a paused or
        cancelled Goal says so; a Goal that waits for another says what it waits
        for. Nothing else invents a state. */
@@ -551,6 +561,7 @@ export function adaptNav(
       revision: typeof row.revision === 'number' ? row.revision : 0,
       ordinal,
       objective,
+      title,
       autonomy: row.autonomy as GoalAutonomyV1,
       waitForGoalRef: (row.waitForGoalRef ?? null) as GoalRef | null,
       hasAdoptedPlan: row.activePlanRevision != null,
@@ -562,13 +573,14 @@ export function adaptNav(
       displayPhase: isSelected && displayPhase !== '' ? displayPhase : null,
       st: state === null ? 'pending' : state.st,
       word: state === null ? '状态未读' : state.word,
-      name: ordinal === null ? objective : '目标 ' + String(ordinal) + ' · ' + objective,
+      name: goalLabelOf({ ordinal, objective }),
       sub: sub,
       hasSub: sub !== '',
       n,
       hasN: n > 0 || nAtLeast,
       nAtLeast: nAtLeast,
       nText: decideTextOf(n, nAtLeast),
+      /* the native hover keeps the whole objective with its 完成标准 lines (polish.md R3 review) */
       tip: state === null ? objective : state.word + (objective === '' ? '' : ' · ' + objective),
       future: waitFor,
     };
@@ -632,6 +644,7 @@ export function adaptNav(
     hasGoal: selectedGoalId !== null,
     phaseRevision: reads.phase === undefined ? null : completionRevisionOf(reads.phase),
     scope,
+    projectName: reads.projectName ?? '',
   };
 }
 

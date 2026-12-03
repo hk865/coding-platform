@@ -22,6 +22,21 @@ export function hrefOf(route: PageRoute, query: Readonly<Record<string, string |
 }
 
 /**
+ * The 需要你决定 page's address (polish 121-178, review 3a-2): `goal` names the Goal whose project (workspace) the page
+ * reads; `all=1` shows that workspace's whole queue instead of the Goal's own. A Host has many projects, so leaving
+ * the Goal out would read the first one.
+ */
+export function decideHrefOf(goalId: string | null, all: boolean): string {
+  return hrefOf('decide', { goal: goalId, all: all ? '1' : null });
+}
+
+/** The 需要你决定 page's address read: the Goal that names the workspace, and the queue's Goal filter (none with `all=1`). */
+export function decideAddressOf(params: URLSearchParams): { goal: string | null; filter: string | null } {
+  const goal = params.get('goal') || null;
+  return { goal, filter: params.get('all') === '1' ? null : goal };
+}
+
+/**
  * The line open in the conversation, as its two address values (ruling 4), to carry when the big pane opens or closes
  * (lead ruling 12-01: the conversation does not jump back to the secretary). An address without them gives nothing.
  */

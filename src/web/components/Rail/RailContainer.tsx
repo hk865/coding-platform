@@ -11,6 +11,9 @@ import { keptLineOrder, railViewOf, type RailOptions, type RailPage } from './ra
 export type RailContainerProps = Omit<RailOptions, 'archiveOpen' | 'onToggleArchive' | 'stale'> & {
   /** Main L05: keep the order the rail first showed and offer 顺序已变 · 重新排序 instead of moving rows. */
   keepOrder?: boolean | undefined;
+  /** The Goal whose navigation read the rail shares, when it is not `goalId`: Decide's `goalId` is its queue filter,
+   * and the address Goal names the workspace even while every Goal is shown. */
+  navGoalId?: string | null | undefined;
 };
 
 /** Reads the archived lines while mounted and hands them up; mounting it only while 已归档 is open keeps the rail's
@@ -26,8 +29,8 @@ function ArchivedReader({ page, scope, onRows }: { page: RailPage; scope: CoreSc
  * demand, the project's name from bootstrap (ruling 11), the settings link with this page's query. Until the read
  * answers the rail shows the project and its foot; the page's own state says loading or failed.
  */
-export function RailContainer({ keepOrder = false, ...options }: RailContainerProps) {
-  const nav = useNav(options.page, options.goalId).data ?? null;
+export function RailContainer({ keepOrder = false, navGoalId, ...options }: RailContainerProps) {
+  const nav = useNav(options.page, navGoalId === undefined ? options.goalId : navGoalId).data ?? null;
   const boot = useBootstrap().data;
   const { pathname, search } = useLocation();
   const [archiveOpen, setArchiveOpen] = useState(false);

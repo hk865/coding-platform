@@ -79,7 +79,7 @@ function useTaskTree(props: DecidePanelProps & { scope: CoreScope }) {
   const goal = props.nav?.goals.find((row) => row.goalId === goalId) ?? null;
   const graph = useGraph(props, goalId);
   const tree = useMemo(() => {
-    const raw = goal === null || graph.graph === null ? null : goalTaskTree({ id: goal.goalId, name: goal.objective }, graph.graph);
+    const raw = goal === null || graph.graph === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title }, graph.graph);
     return raw === null ? null : finishTree(raw, 'task') as MapTree;
   }, [goal, graph.graph]);
   const look: MapLook = { st: goal?.st ?? 'pending', word: goal?.word ?? '状态未读' };
@@ -87,7 +87,7 @@ function useTaskTree(props: DecidePanelProps & { scope: CoreScope }) {
 }
 
 type Shown<S extends MapSource> = { tree: MapTree<S>; rows: MapRow<S>[]; outline: boolean; focus: boolean; pans: boolean; layout: ReturnType<typeof thumbLayout<S>> | null };
-type Overlay = (layout: ThumbLayout<MapSource>, at: { x: number; y: number }, vh: number) => { card: HoverCardProps | null; rel: { d: string; head: string } | null };
+type Overlay = (layout: ThumbLayout<MapSource>, at: { x: number; y: number }) => { card: HoverCardProps | null; rel: { d: string; head: string } | null };
 
 function MapBody<S extends MapSource>({ shown, on, sel, open, note, legend, crumbs, overlay }: {
   shown: Shown<S> | null; sel: string | null; open: Readonly<Record<string, boolean>>; note: string | null; legend: ReactNode; crumbs: ReactNode;
@@ -104,7 +104,7 @@ function MapBody<S extends MapSource>({ shown, on, sel, open, note, legend, crum
     onPan: (x, y) => setPan({ x, y, at: sel }), onMeasure: setBox });
   const bar = layout === null || shown === null ? null : { ...thumbBar(layout, at, sel, open, shown.tree), onBack: () => { setPan(null); on.back(); } };
   const rows = shown?.rows ?? [];
-  const shownOver = layout === null ? null : overlay(layout as unknown as ThumbLayout<MapSource>, at, vp.h);
+  const shownOver = layout === null ? null : overlay(layout as unknown as ThumbLayout<MapSource>, at);
   return (
     <div className="pbody">
       {crumbs}
@@ -202,8 +202,8 @@ function TaskTab(props: DecidePanelProps & { scope: CoreScope }) {
       ) : null}
       <MapBody shown={shown?.shown ?? null} sel={sel} open={map.open} note={null} legend={map.legend ? <MapLegend /> : null}
         crumbs={tree !== null && root !== null ? <LevelCrumbs tree={tree} root={root} onGo={moves.enter} /> : null}
-        overlay={(layout, at, vh) => (tree === null ? { card: null, rel: null } : {
-          card: mapCardOf({ layout, at, vh, tree, hover: map.hover, sel, body: (n) => taskCardOf(tree, n, look, moduleOf), opensCard: (id) => cardOf(id) !== null }),
+        overlay={(layout, at) => (tree === null ? { card: null, rel: null } : {
+          card: mapCardOf({ layout, at, tree, hover: map.hover, sel, body: (n) => taskCardOf(tree, n, look, moduleOf), opensCard: (id) => cardOf(id) !== null }),
           rel: relLineOf(layout, tree, sel, map.relHover, map.view === 'outline') })}
         on={{ pick: pickNode(sel, map.open, pickAndOpen, (key) => setMap((was) => ({ fold: { ...was.fold, [key]: true } }))),
           back: () => setMap({ open: {} }), pin: moves.pin, tab: moves.tab, hover: moves.hover }} />
@@ -277,8 +277,8 @@ function ArchTab(props: DecidePanelProps & { scope: CoreScope }) {
       <MapBody shown={shown?.shown ?? null} sel={sel} open={map.aopen}
         legend={map.legend ? <MapLegend workScope={built?.focus === true} /> : null} note={empty ? '现在没有执行中、需要你决定或失败的任务在改文件。切到“全部”看整棵树。' : null}
         crumbs={tree !== null && root !== null ? <LevelCrumbs tree={tree} root={root} onGo={moves.enter} /> : null}
-        overlay={(layout, at, vh) => (tree === null ? { card: null, rel: null }
-          : { card: mapCardOf({ layout, at, vh, tree, hover: map.hover, sel, body: (n) => archCardOf(tree, tasks, n) }), rel: null })}
+        overlay={(layout, at) => (tree === null ? { card: null, rel: null }
+          : { card: mapCardOf({ layout, at, tree, hover: map.hover, sel, body: (n) => archCardOf(tree, tasks, n) }), rel: null })}
         on={{ pick: pickNode(sel, map.aopen, moves.write, (key) => setMap((was) => ({ fold: { ...was.fold, [key]: true } }))),
           back: () => setMap({ aopen: {} }), pin: moves.pin, tab: moves.tab, hover: moves.hover }} />
       {detId !== null && tree !== null && root !== null ? (

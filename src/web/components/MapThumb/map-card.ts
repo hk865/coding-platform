@@ -1,17 +1,17 @@
 /**
  * The right panel maps' words and overlays (Main.dc.html = Decide.dc.html, the data mode): the state and count words,
- * the hover card of a task or architecture node (`taskCard`, `archCard`, `cardHint`, `tpCard`, placed by `tpThumb`'s
- * `place` or `cardPos`), the dependency line of a hovered relation (`relPath` between `posOf`s), and the pins (at most
+ * the hover card of a task or architecture node (`taskCard`, `archCard`, `cardHint`, `tpCard`, anchored at the node by
+ * `thumbCardAt`), the dependency line of a hovered relation (`relPath` between `posOf`s), and the pins (at most
  * three, newest last). No page reads a real owner, so no card draws a 负责 row (lead 12-01 item 8 and the switch:
  * Main, Decide, Goals and Done alike).
  */
 import type { HoverCardProps } from '../HoverCard/index.js';
-import { cardPos, posOf, relPath } from '../../maps/positions.js';
+import { posOf, relPath } from '../../maps/positions.js';
 import type { CombSquare, MapRow } from '../../maps/rows.js';
 import { archSquare, taskSquare } from '../../maps/squares.js';
 import { STATE_RANK, sqClassOf } from '../../maps/state.js';
-import { thumbCardPlace, type ThumbLayout } from '../../maps/thumb.js';
-import { fmtCount } from '../../maps/time.js';
+import { thumbCardAt, type ThumbLayout } from '../../maps/thumb.js';
+import { fmtCount } from '../../view-model/text.js';
 import { crumbsOf, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 
 /** The boards' state words (`words()`). */
@@ -109,18 +109,18 @@ function cardHint(rows: readonly MapRow[], id: string, sel: string | null, opens
   return what + ' · 双击固定 · 右键新标签打开';
 }
 
-/** The hovered node's card, placed in the viewport (a panning map) or under its row (`cardPos`); null: none drawn. */
+/** The hovered node's card, under its row or square (over it without room there), inside the pane; null: none drawn. */
 export function mapCardOf<S extends MapSource>(o: {
-  layout: ThumbLayout<S>; at: { x: number; y: number }; vh: number; tree: MapTree<S>; hover: string | null; sel: string | null;
+  layout: ThumbLayout<S>; at: { x: number; y: number }; tree: MapTree<S>; hover: string | null; sel: string | null;
   body(n: MapNode<S>): CardBody;
   /** Decide: a click on this task opens its decision card (the hint says so). */
   opensCard?: ((id: string) => boolean) | undefined;
 }): HoverCardProps | null {
   const n = o.hover === null ? undefined : o.tree.byId.get(o.hover);
-  const p = o.hover === null ? undefined : o.layout.pos.get(o.hover);
-  if (n === undefined || p === undefined) return null;
-  const place = thumbCardPlace(o.layout, n.id, o.at, o.vh) ?? { ...cardPos(p, o.layout.height), hint: null };
-  return { ...o.body(n), placement: { kind: 'map', x: place.x, top: place.top, bottom: place.bottom }, hint: place.hint ?? cardHint(o.layout.flat.rows, n.id, o.sel, o.opensCard?.(n.id) === true) };
+  const place = o.hover === null ? null : thumbCardAt(o.layout, o.hover, o.at);
+  if (n === undefined || place === null) return null;
+  return { ...o.body(n), placement: { kind: 'map', box: place.box, side: 'below', within: '.pane' },
+    hint: place.hint ?? cardHint(o.layout.flat.rows, n.id, o.sel, o.opensCard?.(n.id) === true) };
 }
 
 /** A task's dependencies (`GoalsTaskNode.deps`). */

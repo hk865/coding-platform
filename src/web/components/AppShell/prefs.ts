@@ -5,7 +5,8 @@ import { DEFAULT_SPLITS, isPaneLayout, type PaneLayout } from './panes.js';
 /**
  * This browser's own preferences (lead ruling 15): the theme, the widths, whether the right panel is shown, the
  * conversation's 显示档, the 字号, the rail's state, which pages have their centre folded away, and the pane area's
- * layout, splits and folded panes (layout 121-176), and the big pane's height over them (lead ruling 12-01).
+ * layout, splits and folded panes (layout 121-176), the big pane's height over them (lead ruling 12-01), and the
+ * dock's height while a decision card is open (polish 121-178).
  * They live in localStorage and every page reads the same value. Every read and write is wrapped: a browser that
  * refuses storage (private mode, a full quota) keeps the value for this tab only, and the page works the same.
  */
@@ -23,6 +24,7 @@ const KEYS = {
   paneSplits: 'workbench.paneSplits',
   paneFolds: 'workbench.paneFolds',
   bigSplit: 'workbench.bigSplit',
+  dock: 'workbench.dockHeight',
 } as const;
 type PrefKey = (typeof KEYS)[keyof typeof KEYS];
 
@@ -161,10 +163,10 @@ export function useCentreOff(page: string | undefined): [boolean, (off: boolean)
 /**
  * A divider's width in the 13px design's px (the shell multiplies it by the scale), or null for the CSS width of the
  * window size; a value that is not a width counts as unset. The pages with a rail keep the centre's width (the panel
- * takes the rest, layout 121-176); Goals, without one, keeps the panel's.
+ * takes the rest, layout 121-176); Goals, without one, keeps the panel's. `dock`: the dock's height (`Dock`).
  */
-export function useWidth(side: 'rail' | 'centre' | 'panel'): [number | null, (width: number | null) => void] {
-  const [stored, write] = usePref(side === 'rail' ? KEYS.rail : side === 'centre' ? KEYS.centreWidth : KEYS.panelWidth);
+export function useWidth(side: 'rail' | 'centre' | 'panel' | 'dock'): [number | null, (width: number | null) => void] {
+  const [stored, write] = usePref(side === 'rail' ? KEYS.rail : side === 'centre' ? KEYS.centreWidth : side === 'dock' ? KEYS.dock : KEYS.panelWidth);
   const width = stored === null ? null : Number(stored);
   return [width !== null && Number.isFinite(width) && width > 0 ? width : null,
     useCallback((next: number | null) => write(next === null ? null : String(next)), [write])];

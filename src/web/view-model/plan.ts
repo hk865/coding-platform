@@ -17,8 +17,9 @@ import { asRecord, asText } from './values.js';
 import { AUTONOMY_EFFECT, AUTONOMY_TEXT, autonomyChoicesOf, goalTaskIdsOf, taskStageOf } from './goals.js';
 import { decideTextOf, goalControlsOf, type NavInbox } from './nav.js';
 import { gapTextOf } from './task-map.js';
+import { fmtCount } from './text.js';
 import {
-  askCheckDraftOf, candidateFactsOf, candidateStaleTextOf, subjectGoalId, type CandidateFactsRead,
+  askCheckDraftOf, candidateFactsOf, candidateStaleTextOf, subjectGoalId, type CandidateFactsRead, type DecideFact,
 } from './decide.js';
 import {
   lastAnsweredRoundOf, requestRootKey, type MainData, type MainPageCursorV1, type MainPageV1, type MainRequestRead, type MainRoundRead,
@@ -104,7 +105,7 @@ export type PlanDoc = {
   error: boolean;
   stText: string;
   /** P1: the selected candidate's diagnosis, review, taskbook and standard change. */
-  facts: { k: string; v: string }[];
+  facts: DecideFact[];
   /** P1: `plans/request-candidate` says stale, or the candidate card does. */
   stale: boolean;
   /** P1: the reason word for a stale candidate; the adopt button's title. */
@@ -243,11 +244,11 @@ function tokenReadingOf(raw: string): string {
   const text = raw.trim();
   const english = /^(at least )?(\d+)(, incomplete)?$/.exec(text);
   if (english !== null) {
-    return (english[1] === undefined ? '' : '至少 ') + english[2]! + ' token'
+    return (english[1] === undefined ? '' : '至少 ') + fmtCount(Number(english[2])) + ' token'
       + (english[3] === undefined ? '' : '（不全）');
   }
   const chinese = /^至少 (\d+)，不全$/.exec(text);
-  if (chinese !== null) return '至少 ' + chinese[1]! + ' token（不全）';
+  if (chinese !== null) return '至少 ' + fmtCount(Number(chinese[1])) + ' token（不全）';
   return '未知';
 }
 

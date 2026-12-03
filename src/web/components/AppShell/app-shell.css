@@ -60,7 +60,7 @@
 .kit.app.is-split.has-big.big-max { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .kit.app.is-split.has-big.big-max > :not(.big-pane) { display: none; }
 .kit.app.is-split.has-big.big-max > .big-pane { grid-column: 1; grid-row: 1; border-left: 0; overflow: visible; }
-.big-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--line); container: big / inline-size; }
+.big-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: clip; border-left: 1px solid var(--line); container: big / inline-size; }
 .kit.app.has-big:not(.big-max) > .big-pane > .kit { flex: 1 1 auto; height: auto; min-height: 0; }
 /* its bar as the pane's title row: no 返回工作台 at its start */
 .big-pane .is-pane { padding-left: 1rem; }

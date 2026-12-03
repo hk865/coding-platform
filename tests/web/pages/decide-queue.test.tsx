@@ -19,7 +19,15 @@ const filtered: Extra = {
     return { status: 'ready', value };
   },
 };
-const lastQueueInput = (sent: (route: string) => Array<{ input: unknown }>) => sent('decisions/queue').at(-1)!.input as { goalRef?: { goalId: string }; sections: string[] };
+const lastQueueInput = (sent: (route: string) => Array<{ input: unknown }>) => sent('decisions/queue').at(-1)!.input as { goalRef?: { goalId: string }; sections: string[]; workspace: unknown };
+/** 3a-2/WI-11: a Host with two projects, an empty one first (the G6 Host had 13). */
+const twoProjects: Extra = {
+  ...filtered,
+  bootstrap: (_input, reply) => ({ ...(reply as object),
+    workspaces: [{ scope: { projectId: 'placeholder', workspaceId: 'placeholder' }, name: 'placeholder', workspaceRevision: 1 }, ...(reply as { workspaces: unknown[] }).workspaces] }),
+  'goals/read': (input, reply) => (input?.projectId === 'placeholder' ? { status: 'rejected', code: 'not_found', reason: 'not here' } : reply),
+};
+const rail = () => within(document.querySelector('.rail') as HTMLElement);
 const cardTitle = () => document.querySelector('section.decision .dc-title')?.textContent;
 
 describe('the queue', () => {
@@ -34,8 +42,8 @@ describe('the queue', () => {
   it('D02 the automatic reworks are 请知悉 rows, the first by its summary, never 要决定', async () => {
     await openDecide();
     await screen.findByRole('group', { name: '请知悉' });
-    expect(sectionRows('请知悉')[0]).toBe('自动返工 · ag2b-work · 第 1 次（1/3）');
-    expect(sectionRows('要决定')).not.toContain('自动返工 · ag2b-work · 第 1 次（1/3）');
+    expect(sectionRows('请知悉')[0]).toBe('自动返工 · Independent work ag2b-work · 第 1 次（1/3）'); // polish.md R4: the task by its title (was its id)
+    expect(sectionRows('要决定')).not.toContain('自动返工 · Independent work ag2b-work · 第 1 次（1/3）');
   });
 
   it('D03 a Goal row filters the queue to that Goal; the filter bar names it', async () => {
@@ -106,6 +114,22 @@ describe('tabs, the filter and the address', () => {
     await waitFor(() => expect(lastQueueInput(sent)).toEqual(expect.objectContaining({ sections: ['answered_pending_application', 'history'] })));
     expect(lastQueueInput(sent).goalRef).toBeUndefined();
     expect(screen.getByRole('tab', { name: /已处理/ }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it.each([
+    ['清除筛选', () => screen.getByRole('button', { name: '清除筛选' })],
+    ['the filter bar’s ×', () => screen.getByRole('button', { name: '看全部目标' })],
+    ['the rail’s own Goal row', () => rail().getByRole('button', { name: /^1S6A goal one/ })],
+    ['the rail’s 需要你决定', () => rail().getByRole('button', { name: /需要你决定/ })],
+    ['the rail’s 请知悉', () => rail().getByRole('button', { name: /请知悉/ })],
+  ])('3a-2/WI-11 %s shows every Goal of the filtered Goal’s own project, on a Host with two', async (_name, control) => {
+    const { user, sent, router } = await openDecide('/decide?goal=ag2b-goal', twoProjects);
+    await screen.findByRole('group', { name: '要决定' });
+    await user.click(control());
+    await waitFor(() => expect(document.querySelector('.head-sub')?.textContent).toBe('全部目标'));
+    await waitFor(() => expect(lastQueueInput(sent).goalRef).toBeUndefined());
+    expect(lastQueueInput(sent).workspace).toEqual({ projectId: 'ag2b-collab-project', workspaceId: 'ag2b-collab-workspace' });
+    expect(new URLSearchParams(router.state.location.search).get('goal')).toBe('ag2b-goal');
   });
 
   it('ruling 4: the card in the address opens; a card no longer there falls back to the first', async () => {

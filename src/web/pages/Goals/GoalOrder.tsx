@@ -1,5 +1,6 @@
 import { Fragment, useRef } from 'react';
 import { Icon } from '../../components/Icon/index.js';
+import { InlineText } from '../../components/Text/index.js';
 import type { GoalsGoal } from '../../view-model/goals.js';
 
 export type GoalOrderProps = {
@@ -48,7 +49,7 @@ export function GoalOrder({ goals, open, onToggle, onMove }: GoalOrderProps) {
                 <button className="gx-name" type="button" onClick={() => onToggle(g.id)} aria-expanded={isOpen} aria-current={cur}
                   title={g.tip + '。点一下' + (isOpen ? '收起' : '展开')}>
                   <span className="row-ord">{g.ordinal === null ? '' : String(g.ordinal)}</span>
-                  <span className="row-name">{g.name}</span>
+                  <InlineText text={g.name} className="row-name" />
                   <span className="gx-line" title={g.line}>{g.line}</span>
                 </button>
                 <span className="order-acts">

@@ -102,26 +102,62 @@ describe('Done page: shell', () => {
 
 describe('Done page: the five sections', () => {
   /* catches: a summary or word not from the round, the executor id for 人, a second materials/open, a rewritten report body */
-  it('D03/D04/D05/D06 requirements: the summary, the words, the round, the person, the command; a report is read once and shown as it is', async () => {
+  it('D03/D04/D05/D06 requirements: the summary, the words, the round, the person, the command; a report is read once, read as its summary (R1) with the whole body folded', async () => {
     const { user, sent } = await open();
     await section(user, '验收要求与证据');
     expect(delivery().getByRole('button', { name: /pl-obligation-stage-1 static check/ })).toHaveTextContent('— · 没有检查');
     const goalReq = delivery().getByRole('button', { name: /pl-obligation-goal static check/ });
-    expect(goalReq).toHaveTextContent('node -e "process.exit(0)" · 通过');
+    /* polish.md (Done 验收证据): two checks say how many, each writes its own command and result below (was: the first command only) */
+    expect(goalReq).toHaveTextContent('2 条检查 · 通过');
     await user.click(goalReq);
     const more = within(goalReq.nextElementSibling as HTMLElement);
     expect(more.getByText('pl-obligation-goal acceptance')).toBeInTheDocument();
-    expect(more.getAllByText(/^第 2 轮/)).toHaveLength(2);
-    expect(more.getByText('人')).toBeInTheDocument();
+    expect(more.getAllByText(/^第 2 轮/)).toHaveLength(3); // each check's own result, then the identical round line once
+    expect(more.getByText('你')).toBeInTheDocument(); // the person is 你 (was 人)
     expect(sent('materials/open')).toHaveLength(0);
     const report = more.getByRole('button', { name: 'bfc52bc48f1c' });
     await user.click(report);
     await waitFor(() => expect(sent('materials/open')).toHaveLength(1));
     const body = scene.reply('materials/open', sent('materials/open')[0]!.input) as { value: { body: string } };
-    expect(await more.findByText(body.value.body.trim())).toBeInTheDocument();
+    expect(await more.findByText('通过，退出码 0，0 秒')).toBeInTheDocument();
+    expect(within(more.getByText('通过，退出码 0，0 秒').closest('.so') as HTMLElement).getByText('node -e "process.exit(0)"', { selector: 'code' })).toBeInTheDocument();
+    expect(more.getByText('报告原文').closest('details:not([open])')?.querySelector('pre')?.textContent)
+      .toBe(JSON.stringify(JSON.parse(body.value.body), null, 2));
     await user.click(report);
     await settle();
     expect(sent('materials/open')).toHaveLength(1);
+  });
+
+  /** The goal requirement's details with its report opened, the report's body `text`; `witness` makes the checks with a
+   * report the platform witness (no command, B06). */
+  async function openReport(text: string, witness = false) {
+    const { user } = await open(GOAL, { reply: (route, input) => {
+      if (route === 'materials/open') return { status: 'ready', value: { ...(scene.reply(route, input) as { value: object }).value, body: text } };
+      if (route !== 'verification/round' || !witness) return undefined;
+      const round = clone(scene.reply(route, input)) as { value: { delivery: { requirements: { checks: { command: string | null; reportRef: unknown }[] }[] } } };
+      for (const check of round.value.delivery.requirements.flatMap((row) => row.checks)) if (check.reportRef !== null) check.command = null;
+      return round;
+    } });
+    await section(user, '验收要求与证据');
+    const goalReq = delivery().getByRole('button', { name: /pl-obligation-goal static check/ });
+    await user.click(goalReq);
+    const more = within(goalReq.nextElementSibling as HTMLElement);
+    const report = more.getByRole('button', { name: 'bfc52bc48f1c' });
+    await user.click(report);
+    return { more, report };
+  }
+
+  it('D06/W5 a witness report (its check runs no command) reads as its reportText in Markdown, the body folded; B16 the report’s name hovers its whole digest', async () => {
+    const body = JSON.stringify({ roundRef: {}, subjectRunRef: {}, reportText: '读了 **3 个**文件' });
+    const { more, report } = await openReport(body, true);
+    expect(report).toHaveAttribute('title', 'sha256:bfc52bc48f1ca2942a14032e95d1b33126a6e0f6274ebcfa0e17d437ebbe5466');
+    expect((await more.findByText('3 个')).tagName).toBe('STRONG');
+    expect(more.getByText('报告原文').closest('details:not([open])')?.querySelector('pre')?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+  });
+
+  it('D11 a report that is not JSON shows its words as they are', async () => {
+    const { more } = await openReport('检查通过\n没有发现问题');
+    expect(await more.findByText('检查通过 没有发现问题')).toHaveClass('prose');
   });
 
   /* catches: a file twice or outside its module, lost workspace numbers, a Task listed per Run, dead 在架构图里看 / task buttons */
@@ -162,7 +198,7 @@ describe('Done page: the five sections', () => {
     await section(user, '用量');
     const table = delivery().getByRole('table', { name: '各角色用量' });
     expect(within(table).getAllByRole('row').map((r) => r.textContent)).toEqual(['角色token', 'builder5,625（不完整）', '合计5,625']);
-    expect(delivery().getByRole('button', { name: /^用量/ })).toHaveTextContent('5625 token');
+    expect(delivery().getByRole('button', { name: /^用量/ })).toHaveTextContent('5,625 token'); // polish.md: big numbers grouped (was 5625)
   });
 });
 

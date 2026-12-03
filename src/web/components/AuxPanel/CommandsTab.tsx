@@ -30,7 +30,7 @@ export function CommandRow({ row, on }: CommandRowProps) {
         {row.error !== '' ? <span className="tx-failed" role="alert">{row.error}</span> : null}
         {row.hasOut ? <button className="btn btn-sm" type="button" onClick={on.toggle} aria-expanded={row.shown}>{row.toggleLabel}</button> : null}
       </span>
-      <span className="cmd-line">{row.line}</span>
+      <span className="cmd-line" title={row.line}>{row.line}</span>
       <span className="cmd-st"><span className={row.dot} aria-hidden="true" />{row.word}</span>
       {row.shown ? <div className="cmd-out">{row.out}</div> : null}
       {row.kept ? <span className="cmd-kept">{row.keptText}</span> : null}

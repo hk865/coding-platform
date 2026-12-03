@@ -8,7 +8,7 @@
 import { NOT_CONNECTED_TEXT } from '../view-model/not-connected.js';
 import type { ArchRepoModel } from '../view-model/arch-overview.js';
 import { cycleText, levelEdges, repoFromData, type ArchNode, type ArchRepo, type LevelEdge, type LevelEdges } from './arch-repo.js';
-import { fmtCount } from './time.js';
+import { fmtCount } from '../view-model/text.js';
 
 export type SpecRow = { ids: string[]; box: string | null; chain?: boolean; base?: boolean; band?: boolean; grid?: boolean };
 export type NodeSize = { w: number; h: number; rows: number; more: boolean };
@@ -390,8 +390,10 @@ export function graphLayout(R: ArchRepo, E: LevelEdges, L: ArchNode, view: 'sem'
   if (isSys) {
     const by = (g: string) => kids.filter((k) => k.group === g).map((k) => k.id);
     const outer = ['src/ui', 'src/app', 'src/composition'].filter((id) => ids.indexOf(id) >= 0);
+    /* a row is only for a group the project has: an empty row has no height (most projects have no 业务 module) */
     if (outer.length) spec.push({ ids: outer, box: GROUP_NAMES['outer']!, chain: true });
-    spec.push({ ids: by('business'), box: GROUP_NAMES['business']! });
+    const business = by('business');
+    if (business.length) spec.push({ ids: business, box: GROUP_NAMES['business']! });
     const core = by('core');
     const lp = lpLayers(core, real.filter((e) => core.indexOf(e.from) >= 0 && core.indexOf(e.to) >= 0));
     layerRows(core, lp).forEach((r) => spec.push({ ids: r, box: GROUP_NAMES['core']! }));
@@ -430,8 +432,9 @@ export function graphLayout(R: ArchRepo, E: LevelEdges, L: ArchNode, view: 'sem'
   const deflt = (dir ? back : []).concat(dense ? skeleton : fwd);
   const size: Record<string, NodeSize> = {}; ids.forEach((id) => { size[id] = nodeSize(nodeOf(id), dense && !spec[rowOf[id]!]!.band); });
   const pos = placeX(spec, size, E.list.filter((e) => e.kind !== 'none'));
-  let minX = Infinity; let maxX = -Infinity;
-  Object.keys(pos).forEach((id) => { minX = Math.min(minX, pos[id]!.x); maxX = Math.max(maxX, pos[id]!.x + pos[id]!.w); });
+  /* a project without modules (an adopted catalog that lists none) is the empty stage */
+  const placed = Object.values(pos);
+  let minX = placed.length ? Math.min(...placed.map((p) => p.x)) : 0; let maxX = placed.length ? Math.max(...placed.map((p) => p.x + p.w)) : 0;
   /* a box carries its name in a 64px column on its left, so it needs little room above its first row */
   const MINW = 1040; const MARG = 24; const LBL = spec.some((r) => r.box) ? 64 : 0;
   const ox = Math.round(Math.max(MARG + 28 + LBL, (MINW - (maxX - minX)) / 2) - minX);

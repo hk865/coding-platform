@@ -2,8 +2,10 @@ import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import type { CoreScope } from '../../../contracts/host-http.js';
 import type { RunRef } from '../../../contracts/dispatch.js';
 import type { MainRunStepStop, MainRunSteps } from '../../view-model/main.js';
+import { AgentProse } from '../Conversation/index.js';
 import { Icon } from '../Icon/index.js';
 import { RunBlock, densityFlags, useRunSteps, type Density } from '../RunBlock/index.js';
+import { TextParts } from '../Text/index.js';
 import { runHeadOf, type RecordItem } from './line-view.js';
 
 /**
@@ -91,15 +93,16 @@ export function LineRecord({ banner, items, notes, top, ...run }: LineRecordProp
             case 'run': return <LineRun key={item.key} item={item} run={run} />;
             case 'row':
               return (
-                <div className="lv-row" key={item.key}>
+                <div className="lv-row" key={item.key} title={item.title}>
                   <Icon name={ROW_ICON[item.ic]} size="sm" />
-                  <span className="lv-rt">{item.head}
+                  <span className="lv-rt">{item.parts?.length ? <TextParts parts={item.parts} /> : item.head}
                     {item.word ? <><span className="lv-dot" aria-hidden="true">·</span><span className={item.wordCls}>{item.word}</span></> : null}
                     {item.wake ? <><span className="lv-dot" aria-hidden="true">·</span><span className="lv-w tx-plain">{item.wake}</span></> : null}
                   </span>
                   <span className="t">{item.time}</span>
                 </div>
               );
+            case 'say': return <div className="lv-msg" key={item.key}><AgentProse text={item.text} from={item.from} time={item.t} /></div>;
             case 'act':
               return (
                 <div className="lv-msg" key={item.key}>
@@ -117,7 +120,7 @@ export function LineRecord({ banner, items, notes, top, ...run }: LineRecordProp
                     </span>
                     <p className="pnote">{item.note}</p>
                   </div>
-                  {item.reply ? <div className="msg-agent"><p className="prose">{item.reply}</p></div> : null}
+                  {item.reply ? <AgentProse text={item.reply} /> : null}
                 </div>
               );
           }

@@ -4,8 +4,9 @@ export {
 } from './AppShell.js';
 export {
   FONT_SIZES, uiScale, useCentreOff, useDensity, useFontSize, usePaneFolds, usePaneLayout, usePaneSplits, useRootFontSize, useTheme, useUiScale,
-  type FontSize, type RailMode, type Theme,
+  useWidth, type FontSize, type RailMode, type Theme,
 } from './prefs.js';
+export { SplitHandle } from './SplitHandle.js';
 export {
   DEFAULT_SPLITS, PANE_LAYOUTS, PANE_MIN, PANE_MIN_H, PANE_TOP_RIGHT, cellsOf, homeSlotOf, paneCellOf, paneGridOf, paneHandlesOf,
   paneShareOf, shownPanesOf, splitBoundsOf, type PaneLayout,

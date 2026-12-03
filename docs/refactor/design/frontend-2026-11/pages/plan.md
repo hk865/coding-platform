@@ -1,6 +1,6 @@
 # 计划页（plan）：方案选择与迭代
 
-规格和落地（11-30 起草、12-01 按代码更新，lead 裁定见 README）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q6：右栏任务详情和架构详情里的“在对话里问”。旧页数据模式下点了没效果，新页没画；要不要接成“引用这个节点”发给秘书。
@@ -13,11 +13,11 @@
 
 | 文件 | 管什么 |
 |---|---|
-| `PlanPage.tsx` | 路由页。读地址（没带 `goal` 时用读到的补上，replace）；页内状态（对话/轨迹、显示档、展开的块、草稿和引用、卡位、停止失败、右栏地图的选中）；外框里放左栏、中栏 `PlanCentre`（页头、对话或轨迹、底部的目标栏 + 决定卡 + 输入框，或线视图）、右栏 `PlanPanel`。采用遇到“正在停下受影响的工作”时按目标记在页内，受影响的任务停了就用新请求号再采用一次；离开本页不续等。采用成功后候选关闭，那一版画成只读“已采用”卡。 |
+| `PlanPage.tsx` | 路由页。读地址（没带 `goal` 时用读到的补上，replace）；页内状态（对话/轨迹、显示档、展开的块、草稿和引用、卡位、停止失败、右栏地图的选中）；外框里放左栏、中栏 `PlanCentre`（页头、对话或轨迹、底部的目标栏 + 决定卡 + 输入框，或线视图）、右栏 `PlanPanel`。采用遇到“正在停下受影响的工作”时按目标记在页内，受影响的任务停了就用新请求号再采用一次；离开本页不续等。采用成功后候选关闭，那一版画成只读“已采用”卡。决定 121-178：页头的目标名是短标题，用 `InlineText` 画，放不下时只有它缩；中栏窄于 32rem 时对话 / 轨迹和显示档收进“…”。底部放在共用的停靠区 `Dock` 里，决定卡开着时限高。 |
 | `queries.ts` | `usePlanRead`（和 `goalRefOf`）：导航读、`main/read` 第 1 页、卡队列（`decisions/queue` 翻到底，加卡上别的目标的 `tasks/query`）、最新一轮方案的候选和候选卡、`plans/versions`；轨迹页签开着才读 `sessions/history`。互不依赖的并行；转换用 view-model 的 `adaptMain` + `adaptPlan`。 |
 | `actions.ts` | `usePlanWrites`：确认目标卡、选方案、采用、问秘书、在对话里改方案、停止查询型命令。失败抛 `PlanWriteError`（`keep`：采用撞上 busy 时这句留到下一次采用或发送）。卡的答复和问秘书用 `DecisionCard` 的写 hook。 |
-| `PlanThread.tsx` | 对话列：你的话、回答、每一轮的 Run 块（自己读步骤，活的开着时 5 秒重读）、首读失败的一行和重试；版本行、计划通知、缺项行（“让秘书补检查”预填输入框）；轨迹页签的原始记录表。 |
-| `PlanCards.tsx` | 冲突卡、目标卡（自治档菜单只有草稿那一档能点）、方案卡（这一版改了什么、选项、任务/检查、在对话里修改、采用方案 X）。 |
+| `PlanThread.tsx` | 对话列：你的话、回答（`AgentProse`：按 Markdown 画，计划回答给摘要和候选任务，原文折起）、平台内部的轮次（路由轮、被并进的追问，各是一条系统行，和主对话同一份 `conversationOf`）、每一轮的 Run 块（自己读步骤，活的开着时 5 秒重读）、首读失败的一行和重试；版本行、计划通知、缺项行（“让秘书补检查”预填输入框）；轨迹页签的原始记录表。 |
+| `PlanCards.tsx` | 冲突卡、目标卡（自治档菜单只有草稿那一档能点）、方案卡（这一版改了什么、选项、任务/检查、在对话里修改、采用方案 X）。方案说明按 Markdown 画；选中方案的事实用决定卡的 `FactValue`（任务书文件名在卡里换行，“会装上的检查”命令用 `Code`）。 |
 | `PlanMap.tsx` | 右栏两张图：任务图是“目标 → 阶段 → 梳子上的任务”，放不下时可拖；架构图分当前工作 / 全部，冲突卡点亮两个目标都要改的文件。悬停卡、节点详情（树上先画，任务的详情用共用的 `readNodeDetail` 读，读到后换成读到的）、节点页签、本页的工具行和图例。 |
 | `plan.css` | 旧板 `<style>` 里本页独有的规则，前缀 `:where([data-page="plan"])`。 |
 | `README.md` | 本目录说明。 |
@@ -34,15 +34,15 @@ flowchart TB
   Shell --> Panel["PlanPanel 右栏：收起时不挂"]
   Centre --> Conn["ConnectionNote"]
   Centre --> LV["LineViewContainer：开着线时"]
-  Centre --> Head["CenterHead：目标名、秘书、自治档"]
-  Head --> HeadParts["ConvTabs、DensityMenu、PanelToggle"]
+  Centre --> Head["CenterHead：目标名（InlineText）、秘书、自治档"]
+  Head --> HeadParts["ConvTabs、DensityMenu（窄时“…”）、PanelToggle"]
   Centre --> Thread["PlanThread 对话"]
   Thread --> Conv["UserBubble、AgentProse、SysLine"]
   Thread --> Runs["ThreadRun：RunSteps、useRunSteps"]
   Thread --> Cards["PlanCards：冲突卡、目标卡、方案卡"]
   Cards --> AM["AutonomyMenu"]
   Centre --> Trace["轨迹原始记录表"]
-  Centre --> Dock["底部"]
+  Centre --> Dock["底部：Dock 停靠区"]
   Dock --> GoalBar["GoalBarContainer"]
   Dock --> DCard["DecisionDock → DecisionCard"]
   Dock --> Comp["Composer"]
@@ -61,7 +61,7 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`AppShell`（split，`usePanel`）、`RailContainer`、`useNav`、`CenterHead`、`ConvTabs`、`DensityMenu`、`PanelToggle`、`GoalBarContainer`（`onCardChange`：确认卡开着时收起输入框）、`DecisionCard` 和 `useAnswerCard`、`useAskCard`、`Composer`、`SysLine`、`UserBubble`、`AgentProse`、`useStickToBottom`、`RunSteps`、`useRunSteps`、`densityFlags`、`LineViewContainer`、`AuxPanelContainer` / `useAuxState`、`MapThumb` / `usePanZoom`、`HoverCard`、`NodeDetail` / `readNodeDetail`、`FullPageLink`、`AutonomyMenu`（展示组件）、`ConnectionNote`、`PageLoading`、`Icon`。
+`AppShell`（split，`usePanel`）、`RailContainer`、`useNav`、`CenterHead`（`titleNode`、`secondary`、`more`）、`ConvTabs` / `convMoreGroup`、`DensityMenu` / `densityMoreGroup`、`PanelToggle`、`Dock`、`GoalBarContainer`（`onCardChange`：确认卡开着时收起输入框）、`DecisionCard` 和 `useAnswerCard`、`useAskCard`、`FactValue`、`Composer`、`SysLine`、`UserBubble`、`AgentProse`、`useStickToBottom`、`InlineText`、`Markdown`、`RunSteps`、`useRunSteps`、`densityFlags`、`LineViewContainer`、`AuxPanelContainer` / `useAuxState`、`MapThumb` / `usePanZoom`、`HoverCard`、`NodeDetail` / `readNodeDetail`、`FullPageLink`、`AutonomyMenu`（展示组件）、`ConnectionNote`、`PageLoading`、`Icon`。
 
 ### 0.5 和旧页有意不同的地方
 
@@ -145,10 +145,12 @@ flowchart TB
 ## 6. 交互细节
 
 - **Esc**：目标取消确认卡、重新入队对话框、线视图取消确认卡里按 Esc = “不取消 / 不复制”，焦点回到打开它的按钮；卡一打开，焦点落在“不取消 / 不复制”；没有焦点陷阱（共用 `ConfirmCard`）。
-- **回车**：输入框回车不发送（裁定 16）。
+- **回车**：输入框回车不发送（裁定 16）。决定 121-178 重开：第 5 包加 Ctrl/⌘+Enter 发送，中文输入法组字时不触发，还没做。
 - **焦点**：“让秘书补检查”后焦点进输入框。
 - **悬停**：左栏线行出悬停卡（靠下的几行卡向上弹）；右栏树节点出悬停卡；方案卡里任务名和“这一版改了什么”的行悬停时点亮右栏任务图里那个任务；线视图控制按钮和两种发法悬停出说明卡。
 - **拖动分隔**：共用外框（左栏 180–360px，右栏至少 360px、中栏至少留 360px）。
+- **停靠区**：底部的决定卡开着时停靠区限高，卡头和按钮留在屏上，只有卡的正文滚；横分隔可拖高，拖过的高度记在本机（决定 121-178 规则 3）。
+- **窄中栏**：页头只缩目标名；中栏窄于 33.75rem、28.75rem 时浅字依次不画，窄于 32rem 时对话 / 轨迹和显示档收进“…”（决定 121-178）。
 - **右栏树**：右键开节点页签；放不下的树可拖动、滚轮平移，“回到起点”复位。
 - **滚动**：开页滚到底；人在底部时新消息跟着滚（裁定 16）。
 - **定时器**：展开的活 Run 块只重读它自己的步骤，5 秒一次（裁定 7）。
@@ -188,11 +190,13 @@ flowchart TB
 - **方案卡和采用**：方案卡数出方案，活候选写这一版改了什么和它的检查（PA-30/32）；选第二个方案对那一轮发 `requests/select-idea`（PA-31）；“采用方案”只钉目标版本，遇到“正在停下受影响的工作”等受影响的任务停了，用新请求号再采用（PA-33、③）；采用撞版本显示那句、不加版本行（P09-3）；过期的候选写原因、“采用”不发（②、RD-8）；“在对话里修改”以候选为卡再问产生它的那一轮（PA-34）；末尾依次是版本行、不带机器前缀的偏差通知、缺项行（⑤、E3N-CU6）；“让秘书补检查”预填空输入框、光标进去、不发（121-171）。
 - **底部和右栏**：目标栏的“需要你决定”打开本目标的第一张卡，“稍后处理”让输入框回来（PA-50）；没有轮次的卡上“问秘书”在卡的目标上发新请求（PA-53）；任务图把采用的计划挂在目标下，改动行和地图行打开那个任务（E3P-8 ①③）；隐藏右栏后地图不再读（E3P-8 ①）；没有采纳的架构时“当前工作”写旧页那句（lead 12-01）。
 
+- **决定 121-178 加的**：计划回答画成摘要、方案说明按 Markdown 画、路由轮和被并进的追问各是一条系统行（`text-render.test.tsx`）；页头写短标题、标题里的行内代码画成代码（`text-spread.test.tsx`）；“…”里的对话 / 轨迹做原页签的事（`head-more.test.tsx`）；用量和偏差的 token 分位（⑤，2,100,000）；任务书文件名在卡里换行、计划页对话不横向滚（`tests/e2e/shrink.e2e.test.ts`）。
+
 没在本页重测的：目标栏的暂停、继续、取消、重新入队（PA-41/42/43、P04-6，共用目标栏的测试管）；线视图的控制（线视图的测试管）；文件页的引用（G5b-2/3，共用右栏的测试管）。
 
 ## 10. 样式
 
-- 本页 CSS `pages/Plan/plan.css`，前缀 `:where([data-page="plan"])`：目标卡两列网格 `.gc`（64px 键列）；自治菜单 `.menu.at-left`、两行菜单项；方案卡细节 `.pd`、`.pd-ref`、`.xp*`（收起时同一行，展开占一整行）、`.opt-kv`；右栏工具行 `.ptools .pmeta`；左栏工作线计数；容器查询：中栏窄于 540/460px 时依次藏页头副标题。
+- 本页 CSS `pages/Plan/plan.css`，前缀 `:where([data-page="plan"])`：目标卡两列网格 `.gc`（64px 键列）；自治菜单 `.menu.at-left`、两行菜单项；方案卡细节 `.pd`、`.pd-ref`、`.xp*`（收起时同一行，展开占一整行）、`.opt-kv`；右栏工具行 `.ptools .pmeta`；左栏工作线计数。中栏窄于 540/460px 时依次藏页头副标题的两条容器查询，决定 121-178 挪进共用的 `components/CenterHead/center-head.css`，标题先缩的页头（主对话、计划、交付）都照它。
 - 共用的：任务图缩略 `.tp-*` 和勾选 `.dc-check*` 在 `styles/shared.css`；`body` 规则也在那里。
 - 用到的 kit.css：外壳、左栏、页头与显示档菜单、对话、方案卡 `.plan/.opts/.opt/.plan-foot/.plan-line/.plan-delta`、底部、右栏、方格树、缩略图、线视图、状态色。
 

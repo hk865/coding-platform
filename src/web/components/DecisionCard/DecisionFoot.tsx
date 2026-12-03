@@ -7,6 +7,8 @@ export type DecisionAct = {
   off?: boolean | undefined;
   /** Why it is off, or what it does. */
   tip?: string | undefined;
+  /** The button a confirm card it opens gives the focus back to (`useConfirmFocus`'s `openerRef`). */
+  ref?: ((element: HTMLElement | null) => void) | undefined;
 };
 
 export type DecisionFootProps = {
@@ -30,7 +32,7 @@ export function DecisionFoot({ ask, acts = [], primary, step, grouped = false }:
     <Button key={act.label} size="sm" kind="line" busy={act.off} title={act.tip} onClick={act.onClick}>{act.label}</Button>
   ));
   const main = primary ? (
-    <Button size="sm" kind="primary" busy={primary.off} title={primary.tip} onClick={primary.onClick}>{primary.label}</Button>
+    <Button ref={primary.ref} size="sm" kind="primary" busy={primary.off} title={primary.tip} onClick={primary.onClick}>{primary.label}</Button>
   ) : null;
   return (
     <div className="dc-foot">

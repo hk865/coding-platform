@@ -10,7 +10,7 @@ import type { RunActivityUnknownReason } from '../../contracts/run-activity.js';
 import type { RunRef } from '../../contracts/dispatch.js';
 import type { QueryRunRef } from '../../contracts/query-job.js';
 import type { SessionRef } from '../../contracts/core/identity.js';
-import { localShortAt } from './task-map.js';
+import { localClockOf } from './task-map.js';
 
 /** A8: one `executions/running-commands` item, narrowed to what this page reads.
  * The Host computes `elapsedMs` and `overLine`; the page never does. */
@@ -72,10 +72,15 @@ function editMetaOf(lines: { added: number; deleted: number } | null): string {
   return lines === null ? '' : '+' + String(lines.added) + ' −' + String(lines.deleted);
 }
 
+/** 两个时刻之间的整秒（命令步骤和检查报告同一种算法）。 */
+export function secondsBetween(start: string, end: string): number {
+  return Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 1000));
+}
+
 /** 命令用时（秒）；没有结束时间就不写。 */
 function commandSeconds(step: Extract<RunStepV1, { kind: 'command' }>): number | null {
   if (step.endedAt === null) return null;
-  return Math.max(0, Math.round((Date.parse(step.endedAt) - Date.parse(step.startedAt)) / 1000));
+  return secondsBetween(step.startedAt, step.endedAt);
 }
 
 /** 照原型 `通过，41 秒`：退出码 0 且没失败是“通过”，否则写退出码。 */
@@ -159,15 +164,10 @@ export function runStepsHeadOf(summary: RunStepsSummaryV1): string {
     + String(summary.changedFiles.definite) + ' 个文件、运行命令 ' + String(summary.commands) + ' 次' + more;
 }
 
-/** 板上的钟点 `HH:MM`；`localShortAt` 的 `MM-DD HH:mm` 尾段就是它。 */
-function runStepClockOf(iso: string): string {
-  return localShortAt(iso).slice(6);
-}
-
 /** 时间：结束的写 `HH:MM–HH:MM`，在跑的写 `HH:MM 起`。 */
 export function runStepsTimeOf(summary: RunStepsSummaryV1): string {
-  const start = runStepClockOf(summary.startedAt);
-  return summary.live ? start + ' 起' : start + '–' + runStepClockOf(summary.lastAt);
+  const start = localClockOf(summary.startedAt);
+  return summary.live ? start + ' 起' : start + '–' + localClockOf(summary.lastAt);
 }
 
 /** `unknown` 的一句：中文原因词，不印码。 */

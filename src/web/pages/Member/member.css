@@ -20,7 +20,6 @@
 :where([data-page="member"]) .sgh { position: relative; }
 :where([data-page="member"]) .sg-a { border-radius: 0.3125rem; }
 :where([data-page="member"]) .sg-a:hover, :where([data-page="member"]) .sg-a:focus-visible { color: var(--text); }
-:where([data-page="member"]) .sgh .hcard { left: 0.25rem; top: calc(100% + 0.25rem); }
 :where([data-page="member"]) .row.kid { padding-left: 2rem; }
 :where([data-page="member"]) .row.kid .row-lead { color: var(--text-3); }
 

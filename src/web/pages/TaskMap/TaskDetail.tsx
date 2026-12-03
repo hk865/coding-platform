@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { ConfirmCard, type ConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { NodeDetail } from '../../components/NodeDetail/index.js';
+import { TextParts } from '../../components/Text/index.js';
 import type { DetailAct, DetailView } from './detail.js';
 
 export type TaskDetailProps = {
@@ -30,7 +31,8 @@ export function TaskDetail({ det, pins, pinned, moreOpen, mainHref, dispNote, op
   const actsOpen = !det.stopConfirm && !confirm;
   const acts: DetailAct[] = [...det.acts, { key: pinned ? 'unpin' : 'pin', label: pinned ? '取消固定' : '固定', off: false, kind: pinned ? 'unpin' : 'pin' }];
   /* the page's text line is drawn as a `.d-line` after the relation's lines (TaskMap.dc.html:663) */
-  const rel = det.rel.map((g) => ({ k: g.k, files: [], text: null, lines: g.text ? [...g.lines, g.text] : g.lines,
+  const rel = det.rel.map((g) => ({ k: g.k, files: [], text: null,
+    lines: [...g.lines.map((line) => <TextParts parts={line} />), ...(g.text ? [g.text] : [])],
     items: g.items.map((it) => ({ sq: it.sq, name: it.name, onGo: () => on.sel(it.id),
       ...(it.line ? { onOver: () => on.relOver(it.id), onOut: on.relOut } : {}) })) }));
   return (

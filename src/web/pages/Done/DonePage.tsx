@@ -14,10 +14,13 @@ import {
   AuxPanelContainer, useAuxState, type AuxQuotes, type AuxState, type AuxTabContent, type AuxTabKey, type FileQuote,
 } from '../../components/AuxPanel/index.js';
 import { CenterHead } from '../../components/CenterHead/index.js';
+import { InlineText } from '../../components/Text/index.js';
+import { goalNameOf } from '../../view-model/text.js';
 import { Composer } from '../../components/Composer/index.js';
 import { AgentProse, SysLine, UserBubble, useStickToBottom } from '../../components/Conversation/index.js';
 import { DecisionCard } from '../../components/DecisionCard/index.js';
-import { DensityMenu } from '../../components/DensityMenu/index.js';
+import { DensityMenu, densityMoreGroup } from '../../components/DensityMenu/index.js';
+import { Dock } from '../../components/Dock/index.js';
 import { GoalBarContainer } from '../../components/GoalBar/index.js';
 import { PanelToggle } from '../../components/PanelToggle/index.js';
 import { RailContainer } from '../../components/Rail/index.js';
@@ -163,11 +166,14 @@ function DoneCentre({ read, ui, set, report, onReport, aux, patchMap }: CentrePr
   return (
     <>
       <ConnectionNote />
-      <CenterHead title={shown?.objective ?? '交付'}
-        subs={[{ text: '秘书（主对话）' }, ...(data?.autonomy ? [{ text: data.autonomy, title: data.autonomyTip }] : [])]}>
-        <span className="sp"></span>
-        <Tabs label="对话视图" value="chat" options={CHAT_ONLY} onChange={() => undefined} />
-        <DensityMenu value={density} onChange={setDensity} />
+      <CenterHead title={shown ? goalNameOf(shown.objective) : '交付'} titleNode={shown ? <InlineText text={shown.title} /> : undefined}
+        subs={[{ text: '秘书（主对话）' }, ...(data?.autonomy ? [{ text: data.autonomy, title: data.autonomyTip }] : [])]}
+        secondary={<>
+          <span className="sp"></span>
+          <Tabs label="对话视图" value="chat" options={CHAT_ONLY} onChange={() => undefined} />
+          <DensityMenu value={density} onChange={setDensity} />
+        </>}
+        more={[densityMoreGroup(density, setDensity)]}>
         <PanelToggle />
       </CenterHead>
       <div className="thread" ref={stick}>
@@ -183,36 +189,34 @@ function DoneCentre({ read, ui, set, report, onReport, aux, patchMap }: CentrePr
                 text={line.to !== undefined ? <Link className="ref" to={line.to} title={line.tip}>{line.text}</Link> : line.text} />))}
         </div>
       </div>
-      <div className="dock">
-        <div className="dock-col">
-          <GoalBarContainer page="done" goalId={goal} onCardChange={onCardChange}
-            onReport={(lines) => push(...lines.map((line) => ({ goal, kind: 'sys' as const, icon: line.tick, text: line.text })))}
-            view={nav?.selectedDisplay?.phase === 'COMPLETED' ? { to: '#delivery', title: '滚到交付' } : null}
-            decide={nav?.inbox.hasDecide ? { count: nav.inbox.decideText, target: { to: hrefOf('main', { goal }) } } : null} />
-          {cardOpen && !ui.confirmOpen ? (
-            <DecisionCard placement="dock"
-              head={{ square: 'waiting', level: card.level, path: card.path, pos: '', hasNext: false, onNext: () => undefined,
-                locate: { tip: '在任务图里看', onLocate: () => { if (goal !== null) toTask(goal); } }, onClose: () => set({ cardClosed: true }) }}
-              title={card.title} line={card.line} lineClass="dc-line dv-choices"
-              facts={card.hasFacts ? { rows: card.facts, open: ui.facts, onToggle: () => set((was) => ({ facts: !was.facts })) } : null}
-              foot={{
-                ask: { onAsk: () => set({ problem: false, ask: card.askRef }) },
-                acts: card.actions.map((act) => ({ label: act.label, tip: act.tip, off: act.off || (act.key === 'review' && writes.review.busy),
-                  onClick: () => { if (act.off) return; if (act.key === 'review') review(); else set({ problem: true, ask: card.askRef, draft: '' }); } })),
-                primary: { label: card.primary.label, tip: card.primaryTip, off: card.primary.off || writes.ack.busy, onClick: ack },
-              }} />
-          ) : null}
-          {composerOpen ? (
-            <Composer id="composer-input" label={ui.problem ? '说说哪里有问题' : '发给秘书'} draft={ui.draft} onDraft={(draft) => set({ draft })}
-              placeholder={ui.problem ? '说说哪里不对。目标已经完成，秘书会先请你确认一个接续的新目标' : '问秘书，或说出你要做的事'}
-              reference={ui.ask !== null ? { square: 'sq z8 s-waiting', text: (ui.problem ? '有问题' : '引用') + '：' + ui.ask,
-                clearLabel: ui.problem ? '不说了' : '移除引用', onClear: () => set({ problem: false, ask: null }) } : null}
-              quotes={ui.quotes.map((q) => ({ key: q.id, path: q.path, lines: quoteLines(q), snap: q.snap, snip: q.snip === '' ? null : q.snip,
-                onRemove: () => set((was) => ({ quotes: was.quotes.filter((x) => x.id !== q.id) })) }))}
-              notes={note === '' ? [] : [note]} send={{ off: busy || ui.draft.trim() === '', onSend: send }} />
-          ) : null}
-        </div>
-      </div>
+      <Dock limit={cardOpen && !ui.confirmOpen}>
+        <GoalBarContainer page="done" goalId={goal} onCardChange={onCardChange}
+          onReport={(lines) => push(...lines.map((line) => ({ goal, kind: 'sys' as const, icon: line.tick, text: line.text })))}
+          view={nav?.selectedDisplay?.phase === 'COMPLETED' ? { to: '#delivery', title: '滚到交付' } : null}
+          decide={nav?.inbox.hasDecide ? { count: nav.inbox.decideText, target: { to: hrefOf('main', { goal }) } } : null} />
+        {cardOpen && !ui.confirmOpen ? (
+          <DecisionCard placement="dock"
+            head={{ square: 'waiting', level: card.level, path: card.path, pos: '', hasNext: false, onNext: () => undefined,
+              locate: { tip: '在任务图里看', onLocate: () => { if (goal !== null) toTask(goal); } }, onClose: () => set({ cardClosed: true }) }}
+            title={card.title} line={card.line} lineClass="dc-line dv-choices"
+            facts={card.hasFacts ? { rows: card.facts, open: ui.facts, onToggle: () => set((was) => ({ facts: !was.facts })) } : null}
+            foot={{
+              ask: { onAsk: () => set({ problem: false, ask: card.askRef }) },
+              acts: card.actions.map((act) => ({ label: act.label, tip: act.tip, off: act.off || (act.key === 'review' && writes.review.busy),
+                onClick: () => { if (act.off) return; if (act.key === 'review') review(); else set({ problem: true, ask: card.askRef, draft: '' }); } })),
+              primary: { label: card.primary.label, tip: card.primaryTip, off: card.primary.off || writes.ack.busy, onClick: ack },
+            }} />
+        ) : null}
+        {composerOpen ? (
+          <Composer id="composer-input" label={ui.problem ? '说说哪里有问题' : '发给秘书'} draft={ui.draft} onDraft={(draft) => set({ draft })}
+            placeholder={ui.problem ? '说说哪里不对。目标已经完成，秘书会先请你确认一个接续的新目标' : '问秘书，或说出你要做的事'}
+            reference={ui.ask !== null ? { square: 'sq z8 s-waiting', text: (ui.problem ? '有问题' : '引用') + '：' + ui.ask,
+              clearLabel: ui.problem ? '不说了' : '移除引用', onClear: () => set({ problem: false, ask: null }) } : null}
+            quotes={ui.quotes.map((q) => ({ key: q.id, path: q.path, lines: quoteLines(q), snap: q.snap, snip: q.snip === '' ? null : q.snip,
+              onRemove: () => set((was) => ({ quotes: was.quotes.filter((x) => x.id !== q.id) })) }))}
+            notes={note === '' ? [] : [note]} send={{ off: busy || ui.draft.trim() === '', onSend: send }} />
+        ) : null}
+      </Dock>
     </>
   );
 }

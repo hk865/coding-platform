@@ -21,12 +21,13 @@ import { hrefOf } from '../../hrefs.js';
 import { focusOutline, focusTree } from '../../maps/focus-tree.js';
 import { flatOutline } from '../../maps/flat-outline.js';
 import { flatTree } from '../../maps/flat-tree.js';
-import { cardPos, relPath } from '../../maps/positions.js';
+import { relPath } from '../../maps/positions.js';
 import { archRestLine } from '../../maps/rest-line.js';
 import type { MapRow, MapRowOptions, SquareMode } from '../../maps/rows.js';
 import { archSquare, taskSquare } from '../../maps/squares.js';
 import { sqClassOf, STATE_RANK } from '../../maps/state.js';
-import { thumbBar, thumbCardPlace, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
+import { fmtCount as fmt } from '../../view-model/text.js';
+import { thumbBar, thumbCardAt, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
 import { crumbsOf, findUnder, finishTree, isUnder, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import { auxTaskDetailOf } from '../../view-model/aux-panel.js';
 import { catalogArchTree, goalTaskTree, type GoalsArchNode, type GoalsTaskNode } from '../../view-model/goals.js';
@@ -41,7 +42,6 @@ const W: Readonly<Record<string, string>> = {
   empty: '本目标未改动',
 };
 const CW: Readonly<Record<string, string>> = { ...W, waiting: '已暂停', none: '未改动' };
-const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const leaf = (n: MapNode) => n.kids.length === 0;
 type View = 'tree' | 'outline';
 const VIEWS: ReadonlyArray<SegOption<View>> = [{ value: 'tree', label: '树' }, { value: 'outline', label: '大纲' }];
@@ -191,7 +191,7 @@ const fileOf = (path: string, open: DoneMapProps['open']) => ({
 /** The shown Goal's task tree (goal → stages → tasks), shared by both maps. */
 function useTaskTree(nav: NavData) {
   const goal = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
-  const raw = useMemo(() => (goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.objective }, nav.tasks as never)), [goal, nav.tasks]);
+  const raw = useMemo(() => (goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title }, nav.tasks as never)), [goal, nav.tasks]);
   const tree = useMemo(() => (raw === null ? null : finishTree<GoalsTaskNode & MapSource>(raw, 'task')), [raw]);
   return { goal, raw, tree };
 }
@@ -238,11 +238,11 @@ export function DoneTaskMap({ m, patch, nav, scope, open }: DoneMapProps) {
   }
   const hoverN = m.hover !== null ? byId!.get(m.hover) ?? null : null;
   let card = null;
-  if (hoverN !== null && layout.pos.has(hoverN.id)) {
-    const place = thumbCardPlace(layout, hoverN.id, at, vp.h) ?? { ...cardPos(layout.pos.get(hoverN.id)!, layout.height), hint: null };
+  const place = hoverN === null ? null : thumbCardAt(layout, hoverN.id, at);
+  if (hoverN !== null && place !== null) {
     const isTask = hoverN.kind === 'task';
     card = (
-      <HoverCard name={hoverN.name} placement={{ kind: 'map', x: place.x, top: place.top, bottom: place.bottom }}
+      <HoverCard name={hoverN.name} placement={{ kind: 'map', box: place.box, side: 'below', within: '.pane' }}
         lead={'sq z10 ' + (isTask ? sqClassOf(hoverN.st) : hoverN.kind === 'goal' ? 's-' + goalSt : sqOf(hoverN, 'collapsed'))}
         state={isTask ? { word: W[hoverN.st] ?? '', tx: 'tx-' + hoverN.st, tail: hoverN.why ? '：' + hoverN.why : '' }
           : { word: hoverN.kind === 'goal' ? nav.selectedDisplay?.word ?? '' : countLine(hoverN, 'task'), tx: hoverN.kind === 'goal' ? 'tx-' + goalSt : 'tx-plain',
@@ -415,10 +415,10 @@ export function DoneArchMap({ m, patch, nav, scope, archChanged, open }: DoneMap
   const at = thumbOffset(layout, null, sel, { w: 448, h: 760 });
   const hoverN = m.hover !== null ? byId!.get(m.hover) ?? null : null;
   let card = null;
-  if (hoverN !== null && layout.pos.has(hoverN.id)) {
-    const place = cardPos(layout.pos.get(hoverN.id)!, flat.height);
+  const place = hoverN === null ? null : thumbCardAt(layout, hoverN.id, at);
+  if (hoverN !== null && place !== null) {
     card = (
-      <HoverCard name={hoverN.name} placement={{ kind: 'map', x: place.x, top: place.top, bottom: place.bottom }}
+      <HoverCard name={hoverN.name} placement={{ kind: 'map', box: place.box, side: 'below', within: '.pane' }}
         lead={'sq z10 ' + (leaf(hoverN) ? sqClassOf(hoverN.st) : 's-' + hoverN.worstAll)}
         state={leaf(hoverN) ? { word: W[hoverN.st] ?? '', tx: 'tx-' + hoverN.st, tail: '' } : { word: countLine(hoverN, 'arch'), tx: 'tx-plain', tail: '' }}
         rows={[...(hoverN.parent !== null ? [{ k: '归属', v: shortPath(tree, hoverN) }] : []),

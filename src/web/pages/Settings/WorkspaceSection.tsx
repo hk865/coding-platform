@@ -3,6 +3,7 @@
  * inline 撤回 and the 已撤回 fold. Writes `workspaces/access` and `checks/withdraw` (spec §4).
  */
 import { useState } from 'react';
+import { Code } from '../../components/Text/index.js';
 import type { SettingsWorkspaceRow } from '../../view-model/settings.js';
 import { useSettingWrite } from './actions.js';
 import { BlockHead, Fold, Notes, RowPending, Section } from './parts.js';
@@ -84,7 +85,8 @@ function ChecksBlock({ rows, editor }: { rows: readonly SettingsWorkspaceRow[]; 
                   <div className="rl rl-check" data-check={check.checkId} data-source={check.source} key={check.checkId}>
                     <div className="rl-top">
                       <div className="rl-main">
-                        <span className="rl-name">{check.command}</span>
+                        <span className="rl-name">{check.checkId}</span>
+                        <Code text={check.command} />
                         <span className="rl-sub">{check.tasksText} · {check.sourceText}</span>
                         <span className="rl-sub">{state.error}<RowPending state={state} onRetry={() => send(check.checkId, state.pending)} /></span>
                       </div>

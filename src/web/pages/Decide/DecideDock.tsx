@@ -4,10 +4,11 @@ import type { WriteResult } from '../../api/hooks.js';
 import { usePanel } from '../../components/AppShell/index.js';
 import { Composer } from '../../components/Composer/index.js';
 import {
-  DecisionCard, useAnswerCard, useAskCard, useAttestCard, useCandidateWrite, useMarkSeen, useRecoverKnowledge, useSaveRule,
+  DecisionCard, useAnswerCard, useAskCard, useAttestCard, useCandidateWrite, useRecoverKnowledge, useSaveRule,
   type AnswerPending, type DecisionAct, type DecisionCardProps,
 } from '../../components/DecisionCard/index.js';
 import type { StateKey } from '../../components/StateSquare/index.js';
+import { TextParts } from '../../components/Text/index.js';
 import type { DecideAct, DecideData, DecideRow } from '../../view-model/decide.js';
 import { CONTINUE_TEXT, useStepWrites } from './actions.js';
 import { CardStep } from './CardStep.js';
@@ -28,7 +29,6 @@ export type DockProps = {
   list: readonly DecideRow[];
   cur: DecideRow | null;
   tab: 'open' | 'done';
-  filtered: boolean;
   store: UiStore;
   ordOf(goalId: string | null): string;
   nameOf(goalId: string | null): string;
@@ -59,7 +59,6 @@ export function DecideDock(props: DockProps) {
   const showMap = (tab: 'task' | 'arch', patch: Partial<MapUi>) => { panel.show(); props.showMap(tab, patch); };
   const answer = useAnswerCard();
   const candidate = useCandidateWrite();
-  const seen = useMarkSeen();
   const ask = useAskCard();
   const saveRule = useSaveRule();
   const attest = useAttestCard();
@@ -148,27 +147,21 @@ export function DecideDock(props: DockProps) {
   const stepOpen = ui.step !== null && ui.step.for === cur.key ? ui.step : null;
   const setForm = (patch: Partial<StepForm>) => set((u) => (u.step === null ? {} : { step: { ...u.step, form: { ...u.step.form, ...patch } } }));
   const noticeRows = cur.card === null ? data.noticeFacts[cur.key] ?? [] : [];
-  const recoverable = noticeRows.filter((fact) => fact.recover !== undefined).length;
 
   let card: Omit<DecisionCardProps, 'placement'>;
   let stepActs: ReadonlyArray<DecideAct | null> = [];
   const view = cur.view;
   if (cur.card === null || view === null) {
-    /* 请知悉: its own 详情 (X9 rows with 恢复) and 标为已读; with a Goal filter the notice's page token is not the
-       workspace's, and the board drew 标为已读 greyed as 还没接通 — not drawn (ruling 9). */
+    /* 请知悉: its own 详情 (X9 rows with 恢复). A notice is marked read only with the others shown, by 全部标为已读 on
+       the 请知悉 head (polish 121-178: the Host marks up to a position, never one notice). */
     card = {
-      head: { ...head, path: nameOf(cur.goalId) }, title: cur.label, line: cur.sub,
+      head: { ...head, path: nameOf(cur.goalId) }, title: cur.parts === undefined ? cur.label : <TextParts parts={cur.parts} />, line: cur.sub,
       facts: noticeRows.length > 0 ? {
         rows: noticeRows, open: ui.facts, onToggle: () => set((u) => ({ facts: !u.facts })),
         onRecover: (item) => openStep('recover', {}, { itemNo: item.itemNo, path: item.path, source: item.source }),
       } : null,
       failed: failText || null,
-      foot: { ask: { onAsk: () => openAsk('') },
-        primary: props.filtered ? null : { label: '标为已读', onClick: () => {
-          if (recoverable > 0) { openStep('seen', {}); return; }
-          set({ facts: false });
-          void cardRun(cur.key, () => seenRun(cur));
-        } } },
+      foot: { ask: { onAsk: () => openAsk('') }, primary: null },
     };
   } else {
     const retry = ui.retry !== null && ui.retry.cardKey === cur.key ? ui.retry : null;
@@ -233,8 +226,7 @@ export function DecideDock(props: DockProps) {
           note: act.wordsField === 'note' ? text : null, rework: taskRework(data, cur) }), true);
       } else if (act.key === 'defer' || act.key === 'cancel' || act.key === 'restore') {
         void cardRun(cur.key, () => dispositionRun(act.key as 'defer', ''));
-      } else if (act.key === 'seen') void cardRun(cur.key, () => seenRun(cur));
-      else if (act.key === 'withdraw') void cardRun(cur.key, () => step.withdraw.run({ scope, view, note: null, rework: taskRework(data, cur) }));
+      } else if (act.key === 'withdraw') void cardRun(cur.key, () => step.withdraw.run({ scope, view, note: null, rework: taskRework(data, cur) }));
     };
     const taskRef = view.taskRef;
     const conflictFiles = (view.facts.find((fact) => fact.k === '重叠文件')?.files ?? []).map((file) => file.path);
@@ -286,23 +278,19 @@ export function DecideDock(props: DockProps) {
     };
   }
 
-  function seenRun(row: DecideRow) {
-    return seen.run({ scope, displayToken: row.noticeWindow?.displayToken ?? null, seenThrough: row.noticeWindow?.seenThrough ?? null,
-      workspaceRevision: data.workspaceRevision });
-  }
   function dispositionRun(key: 'defer' | 'cancel' | 'restore', note: string) {
     const goalId = cur!.view?.taskRef?.goalId ?? '';
     return step.disposition.run({ scope, card: cur!.card!, plan: data.plans[goalId], goalRevision: goalRevisionOf(data, goalId),
       disposition: key === 'defer' ? 'deferred' : key === 'cancel' ? 'cancelled' : 'active', note });
   }
 
-  /* The one step block both branches share: the card's own step act, or the notice's 恢复 / 标为已读. */
+  /* The one step block both branches share: the card's own step act, or the notice's 恢复. */
   if (stepOpen !== null) {
     const key = stepOpen.key;
-    const act = key === 'recover' || key === 'seen' ? null : stepActs.find((entry) => entry !== null && entry.step === key) ?? null;
-    if (act !== null || key === 'recover' || key === 'seen') {
+    const act = key === 'recover' ? null : stepActs.find((entry) => entry !== null && entry.step === key) ?? null;
+    if (act !== null || key === 'recover') {
       const form = stepOpen.form;
-      const stepView = stepViewOf(key, view, form, { recover: stepOpen.recover, recoverable, hasWords: (edit.note ?? '').trim() !== '',
+      const stepView = stepViewOf(key, view, form, { recover: stepOpen.recover, hasWords: (edit.note ?? '').trim() !== '',
         wordsAsReason: act?.wordsField === 'reason' });
       const sameStep = () => ref.current.step?.for === cur.key && ref.current.step.key === key;
       const go = async () => {
@@ -319,7 +307,7 @@ export function DecideDock(props: DockProps) {
         if (key === 'saveRule') { if (sameStep()) set({ step: null, facts: false }); return; }
         if (key === 'recover') { set({ step: null, facts: false }); return; }
         if (view?.noteBox) set((u) => withoutEdit(u, cur.key));
-        if (sameStep() || key === 'seen') set({ step: null, facts: false, cardClosed: true });
+        if (sameStep()) set({ step: null, facts: false, cardClosed: true });
       };
       /* 不用 / × of the rule offer: an offer opened by an approval goes back to 待处理, else to the next card. */
       const dismiss = () => {
@@ -348,7 +336,6 @@ export function DecideDock(props: DockProps) {
     const rework = taskRework(data, row);
     if (key === 'saveRule') return saveRule.run({ scope, card: row.card!, ruleScope: form.ruleScope ?? 'goal' });
     if (key === 'recover') return ui.step?.recover ? recover.run({ scope, noticeKey: row.key, itemNo: ui.step.recover.itemNo }) : { ok: true, value: null };
-    if (key === 'seen') return seenRun(row);
     if (v === null) return { ok: true, value: null };
     if (key === 'requeue') {
       return step.requeue.run({ scope, card: row.card!, reason: form.reason ?? '', note: form.note ?? '', rework,

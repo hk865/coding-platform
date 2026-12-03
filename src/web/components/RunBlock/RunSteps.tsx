@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import type { MainRunStepStop, MainRunSteps } from '../../view-model/main.js';
 import { Icon, type IconName } from '../Icon/index.js';
+import { Markdown } from '../Text/index.js';
 import { densityFlags, stepRowsOf, type Density } from './run-steps.js';
 
 const STEP_ICON: Record<MainRunSteps['steps'][number]['ic'], IconName> = {
@@ -39,7 +40,7 @@ export function RunSteps({ steps, live, density, stopFailures = {}, onOpenPath, 
               onClick={(event: MouseEvent<HTMLButtonElement>) => { if (row.stop) onStop(row.stop, row.failKey, event.currentTarget); }}>停止</button>
           ) : null}
           {row.stopFail ? <> <span className="tx-failed">{row.stopFail}</span></> : null}
-          {row.detail ? <div className={row.detCls}>{row.detail}</div> : null}
+          {row.detail ? <div className={row.detCls}>{row.prose ? <Markdown text={row.detail} className="" /> : row.detail}</div> : null}
         </div>
       ))}
     </>

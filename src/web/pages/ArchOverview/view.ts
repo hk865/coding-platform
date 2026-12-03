@@ -7,14 +7,16 @@
 import type { ArchMap, GraphLayout, FilesLayout } from '../../maps/arch-layout.js';
 import { arcPath } from '../../maps/arch-layout.js';
 import { WG, filesUnder, isCode, type ArchNode, type LevelEdge } from '../../maps/arch-repo.js';
-import { fmtCount as fmt } from '../../maps/time.js';
+import type { CardBox } from '../../maps/positions.js';
+import { fmtCount as fmt } from '../../view-model/text.js';
 import {
   archSq, changeText, countLine, crumbsOf, edgeCard, edgeDetail, edgeName, edgeWord, folderDetail, nodeCard, nodeCount, nodeDetail,
   nodeRefs, nt, sqAt, tip, type ArchUi, type Card, type Ctx, type DetailView, type Nav,
 } from './facts.js';
 import { semanticLayer, semCardOf, semDot, semWorstDot, type SemHooks, type SemLayer } from './semantic.js';
 
-export type Placed = Card & { x: number; top: string; bottom: string };
+/** A card and where it anchors: the hovered thing's box on the stage, the card under it or beside it (`HoverCard`). */
+export type Placed = Card & { box: CardBox; side: 'below' | 'beside' };
 export type CellView = { id: string; cls: string; sq: string; tip: string; pick(): void; hover(): void };
 export type NodeView = {
   id: string; cls: string; x: number; y: number; w: number; h: number; sq: string; name: string; cnt: string; on: boolean;
@@ -102,10 +104,7 @@ export function buildView(c: Ctx, s: ArchUi, h: ViewHooks): ArchView {
     const TX = 132; const TY = 24;
     files = { x: TX, y: TY, w: 600, cls: 'tree g-outline' + (ctx.sel || ctx.hasHits || work ? ' focus' : ''), rows: fr.rows, arcs: fr.arcs };
     stage = { w: 1040, h: TY + fr.height + 40 };
-    const below = (rowTop: number, hh: number, x: number) => {
-      const y = TY + rowTop + hh + 6; const up = y + 200 > stage.h && rowTop > 200;
-      return { x: TX + x, top: up ? 'auto' : y + 'px', bottom: up ? 'calc(100% - ' + (TY + rowTop - 6) + 'px)' : 'auto' };
-    };
+    const below = (rowTop: number, hh: number, x: number) => ({ box: { x: TX + x, y: TY + rowTop, w: 16, h: hh }, side: 'below' as const });
     if (s.hover === lid) card = { ...nodeCard(c, lid, s.asel === lid ? '再点一次取消选中' : '点一下看这一组的详情'), ...below(0, 34, 0) };
     else if (s.hover && fr.top[s.hover] !== undefined) {
       const f = byId[s.hover]!;
@@ -237,12 +236,8 @@ function graphView(c: Ctx, s: ArchUi, h: ViewHooks, a: GraphArgs): { graph: Grap
   const head = { x: lay.head.x, y: lay.head.y, cls: 'ov-top' + (s.asel === lid ? ' is-sel' : ''), sq: 'sq z14 ' + archSq(L),
     name: L.name + (view === 'dir' ? '（按文件夹观测）' : ''), cnt: lid === 'SYS' ? fmt(L.leaves) + ' 个文件 · ' + changeText(c, L, false) : nodeCount(c, L),
     on: s.asel === lid, pick: () => set({ asel: s.asel === lid ? null : lid, hover: null, hoverE: null }), hover: () => set({ hover: lid }) };
-  /* hover card: beside the hovered element, flipped to the left near the right edge, never over it */
-  const beside = (x: number, y: number, w: number, hh: number) => {
-    let cx = x + w + 8; if (cx + 272 > lay.w - 8 || x + w / 2 > lay.w * 0.62) cx = x - 8 - 272;
-    const low = y + 230 > lay.h;
-    return { x: Math.max(4, Math.round(cx)), top: low ? 'auto' : Math.max(4, Math.round(y)) + 'px', bottom: low ? 'calc(100% - ' + Math.round(y + hh) + 'px)' : 'auto' };
-  };
+  /* hover card: beside the hovered element, never over it (`HoverCard` turns it to the side with room) */
+  const beside = (x: number, y: number, w: number, hh: number) => ({ box: { x, y, w, h: hh }, side: 'beside' as const });
   const hint = (id: string) => (s.asel === id ? '再点一次取消选中' : nodeOf(id).kind === 'folder' ? '点一下看这个目录的引用和循环' : lay.dense ? '点一下保留它的连线和详情' : '点一下看详情')
     + (nodeOf(id).kind === 'folder' ? ' · 点小格子回到语义分组' : nodeOf(id).kids.length ? ' · 点分支上的小格子进入下一层' : '');
   const extraRows = (id: string) => {
@@ -264,7 +259,7 @@ function graphView(c: Ctx, s: ArchUi, h: ViewHooks, a: GraphArgs): { graph: Grap
     const l = allLabels[s.hoverE]!;
     card = { ...edgeCard(c, E.byId[s.hoverE]!), ...beside(l.x, l.y - 4, l.w, 20) };
   } else if (s.hover === lid) {
-    card = { ...nodeCard(c, lid, s.asel === lid ? '再点一次取消选中' : '点一下看这一层的详情'), x: lay.head.x, top: (lay.head.y + 34) + 'px', bottom: 'auto' };
+    card = { ...nodeCard(c, lid, s.asel === lid ? '再点一次取消选中' : '点一下看这一层的详情'), box: { x: lay.head.x, y: lay.head.y, w: 16, h: 34 }, side: 'below' };
   } else if (s.hover && lay.pos[s.hover]) {
     const p = lay.pos[s.hover]!;
     card = { ...nodeCard(c, s.hover, hint(s.hover), extraRows(s.hover)), ...beside(p.x, p.y, p.w, lay.size[s.hover]!.h) };

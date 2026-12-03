@@ -152,7 +152,7 @@ export function ArchCanvas({ view: v, blank, explore, commits, onView, unhover, 
         {v?.graph ? <Graph g={v.graph} unhover={unhover} unhoverE={unhoverE} /> : null}
         {v?.files ? <Files f={v.files} unhover={unhover} /> : null}
         {card ? <HoverCard name={card.name} lead={card.lead} state={card.state} rows={card.rows} items={card.items} hint={card.hint}
-          placement={{ kind: 'map', x: card.x, top: card.top, bottom: card.bottom }} /> : null}
+          placement={{ kind: 'map', box: card.box, side: card.side, within: '.ov-canvas' }} /> : null}
       </div>
       <Bound items={v?.bound.outs ?? []} out={true} />
     </section>

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { adaptTaskMap, adaptTaskMapDetail, adaptTaskMapTime, type TaskMapLineRead, type TaskMapSummaryRead, type TaskMapTrackLineRead,
   type TaskMapTrackPageRead } from '../../../src/web/view-model/task-map.js';
 import { scene } from '../helpers/task-map-scene.js';
+import { textOf } from '../../../src/web/view-model/text.js';
 
 type Row = Record<string, unknown>;
 const value = <T,>(route: string, input: Row = {}): T => (scene.reply(route, input) as unknown as { value: T }).value;
@@ -49,7 +50,7 @@ describe('E35-4 the detail (adapter)', () => {
       { automatic: false, requestedBy: { kind: 'human' }, failureClass: 'interrupted', reason: '重跑', requestedAt: '' },
       { automatic: false, requestedBy: { kind: 'agent' }, failureClass: 'run_failed', reason: '换做法', requestedAt: '' }] };
     const graph = { plan: { stages: [], executionDag: { dependsOn: [] } }, tasks: [{ definition: { taskId: 't', title: 'T' }, effectivePhase: 'failed', rework }] };
-    expect(adaptTaskMap(value('goals/read'), graph, value('goals/display')).tasks[0]!.rework)
+    expect(adaptTaskMap(value('goals/read'), graph, value('goals/display')).tasks[0]!.rework.map(textOf))
       .toEqual(['第 1 次 · 系统自动 · 检查未通过', '第 2 次 · 人工 · 平台中断 · 重跑', '第 3 次 · Agent · 执行失败 · 换做法']);
   });
 

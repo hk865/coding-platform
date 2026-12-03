@@ -4,15 +4,16 @@
  * prototype's 与任务书不同 row (never connected), the usage table's request and time columns, the head's time and state
  * (always empty in data mode). A report's name is a button now (spec §6: the span was out of the keyboard's reach).
  */
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon/index.js';
+import { Code, StructuredOutput, TextParts } from '../../components/Text/index.js';
 import { sqClassOf } from '../../maps/state.js';
 import type { Density } from '../../components/RunBlock/index.js';
-import type { DoneDelivery, DoneFileRow, DoneRequirement } from '../../view-model/done.js';
+import type { DoneDelivery, DoneFileRow, DoneRequirement, DoneRoundResult } from '../../view-model/done.js';
+import { fmtCount, structuredOf } from '../../view-model/text.js';
 
-const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-const plus = (n: number | null) => (n === null ? '—' : '+' + fmt(n));
-const minus = (n: number | null) => (n === null ? '—' : '−' + fmt(n));
+const plus = (n: number | null) => (n === null ? '—' : '+' + fmtCount(n));
+const minus = (n: number | null) => (n === null ? '—' : '−' + fmtCount(n));
 const OFF_TIP = '任务图里没有它：已取消或已被替代';
 
 export type DeliveryCardProps = {
@@ -55,10 +56,24 @@ function TaskItem({ name, sq, on, onGo }: { name: string; sq: string; on: boolea
   );
 }
 
+/** Round results in one line: “第 n 轮 通过”, a quiet “·” only between two of them. */
+function RoundResults({ results }: { results: readonly DoneRoundResult[] }) {
+  return (
+    <span>
+      {results.map((r, i) => (
+        <Fragment key={i}>{i > 0 ? <span className="t3"> · </span> : null}{'第 ' + String(r.n) + ' 轮'} <span className={r.tx}>{r.word}</span>{r.why}</Fragment>
+      ))}
+    </span>
+  );
+}
+
 function Requirement({ q, open, onToggle, props }: { q: DoneRequirement; open: boolean; onToggle(): void; props: DeliveryCardProps }) {
-  const items = q.rounds.map((r) => r.word + r.why).filter((x) => x !== '').join('；') || '—';
   const ref = q.reportRef;
-  const body = ref !== null && props.report === ref.digest ? props.reports[ref.digest] ?? props.reportError ?? '' : '';
+  const shown = ref !== null && props.report === ref.digest;
+  const body = shown ? props.reports[ref.digest] : undefined;
+  /* the report of a check that runs no command is the platform witness's (B06, `RegisteredWitnessCheck`) */
+  const report = useMemo(() => (body === undefined ? null : structuredOf(body, q.reportCommand === null)), [body, q.reportCommand]);
+  const failed = shown && body === undefined ? props.reportError ?? '' : '';
   const onMap = q.taskIds.find((id) => props.mapTaskIds.includes(id)) ?? props.rootId;
   return (
     <>
@@ -71,22 +86,26 @@ function Requirement({ q, open, onToggle, props }: { q: DoneRequirement; open: b
         <div className="dv-more">
           <dl className="dv-kv">
             <dt>验收</dt><dd>{q.gate}</dd>
-            <dt>检查</dt><dd>{q.check}：{items}</dd>
-            <dt>轮次</dt>
+            <dt>检查</dt>
             <dd>
-              <span className="dv-lines">
-                {q.rounds.length === 0 ? <span>— <span></span><span className="t3"> · </span></span> : q.rounds.map((r, i) => (
-                  <span key={i}>{'第 ' + String(r.n) + ' 轮'} <span className={r.tx}>{r.word}</span>{r.why}<span className="t3"> · </span></span>
-                ))}
-              </span>
+              {q.checks.length === 0 ? q.check : q.checks.map((c) => (
+                <div className="dv-check" key={c.checkId}>
+                  {c.code ? <Code text={c.command} /> : <span>{c.command}</span>}
+                  <RoundResults results={c.results} />
+                </div>
+              ))}
             </dd>
+            <dt>轮次</dt>
+            <dd><span className="dv-lines">{q.rounds.length === 0 ? '—' : q.rounds.map((r, i) => <RoundResults key={i} results={[r]} />)}</span></dd>
             <dt>检查人</dt><dd>{q.who}</dd>
             <dt>报告</dt>
             <dd>
               {ref === null ? <span className="d-file"><span>{q.report}</span></span> : (
-                <button className="d-file" type="button" title={q.report} onClick={() => props.onReport(ref.digest)}><span>{q.report}</span></button>
+                <button className="d-file" type="button" title={'sha256:' + ref.digest} onClick={() => props.onReport(ref.digest)}><span>{q.report}</span></button>
               )}
-              {body !== '' ? <p className="prose">{body}</p> : null}
+              {report === null ? null : report.kind !== 'text' ? <StructuredOutput value={report} command={q.reportCommand} />
+                : body !== '' ? <p className="prose">{body}</p> : null}
+              {failed !== '' ? <p className="prose">{failed}</p> : null}
             </dd>
           </dl>
           <div className="dv-acts">
@@ -207,7 +226,7 @@ export function DeliveryCard(props: DeliveryCardProps) {
                 <div className="dv-more">
                   <dl className="dv-kv">
                     <dt>{r.kind === 'cont' ? '接续' : '返工'}</dt>
-                    <dd><span className="dv-lines">{r.lines.map((line, i) => <span key={i}>{line}</span>)}</span></dd>
+                    <dd><span className="dv-lines">{r.lines.map((line, i) => <span key={i}><TextParts parts={line} /></span>)}</span></dd>
                   </dl>
                   <div className="dv-acts">
                     <button className={'btn-text' + (on ? '' : ' is-off')} type="button" onClick={on ? () => props.onTask(r.taskId) : undefined}
@@ -226,10 +245,10 @@ export function DeliveryCard(props: DeliveryCardProps) {
           <div className="dv-ur" role="row"><span className="h" role="columnheader">角色</span><span className="h r" role="columnheader">token</span></div>
           {(U?.rows ?? []).map((u, i) => (
             <div className="dv-ur" role="row" key={i}>
-              <span role="cell">{u.who}</span><span className="r" role="cell">{fmt(u.tokens) + (u.complete ? '' : '（不完整）')}</span>
+              <span role="cell">{u.who}</span><span className="r" role="cell">{fmtCount(u.tokens) + (u.complete ? '' : '（不完整）')}</span>
             </div>
           ))}
-          <div className="dv-ur tot" role="row"><span role="cell">合计</span><span className="r" role="cell">{fmt(U?.totalTokens ?? 0)}</span></div>
+          <div className="dv-ur tot" role="row"><span role="cell">合计</span><span className="r" role="cell">{fmtCount(U?.totalTokens ?? 0)}</span></div>
         </div>
         <p className="dv-note">{U?.wired.note ?? ''}</p>
       </Section>

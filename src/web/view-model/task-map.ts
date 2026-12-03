@@ -20,8 +20,10 @@ import type { TaskRow } from '../../contracts/task-graph.js';
 import type { ModuleOverlapGateRef } from '../../contracts/module-overlap-gate.js';
 import type { RunRef, TaskTriple } from '../../contracts/dispatch.js';
 import type { SessionRef } from '../../contracts/core/identity.js';
+import type { QueryExecutionStateV1 } from '../../contracts/query-job.js';
 import { revisionAssignments } from '../../contracts/plan.js';
 import { asRecord, asText, type JsonRecord } from './values.js';
+import { goalTitleOf, idNamesFrom, textPartsOf, type IdNames, type TextPart } from './text.js';
 import { firstLine, runningMinutesText, type RunningCommandItemV1 } from './run-steps.js';
 
 /** Ruling item 1: a Goal with no adopted Plan shows this empty text. */
@@ -57,7 +59,8 @@ export type TaskMapTask = {
   deps: string[]; gate: boolean; optional: boolean; scopeKind: string; owner: string;
   /** The adopted assignment's instruction: the Task's 语义 (DESIGN `:492-507`); empty hides the row. */
   instruction: string;
-  rework: string[];
+  /** One line per rework (`reworkLines`): a shortened id or path keeps its whole for the hover. */
+  rework: TextPart[][];
   /** `rework.cap`: the automatic requeue count on a bar reads (n/cap). */
   reworkCap: number | null;
   /** The row's `attemptOrdinal` (its selected Run's attempt); null when the row has none. */
@@ -606,15 +609,33 @@ function criticalPath(
   return chain;
 }
 
-/** Browser-local `MM-DD HH:mm` for a stored instant; never `slice` an ISO string
- * (design §4). An unreadable instant keeps the raw text. */
-export function localShortAt(iso: string): string {
+/** Browser-local `MM-DD HH:mm` for a stored instant (`:ss` added for a record list); never `slice` an ISO
+ * string (design §4). An unreadable instant keeps the raw text. */
+export function localShortAt(iso: string, seconds = false): string {
+  const at = localPartsOf(iso);
+  return at === null ? iso : at.day + ' ' + at.clock + (seconds ? at.seconds : '');
+}
+
+/** Only `localShortAt`'s clock, `HH:mm` (`:ss` too when asked), for rows that share one day. */
+export function localClockOf(iso: string, seconds = false): string {
+  const at = localPartsOf(iso);
+  return at === null ? iso : at.clock + (seconds ? at.seconds : '');
+}
+
+/** The whole local time for a hover, `YYYY-MM-DD HH:mm:ss` (never the UTC ISO string). */
+export function localFullAt(iso: string): string {
+  const at = localPartsOf(iso);
+  return at === null ? iso : at.year + '-' + at.day + ' ' + at.clock + at.seconds;
+}
+
+/** A stored instant's local parts, two digits each but the year; null when it does not parse. */
+function localPartsOf(iso: string): { year: string; day: string; clock: string; seconds: string } | null {
   const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return iso;
+  if (Number.isNaN(ms)) return null;
   const date = new Date(ms);
   const pad = (value: number): string => String(value).padStart(2, '0');
-  return pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' '
-    + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  return { year: String(date.getFullYear()), day: pad(date.getMonth() + 1) + '-' + pad(date.getDate()),
+    clock: pad(date.getHours()) + ':' + pad(date.getMinutes()), seconds: ':' + pad(date.getSeconds()) };
 }
 
 /** Who requested or adopted a change (DESIGN `:607`). */
@@ -653,8 +674,9 @@ const isAutoReworkCode = (reason: string): boolean => reason.startsWith('auto-re
 
 /** Ruling 5: rework history from `tasks[].rework.entries`, no demo batch:
  * 第 n 次 · who · class · reason · date (DESIGN `:507`). 第 n 次 is the
- * rework's order, never an attempt ordinal. */
-export function reworkLines(rework: unknown): string[] {
+ * rework's order, never an attempt ordinal. The reason is a sentence with ids in it (a Goal's confirmed id), so it
+ * reads as `textPartsOf` writes it (polish.md R4). */
+export function reworkLines(rework: unknown, names: IdNames): TextPart[][] {
   const entries = asRecord(rework).entries;
   const cap = asRecord(rework).cap;
   return (Array.isArray(entries) ? entries : []).map((entry, index) => {
@@ -664,9 +686,13 @@ export function reworkLines(rework: unknown): string[] {
        the automatic count, so the two numbers can differ. */
     const who = row.automatic === true ? '系统自动' + countOf(row.autoCount, cap)
       : ACTOR_WORD[asText(asRecord(row.requestedBy).kind)] ?? '人工';
-    return ['第 ' + String(index + 1) + ' 次', who, FAILURE_CLASS_WORD[asText(row.failureClass)] ?? '',
-      isAutoReworkCode(asText(row.reason)) ? '' : asText(row.reason), at !== '' ? localShortAt(at) : '']
-      .filter((part) => part !== '').join(' · ');
+    const head = ['第 ' + String(index + 1) + ' 次', who, FAILURE_CLASS_WORD[asText(row.failureClass)] ?? ''];
+    const reason = isAutoReworkCode(asText(row.reason)) ? [] : textPartsOf(asText(row.reason), names);
+    return [
+      { text: head.filter((part) => part !== '').join(' · ') },
+      ...(reason.length === 0 ? [] : [{ text: ' · ' }, ...reason]),
+      ...(at === '' ? [] : [{ text: ' · ' + localShortAt(at) }]),
+    ];
   });
 }
 
@@ -690,7 +716,7 @@ export function adaptTaskMap(
   const goalBody = goal.goal;
   const goalRef = goalBody.ref;
   const state = goalDisplayState(display.display.phase);
-  const goalData = { id: asText(goalRef.goalId), name: asText(goalBody.objective), st: state.st, word: state.word,
+  const goalData = { id: asText(goalRef.goalId), name: goalTitleOf(asText(goalBody.objective)), st: state.st, word: state.word,
     ordinal: typeof goal.ordinal === 'number' ? goal.ordinal : null };
   const owners = ownersOf(extra);
   const anchors = anchorWhyOf(extra);
@@ -703,6 +729,10 @@ export function adaptTaskMap(
   }
 
   const plan = graph.plan;
+  /* a rework reason names this page's Goal and Tasks (polish.md R4) */
+  const names = idNamesFrom({ goals: [{ goalId: goalData.id, ordinal: goalData.ordinal, objective: asText(goalBody.objective) }],
+    lines: [], projects: [], tasks: graph.tasks.map((entry) => asRecord(asRecord(entry).definition))
+      .map((definition) => ({ taskId: asText(definition.taskId), title: asText(definition.title) })) });
   const stages = plan.stages.map((entry) => {
     const stage = asRecord(entry);
     return { id: asText(stage.stageId), name: asText(stage.title), description: asText(stage.description) };
@@ -756,7 +786,7 @@ export function adaptTaskMap(
       scopeKind: asText(asRecord(definition.scope).kind),
       owner: owners.byTask[id] ?? '',
       instruction: instructions.get(id) ?? '',
-      rework: reworkLines(row.rework),
+      rework: reworkLines(row.rework, names),
       reworkCap: typeof asRecord(row.rework).cap === 'number' ? asRecord(row.rework).cap as number : null,
       attempt,
       gaps,
@@ -2154,7 +2184,7 @@ export function adaptTaskMapCalendar(
 
 export const RUN_RESULT_WORD: Record<string, string> = {
   running: '执行中', completed: '已结束', failed: '失败', budget_exhausted: '预算耗尽',
-  cancelled: '已取消', paused: '已暂停', interrupted: '中断', outcome_unknown: '结果未知', yielded: '已让出',
+  cancelled: '已取消', paused: '已暂停', interrupted: '中断', crashed: '中断', outcome_unknown: '结果未知', yielded: '已让出',
 };
 export const CHECK_RESULT_WORD: Record<string, string> = {
   open: '检查中', PASS: '通过', FAIL: '未通过', INCONCLUSIVE: '检查不完整',
@@ -2165,9 +2195,18 @@ export const REQUIREMENT_STATE_WORD: Record<string, string> = {
   pending: '待检查', missing: '没有检查',
 };
 export function requirementWordOf(state: string): string { return REQUIREMENT_STATE_WORD[state] ?? state; }
-const QUERY_RESULT_WORD: Record<string, string> = {
+/** A Query's result (`QueryRunV1.outcome`, and the track's running/completed/unknown). */
+export const QUERY_RESULT_WORD: Record<string, string> = {
   running: '进行中', answered: '已回答', completed: '已回答', failed: '失败', cancelled: '已取消', unknown: '未知',
   timeout: '超时', gap: '没有正式回答', not_entered: '没有开始',
+};
+/** A Query's execution phase (`QueryExecutionStateV1.phase`). */
+export const QUERY_PHASE_WORD: Record<QueryExecutionStateV1['phase'], string> = {
+  claimed: '已领取', prepared: '已准备', entering: '正在进入', entered: '进行中', unknown: '待核对', settled: '已结束',
+};
+/** A registered check's phase (`continuation-brief.ts` CHECK_PHASES). */
+export const CHECK_PHASE_WORD: Record<string, string> = {
+  pending: '等待运行', executing: '正在运行', finished: '已跑完', interrupted: '中断',
 };
 const stateWordOf = (state: string): string =>
   HISTORICAL_STATE[state]?.word ?? PHASE_WORD[state] ?? '未知';

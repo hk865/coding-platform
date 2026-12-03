@@ -4,7 +4,7 @@ import { Button } from '../Button/index.js';
 export type NodeDetailItem = { sq: string; name: string; onGo(): void; onOver?: (() => void) | undefined; onOut?: (() => void) | undefined };
 /** A path of the node: a file or folder opens (`onOpen`), a changed file also offers 看 Diff; a planned path stays text. */
 export type NodeDetailFile = { parts: string[]; tip: string; onOpen?: (() => void) | undefined; onDiff?: (() => void) | undefined };
-export type NodeDetailRelation = { k: string; items: NodeDetailItem[]; files: NodeDetailFile[]; lines: string[]; text: string | null };
+export type NodeDetailRelation = { k: string; items: NodeDetailItem[]; files: NodeDetailFile[]; lines: ReactNode[]; text: string | null };
 export type NodeDetailAct = { label: string; onGo(): void };
 
 export type NodeDetailProps = {

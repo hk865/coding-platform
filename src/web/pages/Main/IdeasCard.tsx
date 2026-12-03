@@ -1,4 +1,5 @@
 import { Button } from '../../components/Button/index.js';
+import { Markdown } from '../../components/Text/index.js';
 import type { MainLogRow } from '../../view-model/main.js';
 
 export type IdeasCardProps = {
@@ -36,7 +37,7 @@ export function IdeasCard({ row, pick, canRevise, onPick, onRevise, onAdopt }: I
                 <span className="opt-title">{idea.title}</span>
                 <span className="opt-est"></span>
               </button>
-              {on ? <div className="opt-body"><p className="opt-how">{idea.detail}</p></div> : null}
+              {on ? <div className="opt-body"><Markdown text={idea.detail} className="opt-how" /></div> : null}
             </div>
           );
         })}

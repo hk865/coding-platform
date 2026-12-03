@@ -43,31 +43,33 @@ export function NodeReviewBody(props: NodeReviewBodyProps) {
   const error = props.error || facts.readError;
   return (
     <>
-      <p className="dc-title">{facts.title}</p>
-      <p className="dc-line">{facts.line}</p>
-      {facts.files.length > 0 ? (
-        <div className="dc-files">
-          {facts.files.map((file) => (
-            <button className="frow" type="button" key={file.path} title={file.path} onClick={() => props.onOpenFile(file.path)}>
-              <span className="fname">{file.name}</span><span className="fdir">{file.dir}</span>
-              <span className="fmeta">{file.lines}</span>
-              {file.changed ? <span className="tx-decide">刚变了</span> : null}
-              {file.note !== '' ? <span className="t3">{file.note}</span> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {!facts.readFailed && !facts.allClean ? (
-        <DecisionField id="dc-nr-note" label={facts.noteLabel} value={note} disabled={busy} onChange={props.onNote} />
-      ) : null}
-      <p className="dc-line">{facts.changed ? '说明是按改之前的内容写的，可以改一改，或点“问秘书”' : ''}</p>
-      {facts.next !== '' ? <p className="dc-line">{facts.next}</p> : null}
-      {rework.open ? (
-        <DecisionField id="dc-nr-reason" label="哪里不对" placeholder="写哪里不对，退回时交给秘书" maxLength={2000}
-          value={rework.reason} disabled={busy} onChange={props.onReason} />
-      ) : null}
-      {error !== '' ? <p className="dc-line"><span className="tx-failed">{error}</span></p> : null}
-      {props.errorDetail !== '' ? <p className="dc-line">{props.errorDetail}</p> : null}
+      <div className="dc-body">
+        <p className="dc-title">{facts.title}</p>
+        <p className="dc-line">{facts.line}</p>
+        {facts.files.length > 0 ? (
+          <div className="dc-files">
+            {facts.files.map((file) => (
+              <button className="frow" type="button" key={file.path} title={file.path} onClick={() => props.onOpenFile(file.path)}>
+                <span className="fname">{file.name}</span><span className="fdir">{file.dir}</span>
+                <span className="fmeta">{file.lines}</span>
+                {file.changed ? <span className="tx-decide">刚变了</span> : null}
+                {file.note !== '' ? <span className="t3">{file.note}</span> : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {!facts.readFailed && !facts.allClean ? (
+          <DecisionField id="dc-nr-note" label={facts.noteLabel} value={note} disabled={busy} onChange={props.onNote} />
+        ) : null}
+        <p className="dc-line">{facts.changed ? '说明是按改之前的内容写的，可以改一改，或点“问秘书”' : ''}</p>
+        {facts.next !== '' ? <p className="dc-line">{facts.next}</p> : null}
+        {rework.open ? (
+          <DecisionField id="dc-nr-reason" label="哪里不对" placeholder="写哪里不对，退回时交给秘书" maxLength={2000}
+            value={rework.reason} disabled={busy} onChange={props.onReason} />
+        ) : null}
+        {error !== '' ? <p className="dc-line"><span className="tx-failed">{error}</span></p> : null}
+        {props.errorDetail !== '' ? <p className="dc-line">{props.errorDetail}</p> : null}
+      </div>
       <div className="dc-foot">
         <Button size="sm" className="first" icon="talk" busy={busy} title="" onClick={props.onAsk}>问秘书</Button>
         <Button size="sm" kind="line" busy={reworkOff} title={reworkOff ? '' : '退回去改：这一步回到待执行，改动留在工作区'}

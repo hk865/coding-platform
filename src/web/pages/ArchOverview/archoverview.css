@@ -1,16 +1,29 @@
 /* The full architecture page's own rules (ArchOverview.dc.html:14-115, moved as they were; ruling 14: every selector under
    :where([data-page="architecture"]), which adds no weight). The commit box's .dc-field/.dc-input is styles/shared.css. */
 /* ArchOverview (完整架构图) — board-local classes, tokens only (DESIGN.md §7.8); the lead may move them into kit.css §13 */
-.ov:where([data-page="architecture"]) { --ov-box: var(--side); --ov-node: var(--surface); height: 100vh; min-height: 37.5rem; display: flex; flex-direction: column; overflow: hidden; background: var(--ground); }
+.ov:where([data-page="architecture"]) { --ov-box: var(--side); --ov-node: var(--surface); height: 100vh; min-height: 37.5rem; display: flex; flex-direction: column; overflow: clip; background: var(--ground); }
 .ov.t-light:where([data-page="architecture"]) { --ov-box: var(--surface); --ov-node: var(--ground); }
-:where([data-page="architecture"]) .ov-bar { flex: none; height: 3rem; display: flex; align-items: center; gap: 0.875rem; padding: 0 0.75rem 0 0.5rem; background: var(--side); border-bottom: 1px solid var(--line); min-width: 0; }
+:where([data-page="architecture"]) .ov-bar { flex: none; height: 3rem; display: flex; align-items: center; gap: 0.875rem; padding: 0 0.75rem 0 0.5rem; background: var(--side); border-bottom: 1px solid var(--line); min-width: 0; container: ovbar / inline-size; }
 :where([data-page="architecture"]) .ov-back { gap: 0.25rem; flex: none; }
 :where([data-page="architecture"]) .ov-title { flex: none; color: var(--text-strong); font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
-:where([data-page="architecture"]) .ov-goal { flex: 0 2 auto; min-width: 0; font-size: 0.75rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:where([data-page="architecture"]) .ov-crumbs { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; margin-left: 0.375rem; }
+/* Only the Goal's name gives way (polish 121-178 rule 1), and a narrow big pane leaves it out (below):
+   the search box and the Goal's name start from nothing and grow into the room left, the search box
+   first (6rem to 18.75rem), then the name up to its whole length, then the gap. The level path never waits on them;
+   it is cut only when nothing else is left to give, its current level never (the levels above it first; deep ones are
+   already folded into “…”, view.ts). */
+:where([data-page="architecture"]) .ov-goal { flex: 1 1 0; max-width: max-content; min-width: 0; font-size: 0.75rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where([data-page="architecture"]) .ov-bar > .sp { flex: 0.001 1 0; }
+:where([data-page="architecture"]) .ov-crumbs { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: clip; white-space: nowrap; margin-left: 0.375rem; }
 :where([data-page="architecture"]) .ov-crumbs .c { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where([data-page="architecture"]) .ov-crumbs .c.is-on, :where([data-page="architecture"]) .ov-crumbs .sep { flex: none; }
-:where([data-page="architecture"]) .ov-search { flex: 0 1 18.75rem; }
+:where([data-page="architecture"]) .ov-search { flex: 1000 1 6rem; min-width: 6rem; max-width: 18.75rem; }
+/* the switches sit in the bar while it is wide; a bar of 56rem or less shows … in their place (rule 4) */
+:where([data-page="architecture"]) .ov-bar > .ov-2nd { display: contents; }
+:where([data-page="architecture"]) .ov-bar > .head-more { display: none; }
+@container ovbar (max-width: 56rem) {
+  :where([data-page="architecture"]) .ov-bar > .ov-2nd { display: none; }
+  :where([data-page="architecture"]) .ov-bar > .head-more { display: inline-flex; }
+}
 :where([data-page="architecture"]) .ov-search .note { max-width: 46%; }
 :where([data-page="architecture"]) .ov-body { flex: 1 1 auto; min-height: 0; display: flex; }
 :where([data-page="architecture"]) .ov-canvas { flex: 1 1 auto; min-width: 0; overflow: auto; background: var(--ground); }
@@ -96,7 +109,9 @@
   :where([data-page="architecture"]) .ov-side { width: auto; border-left: 0; border-top: 1px solid var(--line); }
 }
 /* In a big pane narrower than the page's canvas and side (layout 121-176; the pane is the `big` container): the side
-   column gives way. */
+   column gives way, and the bar leaves out the Goal's name, which the conversation's head and rail beside it show (the
+   page alone keeps it, cut and whole on hover). */
 @container big (max-width: 56rem) {
   :where([data-page="architecture"]) .ov-side { width: 17.5rem; }
+  :where([data-page="architecture"]) .ov-bar > .ov-goal { display: none; }
 }

@@ -8,6 +8,7 @@
 import { crumbsOf, finishTree, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import { isActiveState, sqClassOf, STATE_RANK, worstState } from '../../maps/state.js';
 import { archSquare, doneShare } from '../../maps/squares.js';
+import { fmtCount as fmt } from '../../view-model/text.js';
 import type { SquareMode } from '../../maps/rows.js';
 import type { GoalsArchNode, GoalsData, GoalsTaskNode } from '../../view-model/goals.js';
 
@@ -18,7 +19,6 @@ const W: Readonly<Record<string, string>> = {
 };
 const CW: Readonly<Record<string, string>> = { ...W, waiting: '已暂停', none: '未改动' };
 const ATTENTION = ['decide', 'failed', 'blocked', 'running', 'verifying', 'waiting'];
-export const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 type TaskLite = { id: string; name: string; st?: string | undefined; files?: readonly string[] | undefined };
 /** An architecture node with the two Goals' tasks that change it (`a`: the earlier Goal, `b`: the later one). */

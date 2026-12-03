@@ -50,7 +50,7 @@ describe('Goals page: the order (E3G-1)', () => {
     expect(rows().slice(0, 3).map((row) => row.querySelector('.row-name')!.textContent)).toEqual(['场景目标一', '场景目标二', '场景目标三']);
     expect(rowNamed('场景目标二')).toHaveAttribute('aria-current', 'true');
     expect(rowNamed('场景目标一')).not.toHaveAttribute('aria-current');
-    expect(document.querySelector('.head-sub')!.textContent).toBe('e3g-scene · 6 个目标 · 场景目标二');
+    expect(document.querySelector('.head-sub')!.textContent).toBe('E3G scene · 6 个目标 · 场景目标二'); // polish.md R4: the project by its name (was its id)
     expect(writes(host)).toEqual([]);
   });
 
@@ -180,7 +180,7 @@ describe('Goals page: the conflict (E3G-2, clkb)', () => {
     await user.click(within(conflict()).getByRole('button', { name: '确定' }));
     /* GB:1816, 1824, 1991: the section label, the card foot and the head all carry the write's words */
     expect(await within(conflict()).findAllByText('暂时写不了，可以重试。')).toHaveLength(2);
-    expect(document.querySelector('.head-sub')!.textContent).toBe('e3g-scene · 6 个目标 · 场景目标一 · 暂时写不了，可以重试。');
+    expect(document.querySelector('.head-sub')!.textContent).toBe('E3G scene · 6 个目标 · 场景目标一 · 暂时写不了，可以重试。');
     expect(within(conflict()).getByRole('radio', { name: '接受风险并行' })).toHaveAttribute('aria-checked', 'true');
   });
 

@@ -20,6 +20,8 @@ import { PageLoading, PageReadError } from '../../components/status/PageStates.j
 import { ThemeToggle } from '../../components/ThemeToggle/index.js';
 import { hrefOf } from '../../hrefs.js';
 import { sqClassOf } from '../../maps/state.js';
+import { localShortAt } from '../../view-model/task-map.js';
+import { plainOf } from '../../view-model/text.js';
 import { movedOrder, useGoalsWrites } from './actions.js';
 import { ConflictSection } from './ConflictSection.js';
 import { GoalOrder } from './GoalOrder.js';
@@ -74,7 +76,7 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
   const err = ui.err !== null && ui.err.at === read.stamp ? ui.err.text : '';
   const fail = (text: string) => set({ err: { text, at: read.stamp } });
   const current = data?.goals.find((g) => g.id === data.selectedGoalId) ?? data?.goals.find((g) => g.current) ?? null;
-  const headSub = [data?.projectId ?? '', data === null ? '' : String(data.goals.length) + ' 个目标', current?.name ?? ''].filter(Boolean).join(' · ')
+  const headSub = [data?.projectName ?? '', data === null ? '' : String(data.goals.length) + ' 个目标', current === null ? '' : plainOf(current.name)].filter(Boolean).join(' · ')
     + (err !== '' ? ' · ' + err : '');
 
   const move = (goalId: string, direction: 'up' | 'down') => {
@@ -138,7 +140,7 @@ function GoalsCentre({ read, ui, set, md, aux, goal }: PartProps) {
                 <div className="gx-log" role="log" aria-label="这一页的记录">
                   {conflict !== null ? (
                     <SysLine icon="checklist" text={'检测到冲突：' + conflict.title + '，都要改 ' + conflict.files.map((f) => f.path).join('、')}
-                      time={conflict.openedAt ? conflict.openedAt.slice(11, 16) : '—'} />
+                      time={conflict.openedAt ? localShortAt(conflict.openedAt) : '—'} />
                   ) : null}
                   {ui.log.map((l, i) => (l.user ? <UserBubble key={i} text={l.text} time="" /> : <AgentProse key={i} text={l.text} from="秘书（主对话）" />))}
                 </div>

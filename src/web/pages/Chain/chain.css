@@ -10,6 +10,8 @@
 .cx:where([data-page="chain"]) .steps.flat { margin: 0; padding-left: 0; }
 .cx:where([data-page="chain"]) .stp { display: flex; align-items: center; column-gap: 0.375rem; flex: 1 1 100%; min-width: 0; min-height: 1.5rem; text-align: left; }
 .cx:where([data-page="chain"]) .stp > .ico { color: var(--text-3); }
+/* a check row: its result (未通过) keeps its room, the command before it gives way (polish 121-178 rule 1) */
+.cx:where([data-page="chain"]) .stp.is-check .step-obj { flex: none; }
 /* 完全展开: a reasoning step keeps one entry but shows its whole sentence */
 .cx:where([data-page="chain"]) .stp.is-wrap { align-items: flex-start; padding: 2px 0; }
 .cx:where([data-page="chain"]) .stp.is-wrap > .ico { margin-top: 0.1875rem; }
@@ -42,3 +44,6 @@
 .cx:where([data-page="chain"]) .insp-blk { display: flex; flex-direction: column; gap: 0.375rem; }
 .cx:where([data-page="chain"]) .insp-lb { font-size: 0.75rem; color: var(--text-3); }
 /* rail: the work lines' two-line rows are in styles/shared.css (Member and Chain) */
+/* a check row's command (polish.md R6): the mono face on one line, cut with …; the whole of it is on hover and in Code
+   in the row's detail */
+.cx:where([data-page="chain"]) .step-verb.mono { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

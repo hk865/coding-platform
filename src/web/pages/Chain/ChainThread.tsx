@@ -10,16 +10,22 @@ import type { CoreScope } from '../../../contracts/host-http.js';
 import { Icon, type IconName } from '../../components/Icon/index.js';
 import { AttemptSep, SysLine } from '../../components/Conversation/index.js';
 import { useRunSteps, type Density } from '../../components/RunBlock/index.js';
-import { chainStepRowsOf, type ChainAttempt, type ChainData, type ChainRound, type ChainTraceRecord } from '../../view-model/chain.js';
+import { Code, Markdown } from '../../components/Text/index.js';
+import { chainStepRowsOf, type ChainAttempt, type ChainBriefRow, type ChainData, type ChainRound, type ChainTraceRecord } from '../../view-model/chain.js';
 import type { MainRunStepStop } from '../../view-model/main.js';
+import { localShortAt } from '../../view-model/task-map.js';
 
 /** One drawn row of a group: a Run step, a check, or a row that does something (再看 50 步, 其余 n 项通过 …). */
 type Step = {
   id: string; icon: IconName; verb: string; obj: string; path: boolean; meta: string;
   live: boolean; liveText: string; fail: boolean; rest: boolean;
   detail: string; prose: boolean; rec: string | null; stop: MainRunStepStop | null;
-  /** The bad-first rule of a check round reads these (Chain:2186). */
-  incomplete?: boolean; review?: boolean;
+  /** The verb is a command: the mono face, cut on one line with the whole on hover; the detail shows it in Code
+   * (polish.md R6). */
+  code?: boolean;
+  /** The bad-first rule of a check round reads these (Chain:2186); `check`: a check's row (its result keeps its room; its
+   * reason is in the detail). */
+  incomplete?: boolean; review?: boolean; check?: boolean;
   /** A row whose click does this instead of opening a detail. */
   act?: { expanded: boolean; go(): void };
 };
@@ -39,15 +45,15 @@ const STEP_ICON: Record<string, IconName> = { think: 'think', file: 'file', edit
 const bare = { obj: '', path: false, meta: '', live: false, liveText: '', fail: false, rest: false, detail: '', prose: false, rec: null, stop: null };
 
 function StepRow({ step, ui, on }: { step: Step; ui: ThreadUi; on: ThreadOn }) {
-  const hasDetail = step.detail !== '' || step.rec !== null;
+  const hasDetail = step.detail !== '' || step.rec !== null || step.code === true;
   const expanded = step.act ? step.act.expanded : hasDetail && ui.sopen[step.id] === true;
   const rec = step.rec;
   return (
     <div className={'step' + (step.fail ? ' is-fail' : '') + (step.live ? ' is-live' : '') + (step.rest ? ' is-rest' : '') + (step.stop ? ' has-stop' : '')}>
-      <button className="stp" type="button" aria-expanded={expanded}
+      <button className={'stp' + (step.check ? ' is-check' : '')} type="button" aria-expanded={expanded}
         onClick={step.act ? step.act.go : () => { if (hasDetail) on.step(step.id, expanded); }}>
         <Icon name={step.icon} size="sm" />
-        <span className="step-verb">{step.verb}</span>
+        <span className={'step-verb' + (step.code ? ' mono' : '')} title={step.code ? step.verb : undefined}>{step.verb}</span>
         {step.obj !== '' ? <><span className="step-dot">·</span><span className={'step-obj' + (step.path ? ' is-path' : '')}>{step.obj}</span></> : null}
         {step.meta !== '' && !step.live ? <span className="step-meta">{step.meta}</span> : null}
         {step.live ? <span className="step-meta"><span className="live"><span className="dot s-running" aria-hidden="true"></span>{step.liveText}</span></span> : null}
@@ -56,7 +62,12 @@ function StepRow({ step, ui, on }: { step: Step; ui: ThreadUi; on: ThreadOn }) {
         <button className="btn btn-sm btn-line" type="button" title="取消这次运行"
           onClick={(event: MouseEvent<HTMLButtonElement>) => on.stop(event.currentTarget)}>停止</button>
       ) : null}
-      {expanded && !step.act && step.detail !== '' ? <div className={'step-detail' + (step.prose ? ' is-prose' : '')}>{step.detail}</div> : null}
+      {expanded && !step.act && (step.detail !== '' || step.code) ? (
+        <div className={'step-detail' + (step.prose || step.check ? ' is-prose' : '')}>
+          {step.code ? <Code text={step.verb} /> : null}
+          {step.prose ? <Markdown text={step.detail} className="" /> : step.detail}
+        </div>
+      ) : null}
       {expanded && !step.act && rec !== null ? (
         <div className="sd-acts"><button className="btn-text" type="button" onClick={() => on.trace(rec)}>在轨迹里看原始记录</button></div>
       ) : null}
@@ -123,8 +134,8 @@ function ProcessGroup({ attempt, run, pageScope, flat, records, ui, on }: {
 function CheckRound({ attempt, round, flat, ui, on }: { attempt: ChainAttempt; round: ChainRound; flat: boolean; ui: ThreadUi; on: ThreadOn }) {
   const id = 'r-' + String(attempt.ordinal) + '-' + String(round.ordinal);
   const rows: Step[] = round.checks.map((check, index) => ({
-    ...bare, id: id + '-' + String(index), icon: 'cmd', verb: check.command, obj: check.outcomeWord, meta: check.reason ?? '',
-    fail: check.fail, incomplete: check.incomplete, review: check.review,
+    ...bare, id: id + '-' + String(index), icon: 'cmd', verb: check.command, code: check.code, obj: check.outcomeWord, detail: check.reason ?? '',
+    fail: check.fail, incomplete: check.incomplete, review: check.review, check: true,
   }));
   const bad = rows.filter((row) => row.fail || row.review === true || row.incomplete === true);
   const n = rows.length - bad.length;
@@ -154,7 +165,7 @@ function Attempt({ attempt, first, run, pageScope, flat, trace, ui, on }: {
   attempt: ChainAttempt; first: boolean; run: { scope: CoreScope; ended: boolean } | undefined; pageScope: CoreScope | null;
   flat: boolean; trace: readonly ChainTraceRecord[]; ui: ThreadUi; on: ThreadOn;
 }) {
-  const at = attempt.startedAt === null ? '' : attempt.startedAt.slice(11, 19);
+  const at = attempt.startedAt === null ? '' : localShortAt(attempt.startedAt);
   const head = '第 ' + String(attempt.ordinal) + ' 次尝试 · ' + attempt.statusWord
     + (attempt.outcomeWord === null || attempt.outcomeWord === attempt.statusWord ? '' : ' · ' + attempt.outcomeWord)
     + (at === '' ? '' : ' · ' + at);
@@ -166,7 +177,7 @@ function Attempt({ attempt, first, run, pageScope, flat, trace, ui, on }: {
       {attempt.brief !== null ? (
         <div className="lv-brief">
           <SysLine icon="history" text="接续说明：只用已保存的事实组装" />
-          <dl className="d-dl">{attempt.brief.rows.map((row, index) => <BriefRow key={index} k={row.k} v={row.v} />)}</dl>
+          <dl className="d-dl">{attempt.brief.rows.map((row, index) => <BriefRow key={index} {...row} />)}</dl>
         </div>
       ) : null}
       {attempt.plan !== '' ? <SysLine icon="checklist" text={attempt.plan} time="" /> : null}
@@ -178,8 +189,12 @@ function Attempt({ attempt, first, run, pageScope, flat, trace, ui, on }: {
   );
 }
 
-function BriefRow({ k, v }: { k: string; v: string }) {
-  return <><dt>{k}</dt><dd>{v}</dd></>;
+function BriefRow({ k, v, items }: ChainBriefRow) {
+  return (
+    <><dt>{k}</dt><dd>{v}{items !== undefined && items.length > 0 ? (
+      <ul className="fact-items">{items.map((item, at) => <li key={at} title={item.full}>{item.text}</li>)}</ul>
+    ) : null}</dd></>
+  );
 }
 
 export type ChainThreadProps = {

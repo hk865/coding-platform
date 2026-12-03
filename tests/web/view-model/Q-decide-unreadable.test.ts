@@ -13,7 +13,7 @@ type Capabilities = DecisionQueueReadV1['capabilities'];
 
 function sourceOf(capabilities: Capabilities): DecideSource {
   return {
-    nav: { goals: [] } as unknown as NavData,
+    nav: { goals: [], lines: [], archived: [], scope: null } as unknown as NavData,
     scope: { projectId: 'q-d6-p', workspaceId: 'q-d6-w' },
     workspaceRevision: 1,
     queue: [{

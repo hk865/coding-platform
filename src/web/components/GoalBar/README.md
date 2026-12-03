@@ -4,7 +4,7 @@
 
 | 文件 | 负责什么 |
 | --- | --- |
-| `GoalBar.tsx` | 展示组件：状态方块和词、原因（悬停看全文）、“需要你决定 n”（按钮或链接）、进度、控制按钮。`variant: 'task'` 是 Chain 的任务栏（“任务状态”、跳到最新、我来处理、继续）。写在途的按钮 `is-off` 加 `aria-disabled`，点了不动；失败的字画在栏上。 |
+| `GoalBar.tsx` | 展示组件：状态方块和词、原因（悬停看全文；栏宽 30rem 以下原因整段藏起，词和原因都在状态的悬停里，决定 121-178）、“需要你决定 n”（按钮或链接）、进度、控制按钮。`variant: 'task'` 是 Chain 的任务栏（“任务状态”、跳到最新、我来处理、继续）。写在途的按钮 `is-off` 加 `aria-disabled`，点了不动；失败的字画在栏上。 |
 | `GoalConfirms.tsx` | `GoalCancelConfirm`（确认取消目标，列出会停下的执行）、`AcceptPartialConfirm`（要填理由才能确认）、`RequeueCopyConfirm`（复制成新目标，勾要带过去的干预）。都用 `ConfirmCard`。 |
 | `goal-bar-view.ts` | `goalBarFactsOf(nav, 之后的请求数)`：状态、原因（断流、重读失败只由中栏顶的 `ConnectionNote` 说，这里不重复，裁定 10）、进度、哪些控制出现、“接受现有结果”什么时候给、目标是否已完成。 |
 | `actions.ts` | 写：`useGoalControls`（暂停、继续、取消、重试恢复，一次只发一个）、`useAcceptPartial`、`useGoalAutonomy`、`useRequeueCopy`（读复制草稿，冲突时重读草稿、保留还在的勾）。每个写都用显示的那次读里的两个版本号（`shownGoalPinsOf`）。 |

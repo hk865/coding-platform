@@ -1,7 +1,8 @@
 /**
- * The 需要你决定 page (`/workbench/decide?goal=&tab=&card=`, Decide spec; lead rulings 1-23). The address says what is
- * shown (ruling 4: the Goal filter, the tab, the open card, the open line), written with replace; everything else
- * (a card's inputs, steps, the composer, the map's view) is this page's own state.
+ * The 需要你决定 page (`/workbench/decide?goal=&all=&tab=&card=`, Decide spec; lead rulings 1-23). The address says what
+ * is shown (ruling 4: the Goal filter, the tab, the open card, the open line), written with replace; everything else
+ * (a card's inputs, steps, the composer, the map's view) is this page's own state. `goal` also names the workspace, so
+ * showing every Goal keeps it and writes `all=1` (`decideAddressOf`).
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -10,14 +11,16 @@ import { AppShell, usePanel } from '../../components/AppShell/index.js';
 import { useAuxState, type AuxState } from '../../components/AuxPanel/index.js';
 import { LineViewContainer } from '../../components/LineView/index.js';
 import { RailContainer, useNav } from '../../components/Rail/index.js';
-import { hrefOf } from '../../hrefs.js';
+import { decideAddressOf, hrefOf } from '../../hrefs.js';
 import type { DecideRow } from '../../view-model/decide.js';
 import { adaptNav, type LineKey, type NavData, type NavLine } from '../../view-model/nav.js';
+import { goalLabelOf, goalNameOf } from '../../view-model/text.js';
 import './decide.css';
 import { DecideDock } from './DecideDock.js';
 import { DecidePanel } from './DecidePanel.js';
 import { useDecideRead, type DecideTab } from './queries.js';
 import { QueueView, type QueueViewProps } from './QueueView.js';
+import { SeenAll } from './SeenAll.js';
 import { useDecideUi, type MapUi } from './useDecideUi.js';
 
 const sameKey = (a: LineKey, b: LineKey) => a.projectId === b.projectId && a.sessionId === b.sessionId;
@@ -28,7 +31,7 @@ const LEAVE = { step: null, ask: null, draft: '', facts: false } as const;
 export function DecidePage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const goal = params.get('goal') || null;
+  const { goal, filter } = decideAddressOf(params);
   const tab: DecideTab = params.get('tab') === 'done' ? 'done' : 'open';
   const cardParam = params.get('card');
   const lineProject = params.get('lineProject') ?? '';
@@ -49,7 +52,7 @@ export function DecidePage() {
   const scope = navRead?.scope ?? null;
   const store = useDecideUi();
   const { ui, set } = store;
-  const read = useDecideRead(nav, scope, tab, goal, ui.answers);
+  const read = useDecideRead(nav, scope, tab, filter, ui.answers);
   const data = read.data;
   const aux = useAuxState('task');
 
@@ -62,7 +65,8 @@ export function DecidePage() {
 
   const goalOf = (goalId: string | null) => nav?.goals.find((row) => row.goalId === goalId) ?? null;
   const ordOf = (goalId: string | null) => { const ord = goalOf(goalId)?.ordinal; return ord === null || ord === undefined ? '' : String(ord); };
-  const nameOf = (goalId: string | null) => goalOf(goalId)?.objective ?? '';
+  const nameOf = (goalId: string | null) => goalNameOf(goalOf(goalId)?.objective ?? '');
+  const goalLabelFor = (goalId: string | null, sep?: string) => { const goal = goalOf(goalId); return goal === null ? '' : goalLabelOf(goal, sep); };
   const setMap = (patch: Partial<MapUi> | ((was: MapUi) => Partial<MapUi>)) =>
     set((u) => ({ map: { ...u.map, ...(typeof patch === 'function' ? patch(u.map) : patch) } }));
   const dropConflict = () => setMap({ conf: null });
@@ -98,8 +102,8 @@ export function DecidePage() {
   const showOpenTab = () => { leaveCard({ tab: null }); set({ ruleAsk: null, retry: null }); };
   const closeLine = () => setQuery({ lineProject: null, lineSession: null });
   const inbox = (level: 'decide' | 'notice') => () => {
-    const first = level === 'notice' && tab === 'open' && goal === null ? list.find((row) => row.level === 'notice') ?? null : null;
-    leaveCard({ tab: null, goal: null, lineProject: null, lineSession: null, card: first?.key ?? null });
+    const first = level === 'notice' && tab === 'open' && filter === null ? list.find((row) => row.level === 'notice') ?? null : null;
+    leaveCard({ tab: null, all: '1', lineProject: null, lineSession: null, card: first?.key ?? null });
   };
 
   /* An approved release card: once the fresh 已处理 read has it, offer 以后这类都这样吗 (A3), or go back to 待处理. */
@@ -120,16 +124,22 @@ export function DecidePage() {
     : navQuery.isPending || read.loading ? { kind: 'loading' }
       : read.error !== null ? { kind: 'error', error: read.error, onRetry: read.retry } : { kind: 'shown' };
   const unreadable = data !== null && data.unreadable.length > 0 ? '暂时读不到：' + data.unreadable.join('、') + '。其余照常显示。' : '';
+  const closeCard = () => { setQuery({ card: null }); set((u) => ({ cardClosed: true, ...LEAVE, map: { ...u.map, conf: null } })); };
+  /* A Goal-filtered page's token cannot mark notices (the Host takes it only from the main read), so 全部标为已读 is not
+     drawn there (ruling 9). */
+  const noticeHead = tab === 'open' && filter === null && data !== null && scope !== null
+    ? <SeenAll data={data} scope={scope} onDone={() => { if (cur?.level === 'notice') closeCard(); }} /> : null;
   const queue = (
     <QueueView tab={tab} onTab={(next) => { if (next === 'open') showOpenTab(); else leaveCard({ tab: 'done' }); }}
-      headSub={goal !== null ? '目标 ' + ordOf(goal) + ' · ' + nameOf(goal) : '全部目标'}
-      filter={goal === null ? null : { label: '只看目标 ' + ordOf(goal) + '：' + nameOf(goal), onClear: () => leaveCard({ goal: null }) }}
+      headSub={filter !== null ? goalLabelFor(filter) : '全部目标'}
+      filter={filter === null ? null : { label: '只看' + goalLabelFor(filter, '：'), onClear: () => leaveCard({ all: '1' }) }}
       doneCount={data?.doneTotal ?? 0} mainTo={hrefOf('main', { goal: nav?.selectedGoalId ?? null })} state={queueState}
-      unreadable={unreadable} sections={data?.sections ?? []} currentKey={cur?.key ?? null} onPick={openRow} talk={ui.talk} ordOf={ordOf}
+      unreadable={unreadable} sections={data?.sections ?? []} noticeHead={noticeHead} currentKey={cur?.key ?? null} onPick={openRow}
+      talk={ui.talk} ordOf={ordOf}
       dock={data === null || scope === null ? null : (
-        <DecideDock key={cur?.key ?? ''} data={data} scope={scope} list={list} cur={cur} tab={tab} filtered={goal !== null} store={store}
+        <DecideDock key={cur?.key ?? ''} data={data} scope={scope} list={list} cur={cur} tab={tab} store={store}
           ordOf={ordOf} nameOf={nameOf} openRow={openRow} showOpenTab={showOpenTab} mainHref={hrefOf('main', { goal: nav?.selectedGoalId ?? null })}
-          closeCard={() => { setQuery({ card: null }); set((u) => ({ cardClosed: true, ...LEAVE, map: { ...u.map, conf: null } })); }}
+          closeCard={closeCard}
           toDone={(cardKey) => setQuery({ tab: 'done', card: cardKey })} isCurrent={(key) => curKey.current === key}
           showMap={(panelTab, patch) => { setMap(patch); aux.pick(panelTab); }} lineOpen={line !== null} />
       )} />
@@ -137,9 +147,9 @@ export function DecidePage() {
 
   return (
     <AppShell page="decide" panelLabel="辅助区" panes={{ recent: aux.panes.recent }}
-      rail={<RailContainer page="decide" goalId={goal} linkGoalId={nav?.selectedGoalId ?? goal} currentLineId={line?.id ?? null}
-        inboxCurrent={tab === 'open' && goal === null && line === null}
-        pickGoal={(id) => (id === goal ? leaveCard({ goal: null }) : leaveCard({ goal: id, tab: null }))}
+      rail={<RailContainer page="decide" goalId={filter} navGoalId={goal} linkGoalId={nav?.selectedGoalId ?? goal} currentLineId={line?.id ?? null}
+        inboxCurrent={tab === 'open' && filter === null && line === null}
+        pickGoal={(id) => (id === filter ? leaveCard({ all: '1' }) : leaveCard({ goal: id, all: null, tab: null }))}
         pickLine={(row: NavLine) => { setQuery({ lineProject: row.key.projectId, lineSession: row.key.sessionId }); set({ ...LEAVE }); }}
         openInbox={{ decide: inbox('decide'), notice: inbox('notice') }} />}
       centre={line !== null && nav !== null && scope !== null

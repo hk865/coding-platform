@@ -6,6 +6,7 @@
 import type { LvAct, LvEntry, LvRecord, MainRunSteps } from '../../view-model/main.js';
 import type { MemberLine } from '../../view-model/member.js';
 import type { NavLine } from '../../view-model/nav.js';
+import type { TextPart } from '../../view-model/text.js';
 
 export type TipKind = 'pause' | 'resume' | 'cancel' | 'requeue' | 'arrive' | 'ask' | 'act';
 export type TipCard = { name: string; word: string; rows: Array<{ k: string; v: string }>; hint: string };
@@ -19,7 +20,11 @@ export type RecordItem =
   | { kind: 'sep'; key: string; text: string }
   | { kind: 'mark'; key: string; sq: string; text: string; t: string }
   | { kind: 'run'; key: string; entry: LvEntry; pre: string; pausedLater: boolean }
-  | { kind: 'row'; key: string; ic: 'check' | 'query' | 'talk'; head: string; word: string; wordCls: string; wake: string; time: string }
+  /** `parts` and `title`: a platform message's words with their hovers, and the whole message as written. */
+  | { kind: 'row'; key: string; ic: 'check' | 'query' | 'talk'; head: string; word: string; wordCls: string; wake: string; time: string;
+      parts?: readonly TextPart[]; title?: string }
+  /** An agent's message to the line: whose it is with its two flags, then its Markdown. */
+  | { kind: 'say'; key: string; from: string; text: string; t: string }
   | { kind: 'act'; key: string; text: string; t: string; track: Array<{ word: string; on: boolean }>; rejected: boolean;
       label: string; note: string; reply: string };
 
@@ -220,8 +225,8 @@ export function recordItemsOf(R: LvRecord, isExec: boolean): RecordItem[] {
     }
     if (work && e.att !== null) lastAtt = e.att;
     const pre = !isExec && e.taskName ? e.taskName + '：' : '';
-    const flat = (ic: 'check' | 'query' | 'talk', head: string): RecordItem => ({
-      kind: 'row', key: ic + ':' + e.id, ic, head, word: e.word, wordCls: 'lv-w ' + (e.tx || 'tx-plain'), wake: e.wakeWord ?? '', time: e.time,
+    const flat = (ic: 'check' | 'query' | 'talk', head: string, words: { parts?: readonly TextPart[]; title?: string } = {}): RecordItem => ({
+      kind: 'row', key: ic + ':' + e.id, ic, head, word: e.word, wordCls: 'lv-w ' + (e.tx || 'tx-plain'), wake: e.wakeWord ?? '', time: e.time, ...words,
     });
     switch (e.kind) {
       case 'mark':
@@ -240,7 +245,11 @@ export function recordItemsOf(R: LvRecord, isExec: boolean): RecordItem[] {
         items.push(flat('query', e.label || '咨询（只读副本）'));
         return;
       case 'talk':
-        items.push(flat('talk', e.label || '对话回合'));
+        if (e.voice?.kind === 'agent') {
+          items.push({ kind: 'say', key: 'say:' + e.id, from: [e.voice.from, e.word, e.wakeWord].filter(Boolean).join(' · '), text: e.voice.text, t: e.time });
+          return;
+        }
+        items.push(flat('talk', e.label || '对话回合', e.voice?.kind === 'platform' ? { parts: e.voice.parts, title: e.voice.text } : {}));
     }
   });
   actsBefore(undefined);

@@ -112,6 +112,18 @@ describe('主对话 head, Goal and lines', () => {
     expect(calls('goals/settings/set')).toEqual([]);
   });
 
+  it('GAPA2 T1: choosing 每一步都等你确认 writes one goals/settings/set with the Goal pin and closes the menu', async () => {
+    const { user, calls } = open();
+    await user.click(await screen.findByRole('button', { name: /方案确认后自动/ }));
+    expect(screen.getByRole('menu', { name: '自治档位' })).toHaveTextContent('改了只影响以后的动作；已经在等你的派活或叫停仍逐条等你。');
+    await user.click(screen.getByRole('menuitemradio', { name: /每一步都等你确认/ }));
+    await waitFor(() => expect(screen.queryByRole('menu', { name: '自治档位' })).toBeNull());
+    const goal = { aggregateType: 'Goal', projectId: 'e3w-scene', goalId: 'scene-goal' };
+    expect(calls('goals/settings/set')).toHaveLength(1);
+    expect(calls('goals/settings/set')[0]!.input).toMatchObject({
+      input: { goalRef: goal, autonomy: 'every_step', waitForGoalRef: null }, meta: { expected: [{ ref: goal, revision: 1 }] } });
+  });
+
   it('N06/N03/N04: without ?goal the first unfinished Goal shows; a rail pick replaces the address and the head', async () => {
     const { user, router } = open('/main');
     await waitFor(() => expect(title()).toBe('场景目标'));

@@ -5,7 +5,10 @@
  * 明细, 风险, the sample's delta jumps) are not drawn (ruling 9). The page owns the open sections and the picks.
  */
 import { AutonomyMenu } from '../../components/AutonomyMenu/AutonomyMenu.js';
+import { FactValue } from '../../components/DecisionCard/index.js';
 import { Icon } from '../../components/Icon/index.js';
+import { Markdown } from '../../components/Text/index.js';
+import { goalQuoteOf } from '../../view-model/text.js';
 import type { DecideRow } from '../../view-model/decide.js';
 import type { PlanDoc, PlanGoalCard } from '../../view-model/plan.js';
 
@@ -76,8 +79,7 @@ export function GoalDraftCard({ draft, accOpen, onAcc, menuOpen, onMenu, onItera
   const rest = draft.completion.slice(1);
   const from = draft.fromGoal;
   const note = from === null ? '确认后秘书出方案；方案采用前不改项目代码。'
-    : '这是加在已完成的目标' + (from.ordinal === null ? '' : ' ' + String(from.ordinal)) + '「' + from.objective
-      + '」上的工作，要确认成一个接续的新目标；原目标的完成不变。确认后秘书出方案；方案采用前不改项目代码。';
+    : '这是加在已完成的' + goalQuoteOf(from) + '上的工作，要确认成一个接续的新目标；原目标的完成不变。确认后秘书出方案；方案采用前不改项目代码。';
   return (
     <section className="plan" aria-label="目标卡">
       <div className="plan-head">
@@ -219,9 +221,9 @@ export function PlanCard({ doc, pick, sections, onSection, mapTaskIds, adoptNote
                 : <div className="opt-top ro">{keyed}</div>}
               {on || index === previewAt ? (
                 <div className="opt-body">
-                  <p className="opt-how">{idea.detail}</p>
+                  <Markdown text={idea.detail} className="opt-how" />
                   {on && doc.facts.length > 0 ? (
-                    <dl className="opt-kv">{doc.facts.map((fact, i) => [<dt key={'k' + String(i)}>{fact.k}</dt>, <dd key={'v' + String(i)}>{fact.v}</dd>])}</dl>
+                    <dl className="opt-kv">{doc.facts.map((fact, i) => [<dt key={'k' + String(i)}>{fact.k}</dt>, <dd key={'v' + String(i)}><FactValue row={fact} /></dd>])}</dl>
                   ) : null}
                   <div className="xp" role="group" aria-label="方案细节">
                     {index === previewAt ? null : [section('tasks', '任务 ' + String(taskCount)), section('checks', '检查 ' + String(doc.checks.length))]}

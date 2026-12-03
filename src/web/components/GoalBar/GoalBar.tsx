@@ -64,7 +64,7 @@ export function GoalBar({ variant, state, decide, item, jumpLive = false, contro
   const view = controls.view;
   return (
     <div className="goalbar" role="group" aria-label={variant === 'task' ? '任务状态' : '目标状态'}>
-      <span className="gb-state">
+      <span className="gb-state" title={state.why ? state.word + ' · ' + (state.whyTip ?? state.why) : undefined}>
         <span className={state.square} aria-hidden="true"></span>{state.word}
         <span className="gb-why" title={state.whyTip ?? undefined}>{state.why}</span>
       </span>

@@ -1,14 +1,17 @@
 /* The task map page's own rules (TaskMap.dc.html:14-84, moved as they were; ruling 14: every selector under
    :where([data-page="tasks"])). The reason box .dc-field/.dc-input is styles/shared.css. */
-.tm:where([data-page="tasks"]) { height: 100vh; min-height: 35rem; display: flex; flex-direction: column; overflow: hidden; background: var(--ground); }
+.tm:where([data-page="tasks"]) { height: 100vh; min-height: 35rem; display: flex; flex-direction: column; overflow: clip; background: var(--ground); }
 :where([data-page="tasks"]) .tm-bar { flex: none; display: flex; align-items: center; gap: 0.875rem; min-height: 3rem; padding: 0 0.75rem 0 0.5rem; background: var(--side); border-bottom: 1px solid var(--line); min-width: 0; }
 :where([data-page="tasks"]) .tm-back { gap: 0.25rem; flex: none; }
+/* the bar's one thing that gives way is the Goal's name (polish 121-178 rule 1): 任务图 keeps its word */
+:where([data-page="tasks"]) .tm-bar > .head-title { flex: none; }
 :where([data-page="tasks"]) .tm-gname { flex: 0 1 auto; min-width: 0; font-size: 0.75rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :where([data-page="tasks"]) .tm-goal { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--text-2); white-space: nowrap; }
 :where([data-page="tasks"]) .tm-goal .why { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
 :where([data-page="tasks"]) .tm-body { flex: 1 1 auto; min-height: 0; display: flex; }
 :where([data-page="tasks"]) .tm-canvas { flex: 999 1 35rem; min-width: 0; overflow: auto; padding: 0.875rem 2rem 2.5rem; display: flex; flex-direction: column; gap: 0.75rem; }
-:where([data-page="tasks"]) .tm-canvas.is-dag { overflow: hidden; padding: 0; gap: 0; }
+/* the DAG scrolls in its own box (`.dg-scroll`); the canvas around it and the track dock only clips */
+:where([data-page="tasks"]) .tm-canvas.is-dag { overflow: clip; padding: 0; gap: 0; }
 :where([data-page="tasks"]) .tm-canvas .tree.g-outline .tr { max-width: 37.5rem; }
 :where([data-page="tasks"]) .tm-canvas .tr.fold { --sqn: 0.5rem; }
 :where([data-page="tasks"]) .tm-side { flex: 0 0 23.75rem; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--side); border-left: 1px solid var(--line); }
@@ -24,8 +27,11 @@
 :where([data-page="tasks"]) .tm-find { display: flex; align-items: center; gap: 0.25rem; flex: 0 1 18.75rem; min-width: 0; }
 :where([data-page="tasks"]) .tm-find .search .note { flex: none; max-width: none; }
 :where([data-page="tasks"]) .tm-find .search { flex: 1 1 auto; }
-:where([data-page="tasks"]) .tm-attn { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; min-height: 1.75rem; font-size: 0.75rem; color: var(--text-3); }
-:where([data-page="tasks"]) .tm-ai { display: inline-flex; align-items: center; gap: 0.375rem; height: 1.5rem; border-radius: 0.25rem; color: var(--text-2); white-space: nowrap; }
+:where([data-page="tasks"]) .tm-attn { min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; min-height: 1.75rem; font-size: 0.75rem; color: var(--text-3); }
+:where([data-page="tasks"]) .tm-ai { display: inline-flex; align-items: center; gap: 0.375rem; height: 1.5rem; max-width: 100%; min-width: 0; border-radius: 0.25rem; color: var(--text-2); white-space: nowrap; }
+/* only the task's name gives way, with …; the square and the state word keep their room (polish 121-178 rule 1) */
+:where([data-page="tasks"]) .tm-ai > :not(.nm) { flex: none; }
+:where([data-page="tasks"]) .tm-ai > .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where([data-page="tasks"]) .tm-ai:hover, :where([data-page="tasks"]) .tm-ai.is-on { color: var(--text-strong); }
 :where([data-page="tasks"]) .tm-ai .w { color: var(--text-3); font-variant-numeric: tabular-nums; }
 :where([data-page="tasks"]) .tm-canvas .qlist { padding: 0; margin-left: -0.5rem; max-width: 35rem; }
@@ -62,9 +68,9 @@
 /* the detail's 关系 key column takes the widest key: 正在跑, 派活请求 stay on one line */
 :where([data-page="tasks"]) .detail .d-rel { grid-template-columns: minmax(1.75rem, max-content) minmax(0, 1fr); }
 /* In a big pane narrower than the page's two columns (layout 121-176; the pane is the `big` container): the side
-   column and the canvas's margins give way, the Goal's word in the bar shortens. */
+   column and the canvas's margins give way; the Goal's state keeps its word and drops its reason (the hover text). */
 @container big (max-width: 59rem) {
   :where([data-page="tasks"]) .tm-side { flex-basis: 17.5rem; }
   :where([data-page="tasks"]) .tm-canvas { padding-left: 1rem; padding-right: 1rem; }
-  :where([data-page="tasks"]) .tm-goal { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  :where([data-page="tasks"]) .tm-goal .why { display: none; }
 }

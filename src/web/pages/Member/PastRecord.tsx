@@ -5,8 +5,10 @@
  */
 import { Fragment, useState } from 'react';
 import type { MemberItem, MemberRecordGroup } from '../../view-model/member.js';
+import { AgentProse } from '../../components/Conversation/index.js';
 import { Icon } from '../../components/Icon/index.js';
 import { RunBlock, densityFlags, type Density } from '../../components/RunBlock/index.js';
+import { TextParts } from '../../components/Text/index.js';
 
 /** 接续说明: what the requeued Run was given, only from saved facts (Member:484-494). */
 export function BriefBlock({ rows }: { rows: ReadonlyArray<{ k: string; v: string }> }) {
@@ -44,7 +46,7 @@ export function PastRecord({ group, id, density, onBack, onOpenPath }: {
 }) {
   const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({});
   const picked = group.rows[Number(id.slice(group.key.length + 1))];
-  const name = picked === undefined ? '' : picked.kind === 'run' ? '工作记录 · ' + picked.head : picked.kind === 'message' ? picked.text
+  const name = picked === undefined ? '' : picked.kind === 'run' ? '工作记录 · ' + picked.head : picked.kind === 'message' ? picked.voice.line
     : picked.kind === 'ask' ? picked.question : picked.kind === 'brief' ? '接续说明' : 'text' in picked ? picked.text : '';
   return (
     <div className="thread">
@@ -70,21 +72,25 @@ export function PastRecord({ group, id, density, onBack, onOpenPath }: {
                   rawTo={steps?.rawHref ?? null} />
               );
             }
-            case 'message':
-              return (
-                <Fragment key={key}>
-                  <div className="msg-user">
-                    <div className="bubble">{item.text}</div>
-                    <span className="lv-rt">
-                      <span className="lv-dot" aria-hidden="true">·</span><span className="lv-w tx-plain">{item.replyWord}</span>
-                      <span className="lv-dot" aria-hidden="true">·</span><span className="lv-w tx-plain">{item.wakeWord}</span>
-                    </span>
-                    <span className="msg-time">{item.at}</span>
-                    <Track head="直接干预" words={trackOf(item)} rejected={item.track.rejectedAt !== null} />
-                  </div>
-                  {item.reply !== null ? <div className="msg-agent"><p className="prose">{item.reply}</p></div> : null}
-                </Fragment>
-              );
+            case 'message': {
+              /* whose words decide the drawing, as in the line's record (line-view.ts): yours in your bubble, an agent's as
+                 Markdown, the platform's as a system line; each keeps its delivery track (yours headed 直接干预) */
+              const { voice } = item;
+              const track = <Track head={voice.kind === 'person' ? voice.from : '投递'} words={trackOf(item)} rejected={item.track.rejectedAt !== null} />;
+              const said = voice.kind === 'person' ? (
+                <div className="msg-user">
+                  <div className="bubble">{voice.text}</div>
+                  <span className="lv-rt">
+                    <span className="lv-dot" aria-hidden="true">·</span><span className="lv-w tx-plain">{item.replyWord}</span>
+                    <span className="lv-dot" aria-hidden="true">·</span><span className="lv-w tx-plain">{item.wakeWord}</span>
+                  </span>
+                  <span className="msg-time">{item.at}</span>
+                  {track}
+                </div>
+              ) : voice.kind === 'agent' ? <><AgentProse text={voice.text} from={[voice.from, item.replyWord, item.wakeWord].join(' · ')} time={item.at} />{track}</>
+                : <><div className="sys-line" title={voice.text}><span><TextParts parts={voice.parts} /></span><span className="t">{item.at}</span></div>{track}</>;
+              return <Fragment key={key}>{said}{item.reply !== null ? <AgentProse text={item.reply} /> : null}</Fragment>;
+            }
             case 'ask':
               return (
                 <Fragment key={key}>
@@ -94,7 +100,7 @@ export function PastRecord({ group, id, density, onBack, onOpenPath }: {
                     <Track head="咨询" words={item.phase === null ? [] : [item.phase]} rejected={false} />
                     {item.answer === null ? <p className="pnote">还没回答</p> : null}
                   </div>
-                  {item.answer !== null ? <div className="msg-agent"><p className="prose">{item.answer}</p></div> : null}
+                  {item.answer !== null ? <AgentProse text={item.answer} /> : null}
                 </Fragment>
               );
             case 'brief': return <BriefBlock key={key} rows={item.rows} />;

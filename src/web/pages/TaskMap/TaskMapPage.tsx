@@ -12,7 +12,7 @@ import { useConfirmFocus } from '../../components/ConfirmCard/index.js';
 import { PageBar } from '../../components/PageBar/index.js';
 import { ThemeToggle } from '../../components/ThemeToggle/index.js';
 import { connectionNoteText } from '../../components/status/ConnectionNote.js';
-import { hrefOf, lineQueryOf } from '../../hrefs.js';
+import { decideHrefOf, hrefOf, lineQueryOf } from '../../hrefs.js';
 import { calendarActs } from '../../maps/calendar.js';
 import { dagGraph, dagLayout } from '../../maps/dag.js';
 import { findUnder, crumbsOf } from '../../maps/tree.js';
@@ -23,12 +23,12 @@ import {
 import { pageTextOf } from '../../api/error-text.js';
 import type { TaskMapData } from '../../view-model/task-map.js';
 import { useTaskMapActions } from './actions.js';
-import { DagView, dagMeasure } from './DagView.js';
+import { DagView } from './DagView.js';
 import { detailView, type DetailAct, type DetailState } from './detail.js';
 import { FindBar, type AttnItem } from './FindBar.js';
 import { critPath, goalLabel, groupSq, nowList, sqAt, statesAt, taskIdOf, taskModel, wordOf } from './model.js';
 import { NowList } from './NowList.js';
-import { OutlineView, outlineMeasure } from './OutlineView.js';
+import { OutlineView } from './OutlineView.js';
 import { FIRST_DEMAND, useTaskMapReads, type TaskMapDemand } from './queries.js';
 import { TaskDetail } from './TaskDetail.js';
 import { Track } from './Track.js';
@@ -82,8 +82,6 @@ export function TaskMapPage() {
   const dispFocus = useConfirmFocus();
   const frozen = useRef<Frozen>(null);
   const replayAsked = useRef(false);
-  const dagVisible = useRef<{ visTop: number; visBottom: number } | null>(null);
-  const outlineSeen = useRef<ReturnType<typeof outlineMeasure>>(null);
   const laneScroll = useRef(0);
   const canvasRef = useRef<HTMLElement | null>(null);
   const dagScrollRef = useRef<HTMLDivElement | null>(null);
@@ -134,7 +132,9 @@ export function TaskMapPage() {
   const bar = (why: string, hasGoal: boolean, ready: boolean) => (
     <PageBar variant="tm" back={backHref} title="任务图" sub={goal ? goalLabel(goal) : ''}>
       <span className="sp"></span>
-      <span className="tm-goal">{hasGoal && goal ? <span className={'sq z10 ' + sqAt(goal.st)} aria-hidden="true"></span> : null}{goal?.word ?? ''}<span className="why">{why}</span></span>
+      <span className="tm-goal" title={why ? (goal?.word ?? '') + ' · ' + why : undefined}>
+        {hasGoal && goal ? <span className={'sq z10 ' + sqAt(goal.st)} aria-hidden="true"></span> : null}{goal?.word ?? ''}<span className="why">{why}</span>
+      </span>
       <div className="seg" role="group" aria-label="视图">
         {([['dag', 'DAG'], ['outline', '大纲'], ['lanes', '轨道']] as const).map(([v, label]) => (
           <button key={v} className={'seg-btn' + (ready && s.view === v ? ' is-on' : '')} type="button" aria-pressed={ready && s.view === v}
@@ -169,7 +169,7 @@ export function TaskMapPage() {
       </div>
     );
   }
-  return <ReadyPage {...{ data, s, set, readMore, actions, navigate, staleText, stopFocus, dispFocus, frozen, replayAsked, dagVisible, outlineSeen,
+  return <ReadyPage {...{ data, s, set, readMore, actions, navigate, staleText, stopFocus, dispFocus, frozen, replayAsked,
     laneScroll, canvasRef, dagScrollRef, selEl, rootCls, bar, backHref }} />;
 }
 
@@ -177,8 +177,7 @@ type ReadyProps = {
   data: TaskMapData; s: TmState; set(p: Patch): void; readMore(d: Partial<TaskMapDemand>): void;
   actions: ReturnType<typeof useTaskMapActions>; navigate: ReturnType<typeof useNavigate>; staleText: string | null;
   stopFocus: ReturnType<typeof useConfirmFocus>; dispFocus: ReturnType<typeof useConfirmFocus>;
-  frozen: { current: Frozen }; replayAsked: { current: boolean }; dagVisible: { current: { visTop: number; visBottom: number } | null };
-  outlineSeen: { current: ReturnType<typeof outlineMeasure> }; laneScroll: { current: number };
+  frozen: { current: Frozen }; replayAsked: { current: boolean }; laneScroll: { current: number };
   canvasRef: { current: HTMLElement | null }; dagScrollRef: { current: HTMLDivElement | null }; selEl: { current: HTMLElement | null };
   rootCls: string; bar(why: string, hasGoal: boolean, ready: boolean): ReactNode; backHref: string;
 };
@@ -287,7 +286,7 @@ function ReadyPage(p: ReadyProps) {
   const cards = data.decisionCards ?? null;
   if (cards && cards.n > 0) {
     attItems.push({ key: 'cards', name: '需要你决定', word: (cards.atLeast ? '至少 ' : '') + cards.n + ' 张卡', sq: 'sq z8 ' + sqAt('decide'), on: false,
-      title: '“需要你决定”页：全部目标的待处理和已处理', go: () => { void navigate(hrefOf('decide')); } });
+      title: '“需要你决定”页：全部目标的待处理和已处理', go: () => { void navigate(decideHrefOf(data.goal.id, true)); } });
   }
   const ac = data.anchorCount ?? null;
   if (ac && ac.n > 0) {
@@ -476,11 +475,11 @@ function ReadyPage(p: ReadyProps) {
           ) : null}
           {view === 'dag' ? (
             <DagView tree={tree} data={data} G={G} lay={lay} S={S} card={cardCtx} crit={critPath(tree, data, S)} marked={marked}
-              st={s} selRef={selRef} scrollRef={p.dagScrollRef} visible={p.dagVisible.current}
+              st={s} selRef={selRef} scrollRef={p.dagScrollRef}
               on={{
                 pick: (id) => (s.sel === id ? go.unsel({ sel: null, dHover: null, eHover: null, relHover: null }) : go.sel(id)),
                 pin: (id) => pinIt(id),
-                hover: (key, event: SyntheticEvent<HTMLElement>) => { p.dagVisible.current = dagMeasure(event); set((prev) => (prev.dHover === key ? {} : { dHover: key, eHover: null })); },
+                hover: (key) => set((prev) => (prev.dHover === key ? {} : { dHover: key, eHover: null })),
                 unhover: () => set((prev) => (prev.dHover ? { dHover: null } : {})),
                 hoverEdge: (k) => set((prev) => (prev.eHover === k ? {} : { eHover: k, dHover: null })),
                 unhoverEdge: () => set((prev) => (prev.eHover ? { eHover: null } : {})),
@@ -490,7 +489,7 @@ function ReadyPage(p: ReadyProps) {
               }} />
           ) : null}
           {view === 'outline' ? (
-            <OutlineView tree={tree} data={data} card={cardCtx} st={s} measured={p.outlineSeen.current} selRef={selRef}
+            <OutlineView tree={tree} data={data} card={cardCtx} st={s} selRef={selRef}
               note={S.live ? '大纲按语义分组（目标、阶段、任务），状态是现在的。' : '大纲按语义分组（目标、阶段、任务），状态是现在的；回放只在 DAG 和轨道里，竖条在 ' + timeText(S.t) + '。'}
               on={{
                 pick: (r) => {
@@ -509,7 +508,7 @@ function ReadyPage(p: ReadyProps) {
                 },
                 pin: (id, open) => pinIt(id, open),
                 unfold: (key) => set((prev) => ({ ofold: { ...prev.ofold, [key]: true } })),
-                hover: (id, event) => { p.outlineSeen.current = outlineMeasure(event); set((prev) => (prev.hover === id ? {} : { hover: id })); },
+                hover: (id) => set((prev) => (prev.hover === id ? {} : { hover: id })),
                 unhover: () => set((prev) => (prev.hover ? { hover: null } : {})),
                 pendingWork: () => { void navigate(hrefOf('plan', { goal: data.goal.id })); },
               }} />

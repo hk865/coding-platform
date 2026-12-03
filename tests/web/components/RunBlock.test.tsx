@@ -62,6 +62,14 @@ describe('RunSteps: one row per step', () => {
     expect(screen.queryByText('再改一处') !== null).toBe(detail);
   });
 
+  it('a thinking step’s detail is drawn as Markdown (polish.md R2), a command’s detail stays literal', () => {
+    const think: RunStepV1 = { kind: 'think', position: 1, at: '2026-11-07T08:52:00+08:00', text: { text: '先看\n**改** `a.ts`', truncated: false } };
+    steps('完全展开', { ...mainRunStepsOf(stepsRead([think, STEPS[3]!], false)), key: 'p1/w1/run-1', ref: RUN });
+    expect(screen.getByText('改').tagName).toBe('STRONG');
+    expect(screen.getByText('a.ts').tagName).toBe('CODE');
+    expect(screen.getByText('$ npm run typecheck')).toHaveClass('step-detail');
+  });
+
   it.each([[true, '进行中'], [false, '停在安全点']])('a live step without its own meta, Run live %s, says %s', (live, word) => {
     steps('标准', view(live), { live });
     expect(screen.getByText(word)).toHaveClass('step-meta');

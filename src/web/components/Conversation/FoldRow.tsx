@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import type { MainFoldAct, MainFoldRow } from '../../view-model/main.js';
 import { Button } from '../Button/index.js';
 import { Icon } from '../Icon/index.js';
+import { Code, TextParts } from '../Text/index.js';
 
 export type FoldRowProps = {
   row: MainFoldRow;
@@ -29,7 +30,7 @@ export function FoldRow({ row, open, onToggle, onAct, busy = false, failed = '' 
     <>
       <div className="plan-line">
         <Icon name="checklist" size="sm" />
-        <span>{row.text}</span>
+        <span>{row.parts === undefined ? row.text : <TextParts parts={row.parts} />}</span>
         {row.openable || row.opens === 'card' ? (
           <Button kind="text" busy={toggleOff} aria-expanded={shown} onClick={onToggle}
             title={toggleOff ? '这张卡现在不在卡位里，去“需要你决定”页看' : ''}>
@@ -41,7 +42,9 @@ export function FoldRow({ row, open, onToggle, onAct, busy = false, failed = '' 
         <section className="plan" aria-label={row.title}>
           <div className="plan-head"><span className="ttl">{row.title}</span><span className="st">{row.from}</span></div>
           <dl className="dc-facts">
-            {row.facts.map((fact, index) => <Fragment key={String(index) + fact.k}><dt>{fact.k}</dt><dd>{fact.v}</dd></Fragment>)}
+            {row.facts.map((fact, index) => (
+              <Fragment key={String(index) + fact.k}><dt>{fact.k}</dt><dd>{fact.v}{fact.code !== undefined ? <Code text={fact.code} /> : null}</dd></Fragment>
+            ))}
           </dl>
           {acts.length > 0 ? (
             <div className="plan-foot">

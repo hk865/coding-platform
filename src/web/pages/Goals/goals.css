@@ -5,7 +5,7 @@
  */
 
 /* page: centre (goal order + conflict) | panel (the maps of the conflict); no rail */
-.gx:where([data-page="goals"]) { height: 100vh; min-height: 35rem; display: grid; grid-template-columns: minmax(0, 1fr) 30rem; overflow: hidden; }
+.gx:where([data-page="goals"]) { height: 100vh; min-height: 35rem; display: grid; grid-template-columns: minmax(0, 1fr) 30rem; overflow: clip; }
 :where([data-page="goals"]) .gx-back { margin-left: -0.5rem; }
 :where([data-page="goals"]) .gx-sec { display: flex; flex-direction: column; gap: 0.5rem; }
 :where([data-page="goals"]) .gx-label { gap: 0.75rem; padding: 0; }

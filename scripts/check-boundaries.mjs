@@ -14,7 +14,8 @@ const RESERVED_MODULE_IDS = new Set(['Contracts', 'Composition', 'Host']);
 const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']);
 const APPROVED_NEXT_PACKAGES = new Set(['typescript', 'vitest', '@vitest/coverage-v8', '@types/node', 'marked',
   // Workbench front end (frontend-2026-11 ruling 1): runtime libraries, then build and test tools.
-  'react', 'react-dom', 'react-router', '@tanstack/react-query',
+  // @floating-ui/react-dom: hover cards' placement (polish 121-178 rule 5, the user's 12-03 “引入”).
+  'react', 'react-dom', 'react-router', '@tanstack/react-query', '@floating-ui/react-dom',
   '@types/react', '@types/react-dom', 'vite', '@vitejs/plugin-react', '@testing-library/react', '@testing-library/dom',
   '@testing-library/user-event', '@testing-library/jest-dom', 'jsdom', 'playwright']);
 const APPROVED_KERNEL_PACKAGES = new Set(['openai', 'zod']);

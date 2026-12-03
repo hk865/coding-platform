@@ -9,13 +9,14 @@ import { stamp, timeText } from '../../maps/time.js';
 import type { TrackModel } from '../../maps/track.js';
 import type { TaskMapData, TaskMapOverlapGate } from '../../view-model/task-map.js';
 import type { DagGraph } from '../../maps/dag.js';
+import type { TextPart } from '../../view-model/text.js';
 import {
   attemptHow, attemptText, countLine, groupAt, groupSq, lastAt, liveWhy, pendingWorkText, runningValue, sqAt, taskAgent, taskIdOf,
   taskNote, wordOf, type StatesAt, type TmNode, type TmTree,
 } from './model.js';
 
 export type RelItem = { id: string; name: string; sq: string; line: boolean };
-export type RelGroup = { k: string; items: RelItem[]; files: Array<{ full: string; parts: string[] }>; lines: string[]; text: string };
+export type RelGroup = { k: string; items: RelItem[]; files: Array<{ full: string; parts: string[] }>; lines: TextPart[][]; text: string };
 export type DetailAct =
   | { key: string; label: string; off: boolean; kind: 'hold' }
   | { key: string; label: string; off: boolean; kind: 'disp'; to: 'active' | 'deferred' | 'cancelled' }
@@ -58,7 +59,9 @@ export type DetailState = {
 };
 
 const grp = (k: string, items: RelItem[], text = ''): RelGroup => ({ k, items, files: [], lines: [], text });
-const lineGrp = (k: string, lines: string[]): RelGroup => ({ k, items: [], files: [], lines, text: '' });
+/** Sentences, each in parts: a shortened id or path keeps its whole for the hover (polish.md R4). */
+const partsGrp = (k: string, lines: TextPart[][]): RelGroup => ({ k, items: [], files: [], lines, text: '' });
+const lineGrp = (k: string, lines: string[]): RelGroup => partsGrp(k, lines.map((text) => [{ text }]));
 
 export function detailView(c: { tree: TmTree; data: TaskMapData; M: TrackModel; G: DagGraph; N: StatesAt },
   id: string, S: StatesAt, st: DetailState): DetailView | null {
@@ -107,7 +110,7 @@ export function detailView(c: { tree: TmTree; data: TaskMapData; M: TrackModel; 
     const deps = (G.deps.get(id) ?? []).filter((d) => tree.byId.has(d));
     const next = (G.next.get(id) ?? []).filter((d) => tree.byId.has(d));
     out.rel = [grp('依赖', deps.map(item), deps.length ? '' : '无'), grp('后续', next.map(item), next.length ? '' : '无')];
-    if (n.source.rework?.length) out.rel.push(lineGrp('返工', n.source.rework.map(String)));
+    if (n.source.rework?.length) out.rel.push(partsGrp('返工', n.source.rework));
     const ov = real?.overlaps ?? [];
     if (ov.length) out.rel.push(grp('重叠', ov.slice(0, 6).map((o) => ({ id: o.id, name: o.text, sq: sqT(o.id), line: false })),
       ov.length > 6 ? '另有' + (real!.overlapsComplete ? ' ' : '至少 ') + (ov.length - 6) + ' 个任务也改这些文件' : ''));

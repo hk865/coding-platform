@@ -1,6 +1,8 @@
 import type { MouseEvent } from 'react';
 import type { CombSquare, MapRow } from '../../maps/rows.js';
 import { Icon } from '../Icon/index.js';
+import { InlineText } from '../Text/index.js';
+import { plainOf } from '../../view-model/text.js';
 
 /** What a row asks the page for: a click (a row, or one square of its comb), 双击固定, 右键新标签打开, hover. */
 export type TreeRowHandlers = {
@@ -22,13 +24,16 @@ export function TreeRow({ row: r, sem, on }: { row: MapRow; sem?: string | undef
   const self = node(r.id, r.name, () => on.pick(r));
   const chev = r.canOpen ? <Icon name="chevRight" size="xs" className="tr-chev" /> : null;
   const semSpan = sem ? <span className="tr-n">{sem}</span> : null;
+  /* the root is the Goal (or the project): its name keeps its inline code and bold (polish.md InlineText), its aria words
+     drop them */
+  const name = r.type === 'root' ? <InlineText text={r.name} className="tr-name" /> : <span className="tr-name">{r.name}</span>;
   return (
     <div className={r.cls}>
       {r.gut.map((g, i) => <span key={i} className={g} />)}
       <span className={r.elb}><i /></span>
       {r.kind === 'branch' ? (
         <>
-          <button className={r.sqb} type="button" {...self} aria-label={r.tip}><span className={r.sq} /></button>
+          <button className={r.sqb} type="button" {...self} aria-label={r.type === 'root' ? plainOf(r.tip) : r.tip}><span className={r.sq} /></button>
           {r.comb.length > 0 ? (
             <span className={r.mini ? 'comb mini' : 'comb'}>
               {r.comb.map((k) => (
@@ -39,7 +44,7 @@ export function TreeRow({ row: r, sem, on }: { row: MapRow; sem?: string | undef
             </span>
           ) : null}
           <button className={r.lb} type="button" {...self} aria-expanded={r.ex ?? undefined}>
-            <span className="tr-name">{r.name}</span>
+            {name}
             {semSpan}
             <span className="tr-n">{r.a}</span>
             {r.b !== '' ? <span className="tr-n">{r.b}</span> : null}
@@ -50,7 +55,7 @@ export function TreeRow({ row: r, sem, on }: { row: MapRow; sem?: string | undef
         <>
           <button className={r.nb} type="button" {...self} aria-expanded={r.ex ?? undefined} title={r.title ?? undefined}>
             <span className={r.nc}><span className={r.sq} /></span>
-            <span className="tr-name">{r.name}</span>
+            {name}
             {semSpan}
             {r.why !== '' ? <span className="tr-why">{r.why}</span> : null}
             {chev}

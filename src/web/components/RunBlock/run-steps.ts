@@ -36,6 +36,8 @@ export type StepRow = {
   stopFail: string;
   detail: string;
   detCls: string;
+  /** Words an agent wrote (a thought, a message): the detail is Markdown, not literal text. */
+  prose: boolean;
 };
 
 const DIFF_META = /^\+\d+ −\d+$/;
@@ -65,6 +67,7 @@ export function stepRowsOf(view: MainRunSteps, live: boolean, showThink: boolean
       stop, failKey, stopFail: stop === null ? '' : stopFailures[failKey] ?? '',
       detail: full ? step.detail : '',
       detCls: 'step-detail' + (step.prose ? ' is-prose' : ''),
+      prose: step.prose,
     });
   });
   return rows;

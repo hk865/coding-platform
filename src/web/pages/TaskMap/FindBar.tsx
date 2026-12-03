@@ -30,9 +30,9 @@ export function FindBar({ q, note, clearLabel, attn, list, on }: FindBarProps) {
         <div className={'tm-attn' + (attn.now ? '' : ' is-now')} role="group" aria-label={attn.label}>
           <span>{attn.label}</span>
           {attn.items.map((a) => (
-            <button key={a.key} className={'tm-ai' + (a.on ? ' is-on' : '')} type="button" onClick={a.go} aria-pressed={a.on} title={a.title}>
+            <button key={a.key} className={'tm-ai' + (a.on ? ' is-on' : '')} type="button" onClick={a.go} aria-pressed={a.on} title={a.name + ' · ' + a.title}>
               <span className={a.sq} aria-hidden="true"></span>
-              <span>{a.name}</span>
+              <span className="nm">{a.name}</span>
               <span className="w">{a.word}</span>
             </button>
           ))}

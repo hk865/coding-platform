@@ -1,6 +1,6 @@
 # 需要你决定页（decide）
 
-规格和落地（11-30 起草、12-01 按代码更新，lead 裁定见 README）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q6：页签上“已处理 n”的数。待处理页签的读不带已处理的两段，真 Host 上这个数是 0、不显示；要显示得另读或换一个数。现在照旧。
@@ -8,23 +8,24 @@
 
 ## 0. 做成的样子
 
-地址 `/workbench/decide?goal=&tab=&card=`（开着线时另带 `lineProject`、`lineSession`）。代码在 `src/web/pages/Decide/`，路由表 `pages/rebuilt.ts` 里 `decide` 一行懒加载 `DecidePage`。
+地址 `/workbench/decide?goal=&all=&tab=&card=`（开着线时另带 `lineProject`、`lineSession`）。`goal` 定读哪个工作区；没有 `all` 时它也是队列的目标筛选，`all=1` 时看这个工作区的全部目标、不筛选。读写地址都经 `hrefs.ts` 的 `decideAddressOf`、`decideHrefOf`（决定 121-178）。代码在 `src/web/pages/Decide/`，路由表 `pages/rebuilt.ts` 里 `decide` 一行懒加载 `DecidePage`。
 
 ### 0.1 目录
 
 | 文件 | 管什么 |
 |---|---|
-| `DecidePage.tsx` | 读地址，组外框：左栏（目标行点一下筛选、再点取消；收件两行打开第一张卡）、中栏（队列或线视图）、右栏。打开一行时右栏跟着卡走（有 Task 选中它，冲突卡点亮两边都要改的文件）。答完的放行卡等已处理的读回来，再开“以后这类都这样吗”。 |
+| `DecidePage.tsx` | 读地址，组外框：左栏（目标行点一下筛选、再点看全部；收件两行看全部并打开第一张卡；看全部都写 `all=1`、留着 `goal`；导航读按 `goal` 的工作区，`RailContainer` 的 `navGoalId`）、中栏（队列或线视图）、右栏。打开一行时右栏跟着卡走（有 Task 选中它，冲突卡点亮两边都要改的文件）。答完的放行卡等已处理的读回来，再开“以后这类都这样吗”。 |
 | `queries.ts` | `useDecideRead`：队列一侧是和主对话共用的 `useDecisionQueue`；本页另读设置快照里的检查（有带 Task 的停止卡时）、已处理页签的规则、点了“看答复”的答复正文（读到就不再读）。卡的细节读失败只是那张卡“暂时读不到”；队列、登记、任务图失败是整页读失败。 |
 | `actions.ts` | `useStepWrites`（和“继续”的固定原因 `CONTINUE_TEXT`）：步骤表单里要用本页读到的计划和任务行的五个写：重新入队 / 继续、重新检查、撤回检查并重新检查、延后 / 取消 / 恢复任务、添加修复任务。失败抛共用的 `CardWriteError`。卡的其余写口用 `DecisionCard` 的 hook。 |
 | `useDecideUi.ts` | 本页状态：每张卡自己的输入、在途、失败（换卡不带走，答复成功清掉）；打开的步骤和表单；问秘书的输入框和行下问答；待落实的重试；存规则提议；点过的“看答复”；右栏地图的视图状态（悬停、关系悬停、最多 3 个固定、两张图进入的层级；换卡回到整棵树，换目标清掉固定）。 |
 | `step-view.ts` | 纯函数 `stepViewOf`：十几种步骤的标题、说明、字段、确认按钮和能不能点；`budgetOf` 预算框的字折成 K。 |
 | `CardStep.tsx` | 步骤表单：规则范围、已知事实、修复任务名和检查、说明、原因、预算、失败的字。修复步骤的“报告”只写名字（链接从来没接通，裁定 9）。 |
-| `DecideDock.tsx` | 卡位：打开的卡（共用 `DecisionCard`，`placement="page"`）或请知悉、它的步骤、问秘书输入框（共用 `Composer`），没开卡时的提示。卡上的判法（要不要选项、确定灰不灰、说明框的话跟哪一步走）照旧页。 |
-| `QueueView.tsx` | 队列视图：页头（筛选、两个页签、返回工作台、右栏按钮）、断流横条、筛选栏、加载 / 读失败、读不到的来源、分段的行和行下问答、两种空、卡位。 |
+| `DecideDock.tsx` | 卡位：打开的卡（共用 `DecisionCard`，`placement="page"`）或请知悉、它的步骤、问秘书输入框（共用 `Composer`），没开卡时的提示。卡上的判法（要不要选项、确定灰不灰、说明框的话跟哪一步走）照旧页。单张请知悉上没有“标为已读”（Host 按位置标，标不了一条），请知悉卡的标题用 `TextParts`。 |
+| `SeenAll.tsx` | 请知悉段头和右端的“全部标为已读（n 条）”：n 是这一页显示的请知悉条数，写一次；还有没恢复的文件时先在段头下出确认卡。计数、先问和写是共用的 `useSeenAll`、`SeenAllConfirm`（`components/DecisionCard/seen-all.tsx`，主对话卡位同一套）；写失败的字留在段头下。按目标筛选时、已处理页签不画（决定 121-178）。 |
+| `QueueView.tsx` | 队列视图：页头（筛选、两个页签、返回工作台、右栏按钮）、断流横条、筛选栏、加载 / 读失败、读不到的来源、分段的行和行下问答、两种空、卡位。决定 121-178：页头标题是页名，筛选的目标名（浅字）先缩，浅字缩没了标题最后才缩；中栏窄于 32rem 时清除筛选和两个页签收进“…”。筛选栏一行，目标名带省略号、悬停看全文。请知悉的行名用 `TextParts`。问秘书的回答用 `AgentProse`（按 Markdown 画）。卡位放在共用的停靠区 `Dock` 里，量出卡位上面要留的高度（到队列第三行的底）交给它。 |
 | `DecidePanel.tsx` | 右栏：共用 `AuxPanelContainer`（文件、命令、Diff 是共用的真页签），任务图和架构图两个页签由本页组：工具条、查找、结果、范围切换、树或大纲、图例、悬停卡、双击固定、右键新标签打开、进入这一层和面包屑、依赖连线、地图下和节点页的详情（共用 `MapNodeDetail`；第一个动作是“打开决定卡”）。右栏收起时什么都不读。 |
 | `panel-map.ts` | 纯函数 `taskMapOf`、`archMapOf`：从进入的那一层画起，地图的展开、选中、查找、冲突点亮（超过 12 个文件不画当前工作）、方格、标签和悬停提示，交给 `maps/` 的布局。 |
-| `decide.css` | 旧板 `<style>` 里本页独有的规则（队列行、问答、队列底部渐隐、卡位提示、缩略图不被图例挤），前缀 `:where([data-page="decide"])`。 |
+| `decide.css` | 旧板 `<style>` 里本页独有的规则（队列行、问答、队列底部渐隐、卡位提示、缩略图不被图例挤），前缀 `:where([data-page="decide"])`。决定 121-178 加了段头右端的“全部标为已读”（不折行）和一行的筛选栏（目标名缩，按钮不缩）。 |
 | `README.md` | 本目录说明。 |
 
 ### 0.2 结构图
@@ -39,11 +40,12 @@ flowchart TB
   Shell --> Panel["DecidePanel 右栏"]
   Centre --> Queue["QueueView 队列"]
   Centre --> LV["LineViewContainer 线视图：开着线时"]
-  Queue --> Head["CenterHead：筛选、两个页签、返回工作台、PanelToggle"]
+  Queue --> Head["CenterHead gives=subs：筛选、两个页签（窄时“…”）、返回工作台、PanelToggle"]
   Queue --> Conn["ConnectionNote"]
   Queue --> States["PageLoading / PageReadError"]
-  Queue --> Rows["分段的行和行下问答"]
-  Queue --> Dock["DecideDock 卡位"]
+  Queue --> Rows["分段的行和行下问答：AgentProse"]
+  Rows --> Seen["SeenAll 请知悉段头：useSeenAll、SeenAllConfirm"]
+  Queue --> Dock["Dock 停靠区 → DecideDock 卡位"]
   Dock --> DCard["DecisionCard placement page"]
   DCard --> Step["CardStep 步骤表单：DecisionField"]
   Dock --> Comp["Composer 问秘书"]
@@ -52,7 +54,7 @@ flowchart TB
   Aux --> ND["MapNodeDetail 节点详情"]
   Aux --> Tools["文件、文件页、命令、Diff"]
   classDef shared fill:#eef4ff,stroke:#3b6db3,stroke-width:2px,color:#111
-  class Shell,Rail,LV,Head,Conn,States,DCard,Comp,Aux,MapTabs,ND,Tools shared
+  class Shell,Rail,LV,Head,Conn,States,Seen,DCard,Comp,Aux,MapTabs,ND,Tools shared
 ```
 
 ### 0.3 读和写（一览）
@@ -62,7 +64,7 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`AppShell`（split，`usePanel`）、`RailContainer` / `useNav`、`LineViewContainer`、`AuxPanelContainer` / `useAuxState`、`DecisionCard` 全套块、`DecisionField`、写 hook（`useAnswerCard`、`useCandidateWrite`、`useMarkSeen`、`useAskCard`、`useSaveRule`、`useAttestCard`、`useRecoverKnowledge`）和 `CardWriteError`、`useDecisionQueue`、`Composer`、`CenterHead`、`PanelToggle`、`Button`、`Icon`、`StateSquare`、`ConnectionNote`、`PageLoading`、`PageReadError`、`MapToolbar`、`MapSearch` / `MapSearchResults`、`MapThumb` / `usePanZoom`、`MapLegend`、`ScopeSwitch`、`Crumbs`、`HoverCard`、`MapNodeDetail`；地图上的字和叠加物用 `MapThumb/map-card.ts`（`countLine`、`relatedOf`、`STATE_WORDS` 等）。
+`AppShell`（split，`usePanel`）、`RailContainer`（`navGoalId`） / `useNav`、`LineViewContainer`、`AuxPanelContainer` / `useAuxState`、`DecisionCard` 全套块、`DecisionField`、写 hook（`useAnswerCard`、`useCandidateWrite`、`useAskCard`、`useSaveRule`、`useAttestCard`、`useRecoverKnowledge`）和 `CardWriteError`、`useSeenAll` / `SeenAllConfirm`、`useDecisionQueue`、`Composer`、`CenterHead`（`gives="subs"`、`secondary`、`more`）、`Dock`、`AgentProse`、`TextParts`、`PanelToggle`、`Button`、`Icon`、`StateSquare`、`ConnectionNote`、`PageLoading`、`PageReadError`、`MapToolbar`、`MapSearch` / `MapSearchResults`、`MapThumb` / `usePanZoom`、`MapLegend`、`ScopeSwitch`、`Crumbs`、`HoverCard`、`MapNodeDetail`；地图上的字和叠加物用 `MapThumb/map-card.ts`（`countLine`、`relatedOf`、`STATE_WORDS` 等）。
 
 ### 0.5 和旧页有意不同的地方
 
@@ -75,7 +77,8 @@ flowchart TB
 - 右栏文件、命令、Diff 是共用的真页签（旧页灰着写“还没接通”）；文件页不画“引用到草稿”：本页没有能引用的输入框（lead 主路合并时定）。
 - 右栏地图接上了悬停卡、双击固定、右键新标签打开（节点页）、进入这一层和面包屑、依赖连线、选中任务后的节点详情（地图补齐包）。悬停卡的归属后接模块名（`graph/hover`），空组写“0/0 已满足”（和主对话一致，合并时统一第 8 条）；悬停卡和详情不画“负责”（旧页是桩“未分配”，第 8 条）。详情多了“新标签打开”，列在文件清单里的架构文件多了“打开文件”（同主对话，第 8 条）。
 - 任务图根方格画目标的真实状态（旧页数据模式下取的是示例目标的状态）。
-- 按目标筛选时“标为已读”不画（旧页灰着写“还没接通”，裁定 9）。
+- 单张请知悉上没有“标为已读”：Host 按位置标，单张卡送的是整页的位置，一点就是整页、而且找不回来。请知悉段头右端是“全部标为已读（n 条）”，说法和做法一致；按目标筛选时、已处理页签不画（筛选页的 token Host 只收主对话读出的，裁定 9；决定 121-178）。
+- 看全部目标时地址写 `all=1`，`goal` 留着定工作区，清除筛选不会跳到别的项目（决定 121-178）。
 - 示例底座漏出的东西不再出现（裁定 5）。
 
 ## 1. 这页做什么
@@ -83,7 +86,7 @@ flowchart TB
 - 全局的“需要你决定”队列：两级，“要决定”（卡）和“请知悉”（通知）；另有“已处理”页签，分“已答复、待落实”和“已处理”两段。
 - 点一行，决定卡出现在原来输入框的位置。卡上可以选项、写话、加批注、点动作（重新入队、延后、采用……），每张卡都能先“问秘书”。
 - 左栏和主对话一样能点工作线，中栏换成这条线的线视图；右栏是任务图和架构图，跟着打开的卡走。
-- `goal` 有两个作用：定读哪个工作区；作为队列的目标筛选。
+- `goal` 定读哪个工作区；地址没有 `all` 时它也是队列的目标筛选。`all=1` 时只定工作区，看这个工作区的全部目标（决定 121-178）。
 
 ## 2. 区块和组件树
 
@@ -101,7 +104,8 @@ flowchart TB
 - 延后 / 取消 / 恢复任务（说明 + 原因可选）
 - 放弃候选
 - 恢复这个文件
-- 标为已读前的确认
+
+“全部标为已读”前的确认不是步骤，是请知悉段头下的共用确认卡（`SeenAllConfirm`），见 §4。
 
 ## 3. 数据（读）
 
@@ -111,10 +115,10 @@ flowchart TB
 |---|---|---|---|---|
 | 1 | `bootstrap` | — | `HostGate` 读一次 | 游标 |
 | 2 | `goals/read` | 每个工作区试一次 | 地址有 `?goal=` 时 | 定范围 |
-| 3 | `workspaces/registration` | 工作区 | 每次（`revision: 'page'`，失败算整页） | “标为已读”的 Workspace pin |
+| 3 | `workspaces/registration` | 工作区 | 每次（`revision: 'page'`，失败算整页） | “全部标为已读”的 Workspace pin |
 | 4–8 | 导航读（`goals/list`、`goals/display`、`lines/list`、`goals/adviser-queue`、`decisions/queue` 计数） | 见 `components/Rail/queries.ts` | 左栏那份 | 左栏、筛选栏、页头 |
 | 10 | `lines/archived` | 工作区 | 左栏“已归档”展开时 | 已归档的线 |
-| 11 | `decisions/queue`（正文，翻到底） | 待处理：`waiting_answer` + `notices`；已处理：`answered_pending_application` + `history`；有筛选时带 `goalRef` | 每次；一个查询 | 队列、卡 |
+| 11 | `decisions/queue`（正文，翻到底） | 待处理：`waiting_answer` + `notices`；已处理：`answered_pending_application` + `history`；有筛选时带 `goalRef`（`all=1` 时不带） | 每次；一个查询 | 队列、卡 |
 | 12 | `plans/proposal` + `decisions/candidate-card` | 候选卡的 pin | 每张待答候选卡各一次 | 候选卡详情 |
 | 13 | `architecture/proposal-batch-files` | batchRef | 有待答结构提案卡时，每张一次 | 结构提案卡详情 |
 | 14 | `knowledge/problems` + `knowledge/recovery-items` | noticeId | 每条知识类请知悉 | 通知的详情和“恢复” |
@@ -154,7 +158,7 @@ flowchart TB
 | “核对未知结果”→ 步骤 | `executions/resolve-unknown {runRef, reason}`，`expected` Run pin | 卡关掉 | `attestWriteTextOf` | **要**：判断必填 |
 | “延后 / 取消 / 恢复任务”→ 步骤 | `plans/propose` 无 issues 再 `plans/apply`，都钉 Goal pin | 卡关掉，任务图变 | `planWriteTextOf` | **要**；原因可选 |
 | “添加修复任务”→ 步骤 | 同上，草稿里加修复任务；理由的来源是失败检查的报告 | 卡关掉 | 没有公开角色时“写入失败。”；其余 `planWriteTextOf` | **要**：名字必填、至少勾一个检查 |
-| “标为已读”（请知悉） | `decisions/notices/seen {workspace, displayToken, seenThrough}`，`expected:[Workspace pin]` | 这条离开请知悉 | `cardWriteTextOf` | 还有没恢复的文件时**要**；按目标筛选时不画 |
+| 请知悉段头的“全部标为已读（n 条）”（n 是这一页显示的请知悉条数；单张卡上没有“标为已读”） | `decisions/notices/seen {workspace, displayToken, seenThrough}`，token 和 `seenThrough` 取最后一条请知悉所在页的（Host 的翻页把前面的页算作已显示，最后一页的位置盖住前面所有页），`expected:[Workspace pin]` | 这一页显示的请知悉都离开；开着的是请知悉卡就关上 | `cardWriteTextOf`，写在段头下 | 还有没恢复的文件时**要**：段头下出确认卡“还有 n 个文件没恢复，标为已读后这里就看不到恢复入口了。”（取消 / 全部标为已读，写入中 Esc 不关）；按目标筛选时、已处理页签不画 |
 | 通知详情行尾“恢复”→ 步骤 | `knowledge/recover {noticeId, itemNo}` | 那一行变“已恢复” | `knowledgeWriteTextOf` | **要** |
 | “以后这类都这样…”→ 步骤“存成规则” | `autonomy-rules/create {actions, scope, limits, expiresAt:null, approvedFrom}` | 卡上写“已存成规则，以后这类直接放行”和规则行 | “没存上：”+ `projectWriteTextOf` | **要**（选范围） |
 | 问秘书输入框“发送” | 同“只问秘书” | 问答接到这一行下面，输入框关掉 | `writeTextOf`，写在输入框脚 | 无 |
@@ -165,9 +169,9 @@ flowchart TB
 
 ## 5. 本页的界面状态
 
-- 地址栏（replace，裁定 4）：`goal`（筛选）、`tab`（`open` / `done`）、`card`（打开的卡）；开着线时 `lineProject`、`lineSession`。
+- 地址栏（replace，裁定 4）：`goal`（工作区，没有 `all` 时也是筛选）、`all`（`1` 是看全部目标）、`tab`（`open` / `done`）、`card`（打开的卡）；开着线时 `lineProject`、`lineSession`。
 - 页内：卡的“稍后处理”、详情展开；每张卡自己的输入（选项、说明、批注、批注开合）、在途、失败，按卡键存，换卡不带走、回来还在、答复成功清掉；步骤和表单（离开这张卡就关）；落实重试（只在这次页面里有效，裁定 17）；存规则提议；问秘书（哪张卡、草稿、在途、失败、行下问答，只在页内，裁定 17）；右栏地图（页签、要画的目标、选中、视图、范围、冲突点亮记在点亮它的卡上、进入的层、展开、悬停、查找、图例、固定）。
-- 本机（裁定 15）：主题、两栏宽度、右栏开合。
+- 本机（裁定 15）：主题、两栏宽度、右栏开合；开着卡时停靠区的高度（决定 121-178）。
 
 ## 6. 交互细节
 
@@ -176,8 +180,10 @@ flowchart TB
 - **悬停**：左栏线行的信息卡（只用已读数据）；地图节点的信息卡；线视图控制按钮和两种发法的说明卡。
 - **拖动分隔**：共用外框（一步 16px，Shift 64px，Home 复原，End 最大，双击复原；左栏 180–360，右栏 360 到“总宽 − 左栏 − 360”）。
 - **滚动**：队列区底部 28px 渐隐；地图缩略图可拖动平移、滚轮。
+- **停靠区**（决定 121-178 规则 3）：开着卡时停靠区限高，卡头和按钮留在屏上，只有卡的正文滚。上面留的高度按队列量：从中栏顶量到队列第三行的底（筛选行、段头都算），加底部渐隐，开着那一行下面的问答不算；不足三行时量到最后一行。所以打开最高的卡、展开详情，队列也总露三行。停靠区和队列之间的横分隔可拖（↑ ↓、Home、双击恢复），拖过的高度记在本机。
+- **页头和筛选行**：筛选的目标名（浅字）先缩，浅字缩没了页头标题“需要你决定”才缩；中栏窄于 32rem 时清除筛选和待处理 / 已处理收进“…”，“返回工作台”和右栏开关在外面。筛选行只占一行：目标名带省略号，悬停看全文，× 不缩。页头浅字和筛选行的目标名是去掉记号的短标题。
 - **下一条**：在当前列表里循环（不分级别），位置 n/m 只数同一级别的行。
-- **问秘书**：卡换成输入框，草稿预填说明框里的话（有说明框时）；点 × 回到卡。
+- **问秘书**：卡换成输入框，草稿预填说明框里的话（有说明框时）；点 × 回到卡。行下秘书的回答按 Markdown 画（`AgentProse`，和成员页的问一问一样）。
 - 答完的卡如果点亮了冲突，右栏回到“当前工作”。
 - 地图上点一个在队列里有卡的任务，同时打开那张卡（`cardFor`；已处理页签、开着线时没有，节点审核卡不给）。
 - **定时器**：本页自己没有。
@@ -208,16 +214,18 @@ flowchart TB
 - 左栏已完成的目标：交付页（裁定 18）。
 - “设置”：`settings?<本页全部参数>&from=decide`，设置页返回回到本页带原参数。
 
-进来的链接：主对话左栏、目标栏、卡位“全部”“暂时读不到”：`decide?goal=`；任务图页“需要关注 · 需要你决定 n 张卡”：`decide`（不带目标）。
+进来的链接（决定 121-178）：主对话卡位的“全部”、主对话左栏的“需要你决定”（卡位里没有卡、而队列说有时）、任务图页“需要关注 · 需要你决定 n 张卡”：都是 `decide?goal=&all=1`，看这个目标所在工作区的全部。
 
 ## 9. 测试钉住的行为
 
 新测试在 `tests/web/pages/` 下四个文件（场景 `Decide.scene.mjs`，小工具 `decide-scene.tsx`：每个测试一份新场景、补场景不答的写），编号沿用旧测试；真 Host 冒烟 `tests/e2e/decide.e2e.test.ts`。
 
-- **队列（`decide-queue.test.tsx`）**：左栏“需要你决定”数待答卡，点了打开第一张（D01）；三条自动返工是“请知悉”行，第一条按摘要写（D02）；点目标行队列只剩这个目标，筛选栏写它（D03）；首读在路上时不说“没有要处理的”（Q10）；读不到的来源写出来，页面不说空（D9）；默认“待处理”，“已处理”列答过的卡、“看答复”时才读答复正文（D09/D10）；`?goal=` 画筛选栏，清除后读全部目标（Q2）；`?goal=` 点亮这个目标行，再点同一行看全部（Q2b）；地址里的卡打开，不在了回到第一张（裁定 4）；右栏收起时“下一条”不读（D16）；“稍后处理”关卡、行留着（D17）；“返回工作台”带目标、秘书行是回主对话的链接（D11/D45）。
+- **队列（`decide-queue.test.tsx`）**：左栏“需要你决定”数待答卡，点了打开第一张（D01）；三条自动返工是“请知悉”行，第一条按摘要写（D02）；点目标行队列只剩这个目标，筛选栏写它（D03）；首读在路上时不说“没有要处理的”（Q10）；读不到的来源写出来，页面不说空（D9）；默认“待处理”，“已处理”列答过的卡、“看答复”时才读答复正文（D09/D10）；`?goal=` 画筛选栏，清除后写 `all=1`、留着 `goal`，读这个工作区的全部目标（Q2）；`?goal=` 点亮这个目标行，再点同一行看全部（Q2b）；“清除筛选”、筛选栏的 ×、再点亮着的目标行、左栏“需要你决定”“请知悉”五个入口，在两个项目的 Host 上都留在这个目标所在的工作区、地址里 `goal` 还在（3a-2/WI-11，决定 121-178）；地址里的卡打开，不在了回到第一张（裁定 4）；右栏收起时“下一条”不读（D16）；“稍后处理”关卡、行留着（D17）；“返回工作台”带目标、秘书行是回主对话的链接（D11/D45）。
 - **写（`decide-writes.test.tsx`）**：重新入队原因空时确认灰，然后送 Task、Run 和 Goal + Run pin（D34/D22）；说明框的话进重新检查的说明（T5/D26/②）；延后任务提议新计划并采用，都钉 Goal（D20）；目标中断卡的“继续”启动目标驱动（D24）；冲突卡要选项，用冲突选择和 pins 答复，“重试落实”重放（D30b/D30/B5-1）；“采用”带 proposal 和 Goal pin，过期的灰、“放弃”先问（GAPA1 T1/T2）；批准派活放行卡后提议“以后这类都这样吗”并存目标规则（A3 T1）。
-- **请知悉、问秘书、右栏和线（`decide-notices.test.tsx`）**：“标为已读”送这一页自己的 token 和位置（D28）；按目标筛选时“标为已读”不画、不写（N06）；撤回的注记列文件，“标为已读”先问，“恢复”写一项、行消失（⑤a）；“问秘书”打开输入框引用卡、不读，空问题发送灰，“不问了”回到卡（D31/D44b/D41）；没有请求轮的卡在卡的目标上提交、问答写新一轮（D43b/D44a）；停止卡的路径打开任务图（N01/⑤）；“在架构图里看”读架构、切页签、点亮两目标（N02/⑥）；工作线用它的键读 `lines/read`，回去后不再读（D04/Q7）。
+- **请知悉、问秘书、右栏和线（`decide-notices.test.tsx`）**：单张请知悉没有“标为已读”；段头的“全部标为已读（5 条）”有能恢复的文件时先问，确认后带这一页的 token、位置和工作区 pin 写一次，请知悉都离开（D28）；按目标筛选时“全部标为已读”不画、不写（N06）；撤回的注记列文件，“恢复”写一项、行消失（⑤a）；“问秘书”打开输入框引用卡、不读，空问题发送灰，“不问了”回到卡（D31/D44b/D41）；没有请求轮的卡在卡的目标上提交、问答写新一轮（D43b/D44a）；停止卡的路径打开任务图（N01/⑤）；“在架构图里看”读架构、切页签、点亮两目标（N02/⑥）；工作线用它的键读 `lines/read`，回去后不再读（D04/Q7）。
 - **右栏地图（`decide-map.test.tsx`）**：任务图读 `graph/hover`，卡路径读详情（E3D-17 ⑤）；`graph/detail` 读失败时树、页签照旧（N12）；点一个在队列里有卡的任务打开那张卡，它的悬停卡和详情不画“负责”；没有目标筛选时左栏链接带导航选中的目标。
+
+- **决定 121-178 加的**：两页请知悉时 n 是两页合计、窗口取最后一页的（`tests/web/view-model/E3D-15-cards-pure.test.ts` 的 A5）；问秘书的回答按 Markdown 画（`text-render.test.tsx` 的 B5）；请知悉行和卡标题把 id、路径、时间写成页面的话，悬停看全值，候选卡的理由、返工原因换名，预算分位（`text-spread.test.tsx` 的 R4）；“会装上的检查”写检查 id、命令在下面（R6）；审阅意见和检查缺口一条一行（R8）；页头“…”里的清除筛选和两个页签（`head-more.test.tsx`）。几何在 `tests/e2e/`：按长名目标筛选、两段队列、开着最高的卡和详情，1024×600、1280×720、1280×600 下卡的按钮都在窗口里、队列露三整行，横线拖过的高度重开页面还在（`dock.e2e.test.ts`）；卡头只有路径缩（`shrink.e2e.test.ts`）。
 
 没测到的：预算（D35/D35b）、核对未知（D25）、添加修复（D21/D36/D37）、恢复 / 取消任务（D27/D23）、撤回检查（①）这几步的生产代码做了，但场景里四张停止卡共用同一个 Task 行，测不到。
 
@@ -238,7 +246,7 @@ flowchart TB
 
 不在主路上的：知识通知的详情和“恢复”、存规则提议、结构提案卡的文件清单、撤回检查并重新检查、添加修复任务、核对未知结果（出现时必须能做）、答复框的批注、“看答复”、问秘书和行下问答、左栏已归档线和悬停卡、中栏线视图、右栏的架构图页签、大纲、查找、图例、固定、进入这一层、缩略平移、关系连线、文件 / 命令 / Diff、深浅切换、分隔拖动、放大右栏。
 
-已定（裁定 9、23）：能用的都搬，这次不藏；没接通的（修复步骤的“报告”链接、按目标筛选时的“标为已读”）不画。
+已定（裁定 9、23）：能用的都搬，这次不藏；没接通的（修复步骤的“报告”链接、按目标筛选时的“全部标为已读”）不画。
 
 ## 13. 截图
 

@@ -27,6 +27,17 @@ function open(path = '/main?goal=scene-goal', reply: Reply = () => undefined) {
   return { host, calls, ...view };
 }
 const card = async (level = '要决定') => within(await screen.findByRole('region', { name: level }));
+/** A reverted knowledge notice first in the queue, its two files still to recover (the Decide scene's shapes). */
+const REVERTED: Reply = (route, input) => {
+  if (route === 'knowledge/recovery-items') return { status: 'ready', value: { items: [
+    { itemNo: 1, kind: 'reverted', path: '.workbench/modules/core.json' }, { itemNo: 2, kind: 'reverted', path: '.workbench/architecture.json' }] } };
+  if (route !== 'decisions/queue') return undefined;
+  const queue = structuredClone(scene.reply(route, input)) as { value: { notices: unknown[] } };
+  queue.value.notices.unshift({ itemKey: 'project_notice:scene-reverted', category: 'project_notice', subject: { kind: 'project',
+    projectRef: { projectId: 'e3w-scene' } }, position: { kind: 'commit', cursor: 'c0000000001', itemKey: 'project_notice:scene-reverted' },
+  summary: '架构图和注记被撤回了 2 处', objects: [], rework: null, noticeKind: 'knowledge_reverted' });
+  return queue;
+};
 const composer = () => screen.queryByRole('textbox', { name: '发给秘书' });
 
 describe('主对话 dock: the Goal bar and the card slot', () => {
@@ -36,6 +47,8 @@ describe('主对话 dock: the Goal bar and the card slot', () => {
     const first = await card();
     expect(first.getByText('没有覆盖验收的检查')).toBeInTheDocument();
     expect(first.getByText('1 / 5')).toBeInTheDocument();
+    /* 3a-2: 全部 is every Goal of this Goal's project, not this Goal's filter */
+    expect(first.getByRole('link', { name: '全部' })).toHaveAttribute('href', '/decide?goal=scene-goal&all=1');
     expect(composer()).toBeNull();
     const reads = calls('decisions/queue').length;
     await user.click(first.getByRole('button', { name: '下一条' }));
@@ -61,16 +74,37 @@ describe('主对话 dock: the Goal bar and the card slot', () => {
     await waitFor(() => expect(screen.queryByText('引用：没有覆盖验收的检查')).toBeNull());
   });
 
-  it('T-A15: 请知悉 opens from the rail without a write; 标为已读 writes once with the page token and the Workspace revision', async () => {
+  it('T-A15: 请知悉 opens from the rail without a write; 全部标为已读（1 条） writes once with the page token and the Workspace revision', async () => {
     const { user, calls } = open();
     await user.click(await screen.findByRole('button', { name: /请知悉/ }));
     const notice = await card('请知悉');
     expect(calls('decisions/notices/seen')).toEqual([]);
-    await user.click(notice.getByRole('button', { name: '标为已读' }));
+    expect(notice.queryByRole('button', { name: '标为已读' })).toBeNull();
+    await user.click(notice.getByRole('button', { name: '全部标为已读（1 条）' }));
     await waitFor(() => expect(calls('decisions/notices/seen')).toHaveLength(1));
     const sent = calls('decisions/notices/seen')[0]!.input as Write;
     expect(sent.input).toMatchObject({ displayToken: 'scene-display-token' });
     expect(sent.meta.expected).toEqual([expect.objectContaining({ revision: 1 })]);
+  });
+
+  it('W3: while files can still be recovered 全部标为已读 asks first with Decide’s card and words; 取消 sends nothing and gives the focus back', async () => {
+    const { user, calls } = open('/main?goal=scene-goal', REVERTED);
+    await user.click(await screen.findByRole('button', { name: /请知悉/ }));
+    await (await card('请知悉')).findByText(/要恢复文件，到“需要你决定”页。/);
+    await user.click((await card('请知悉')).getByRole('button', { name: '全部标为已读（2 条）' }));
+    const ask = () => within(screen.getByRole('alertdialog', { name: '确认全部标为已读' }));
+    expect(ask().getByText('还有 2 个文件没恢复，标为已读后这里就看不到恢复入口了。')).toBeInTheDocument();
+    await user.click(ask().getByRole('button', { name: '取消' }));
+    expect(calls('decisions/notices/seen')).toEqual([]);
+    await waitFor(() => expect(screen.getByRole('button', { name: '全部标为已读（2 条）' })).toHaveFocus());
+    /* review rl-2: leaving the card while it asks ends the question; back on 请知悉 the notice itself shows */
+    await user.click(screen.getByRole('button', { name: '全部标为已读（2 条）' }));
+    await user.click(screen.getByTitle('打开第一条要决定的事'));
+    await user.click(screen.getByRole('button', { name: /请知悉/ }));
+    expect([screen.queryByRole('alertdialog'), (await card('请知悉')).getByText('架构图和注记被撤回了 2 处')]).toEqual([null, expect.anything()]);
+    await user.click(screen.getByRole('button', { name: '全部标为已读（2 条）' }));
+    await user.click(ask().getByRole('button', { name: '全部标为已读' }));
+    await waitFor(() => expect(calls('decisions/notices/seen')).toHaveLength(1));
   });
 });
 

@@ -1,6 +1,6 @@
 # 交付页（done）：完成与交付
 
-规格和落地（11-30 起草、12-01 按代码更新，lead 裁定见 README）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q10：“稍后处理”收起交付卡后，同一目标上没有入口把它叫回来（换个目标再换回来才回来）。
@@ -14,10 +14,10 @@
 
 | 文件 | 管什么 |
 |---|---|
-| `DonePage.tsx` | 路由页。读地址（没带 `goal` 时把导航读选中的目标用 replace 写回）；页内状态（草稿和引用、问秘书/有问题、卡的“稍后处理”和“详情”、本页加的行）；外框里放左栏、中栏 `DoneCentre`（页头、交付、本页的行、底部的目标栏 + 交付卡 + 输入框）、右栏 `DonePanel`。卡上三个写的失败进对话的系统行，问秘书的失败进输入框脚注；在途时再点不再写。 |
+| `DonePage.tsx` | 路由页。读地址（没带 `goal` 时把导航读选中的目标用 replace 写回）；页内状态（草稿和引用、问秘书/有问题、卡的“稍后处理”和“详情”、本页加的行）；外框里放左栏、中栏 `DoneCentre`（页头、交付、本页的行、底部的目标栏 + 交付卡 + 输入框）、右栏 `DonePanel`。页头的目标名是短标题，用 `InlineText` 画，放不下时只有它缩；中栏窄于 32rem 时显示档收进“…”。底部放在共用的停靠区 `Dock` 里，交付卡开着时限高（决定 121-178）。卡上三个写的失败进对话的系统行，问秘书的失败进输入框脚注；在途时再点不再写。 |
 | `queries.ts` | `useDoneRead`：导航读、验收轮、交付、`architecture/change-scope`、每个任务的 `graph/detail` 摘要、改动文件的加减行数、返工和接续的 Run 与续做说明、用量、点开的报告正文。互不依赖的并行；转换用 view-model 的 `adaptDone`。 |
 | `actions.ts` | `useDoneWrites`：知道了、我要审查、有问题、问秘书。 |
-| `DeliveryCard.tsx` | 交付的五段：段头开合（“完全展开”档默认全开，换档重来）、验收要求行和详情（报告名是按钮）、按模块分组的文件和改动它的任务、以后再做和提交与推送、返工与接续行、用量表（角色和 token 两列）。 |
+| `DeliveryCard.tsx` | 交付的五段：段头开合（“完全展开”档默认全开，换档重来）、验收要求行和详情（报告名是按钮）、按模块分组的文件和改动它的任务、以后再做和提交与推送、返工与接续行、用量表（角色和 token 两列）。决定 121-178：验收要求的行头一条检查写它的命令，几条写“n 条检查”；详情里每条检查各写命令（`Code`）和各轮结果，轮次行去重，只在两项之间放“·”，检查人写“你”；报告名悬停是 `sha256:` 全值，点开的报告用 `StructuredOutput` 画成检查、命令、结果、输出尾部，原文折起；不跑命令的平台见证检查的报告画它的 `reportText`（Markdown），原文折起；不是 JSON 的报告照原样一段字（它是程序输出，不按 Markdown 画）；返工原因里的 id、路径写成页面的话，悬停看全值（`TextParts`）；token 数分位。 |
 | `DoneMap.tsx` | 右栏两张图：任务图（树 / 大纲、查找、进入一层、固定、悬停卡、依赖线、节点详情；选中任务用共用的 `readNodeDetail` 读详情）、架构图（当前工作画本目标改过的子模块，全部画整棵；只是本地切换）；右键开节点页（`DoneNodePage`：只画详情，没有固定和进入这一层）。图例和状态词是本页的。 |
 | `done.css` | 旧板 `<style>` 里本页独有的规则，前缀 `:where([data-page="done"])`。 |
 | `README.md` | 本目录说明。 |
@@ -33,12 +33,12 @@ flowchart TB
   Shell --> Centre["DoneCentre 中栏"]
   Shell --> Panel["DonePanel 右栏"]
   Centre --> Conn["ConnectionNote"]
-  Centre --> Head["CenterHead：目标名、秘书、自治档只读"]
-  Head --> HeadParts["Tabs 只有对话、DensityMenu、PanelToggle"]
+  Centre --> Head["CenterHead：目标名（InlineText）、秘书、自治档只读"]
+  Head --> HeadParts["Tabs 只有对话、DensityMenu（窄时“…”）、PanelToggle"]
   Centre --> States["PageLoading / PageReadError / 空态句"]
-  Centre --> Card["DeliveryCard 五段"]
+  Centre --> Card["DeliveryCard 五段：Code、StructuredOutput"]
   Centre --> Log["本页的行：SysLine、UserBubble、AgentProse"]
-  Centre --> Dock["底部"]
+  Centre --> Dock["底部：Dock 停靠区"]
   Dock --> GoalBar["GoalBarContainer 目标栏"]
   Dock --> Notice["DecisionCard 请知悉交付卡"]
   Dock --> Comp["Composer 问秘书、有问题"]
@@ -59,7 +59,7 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`AppShell`（split，`usePanel`、`useDensity`）、`RailContainer`、`useNav`、`CenterHead`、`Tabs`、`DensityMenu`、`PanelToggle`、`ConnectionNote`、`PageLoading`、`PageReadError`、`GoalBarContainer`（`view` 给“查看交付”）、`DecisionCard`（请知悉外形）、`Composer`、`SysLine`、`UserBubble`、`AgentProse`、`useStickToBottom`、`AuxPanelContainer` / `useAuxState`、`MapToolbar`、`MapSearch` / `MapSearchResults`、`MapThumb` / `usePanZoom`、`NodeDetail` / `readNodeDetail`、`HoverCard`、`Crumbs`、`ScopeSwitch`（本页加了 `workTitle`）、`Icon`。布局用 `src/web/maps/`。
+`AppShell`（split，`usePanel`、`useDensity`）、`RailContainer`、`useNav`、`CenterHead`（`titleNode`、`secondary`、`more`）、`Tabs`、`DensityMenu` / `densityMoreGroup`、`PanelToggle`、`ConnectionNote`、`PageLoading`、`PageReadError`、`Dock`、`GoalBarContainer`（`view` 给“查看交付”）、`DecisionCard`（请知悉外形）、`Composer`、`SysLine`、`UserBubble`、`AgentProse`、`useStickToBottom`、`InlineText`、`Code`、`StructuredOutput`、`TextParts`、`AuxPanelContainer` / `useAuxState`、`MapToolbar`、`MapSearch` / `MapSearchResults`、`MapThumb` / `usePanZoom`、`NodeDetail` / `readNodeDetail`、`HoverCard`、`Crumbs`、`ScopeSwitch`（本页加了 `workTitle`）、`Icon`。布局用 `src/web/maps/`。
 
 ### 0.5 和旧页有意不同的地方
 
@@ -134,12 +134,14 @@ flowchart TB
 ## 6. 交互细节
 
 - **Esc**：取消确认卡里 = “不取消”，焦点回到“取消”按钮（共用 `ConfirmCard`）。地图查找框按裁定 12：第一次清掉查找词并收起结果，第二次离开输入框；回车选第一个命中。
-- **回车**：输入框不回车发送（裁定 16）。
+- **回车**：输入框不回车发送（裁定 16）。决定 121-178 重开：第 5 包加 Ctrl/⌘+Enter 发送，中文输入法组字时不触发，还没做。
 - **悬停**：右栏树节点出悬停卡；节点详情里关系项悬停画依赖线。
 - **双击**树节点 = 固定，最多 3 个；详情里“固定 / 取消固定”。**右键**开节点页。
 - **“查看交付”**：目标已完成时目标栏上有，滚到交付卡。
 - **拖动分隔、右栏放大/隐藏**：共用外框和右栏。
 - 交付卡的说明是多行字，按换行显示。
+- **停靠区**：交付卡开着时停靠区限高，卡头和按钮留在屏上，只有卡的正文滚；横分隔可拖高，拖过的高度记在本机（决定 121-178 规则 3）。
+- **窄中栏**：页头只缩目标名；中栏窄于 33.75rem、28.75rem 时浅字依次不画，窄于 32rem 时显示档收进“…”。
 - **定时器**：没有（本页不画 Run 块）。
 
 ## 7. 页面的几种状态
@@ -180,7 +182,7 @@ flowchart TB
 新测试在 `tests/web/pages/Done.test.tsx`（场景 `Done.scene.mjs`），编号沿用旧测试；真 Host 冒烟 `tests/e2e/done.e2e.test.ts`。
 
 - **外框（D01、D21、T4、N51、D02、D13b、D16②）**：收件两行和“需要你决定”链到带目标的主对话；页头的自治档只读、没有菜单；完成的目标没有暂停、继续、重新入队；没完成的目标画五段和输入框、没有卡；地址里没有目标时选第一个没结束的。
-- **五段（D03–D12、D15⑥）**：段头就是交付摘要（“1/1 通过 · 验收检查 2 轮”）；要求行写通过 / 未通过 / 待检查，验收是义务标题，检查人写“人”，检查写命令，每次检查写“第 n 轮”；报告点开只读一次 `materials/open`，原样显示；文件每个只出现一次，按模块分组，带工作区加减行数；文件下写改动它的任务，每个一次，点了打开右栏对应处；“没有做的”列延后和未来占位；一个任务返工两次（自动、人）；中断后的接续一行、带续做说明的三行；用量一个角色一行、token 相加；“提交与推送”写自动模式不提交。
+- **五段（D03–D12、D15⑥）**：段头就是交付摘要（“1/1 通过 · 验收检查 2 轮”）；要求行写通过 / 未通过 / 待检查，验收是义务标题，检查人写“你”；一条要求有两条检查时行头写“2 条检查”，详情里每条检查各写命令和各轮结果（“第 n 轮 通过”），轮次行不重复、行尾不挂“·”；报告点开只读一次 `materials/open`，画成摘要（检查、命令、“通过，退出码 0，0 秒”），原文折起，展开等于缩进 2 的原文；见证检查的报告画它的说明（D06/W5），不是 JSON 的报告照原样一段字（D11），报告名悬停是整串 `sha256:`（B16）；文件每个只出现一次，按模块分组，带工作区加减行数；文件下写改动它的任务，每个一次，点了打开右栏对应处；“没有做的”列延后和未来占位；一个任务返工两次（自动、人）；中断后的接续一行、带续做说明的三行；用量一个角色一行、token 相加并分位（5,625）；“提交与推送”写自动模式不提交。每条检查各写各的结果另有 `text-spread.test.tsx` 的“Done”一条（决定 121-178）。
 - **交付卡（D15①–④、⑦–⑩、G5c-3）**：“知道了”用读到的版本写一次，卡写“确认过、不等于审查过”；“我要审查”向秘书问一次带目标名的问题，那一行链到秘书；“有问题”发一次人工干预，文件引用留在草稿并说明，“不说了”清掉；没有秘书时两条消息灰、“知道了”仍可写；失败是一句中文、不带路由名；在途再点不再写；交付读失败时卡灰、“提交与推送”说真话；“稍后处理”换目标再换回来，卡还在。
 - **问秘书和右栏（D14、D14b、D19、G5c-1、G5c-2、D15①④ aux）**：问秘书在目标上提交文字和引用的行，每次新命令号；空草稿不发；“文件”只读一次 `files/list`；要求的“在任务图里看”打开它的关口任务；当前工作 / 全部是本地切换；右键新标签打开任务的节点页，是 `.is-page`、没有“固定”。
 - **重读（D18）**：一次变化通知只把交付重读一次。
@@ -235,6 +237,7 @@ flowchart TB
 - **Q10 “稍后处理”后叫回来**：**待定**。现在同一目标上没有入口，换个目标再换回来卡才回来。
 - **Q11 线视图**：已定，交付页不画线视图，左栏的线点了去成员页（裁定 13）。
 - **Q12 用量表的“角色”列**：**待定**。现在照旧用 `roleBinding.templateId`，可能是机器 id。
+- **见证检查的报告**（决定 121-178 W5）：认法是轮次读里这条检查没有命令（平台见证检查），把 `reportText` 当 Markdown 摘出来，不按英文原文猜。真数据里见证报告挂在探索任务的检查轮上，交付页还开不到它们；入口以后在执行链的检查行开（polish.md“不做、以后”）。
 
 另外合并时 lead 定的：左栏已完成目标直达交付页（第 4 条）；策略说明不画、右键开节点页（第 5 条）；计划页和交付页用共用的 `readNodeDetail`（第 9 条）；悬停卡和详情的“负责 —”也不画，交切换包做。
 

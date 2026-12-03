@@ -7,8 +7,9 @@ import { finishTree, crumbsOf, type MapNode, type MapSource, type MapTree } from
 import { taskSquare } from '../../maps/squares.js';
 import { isActiveState, stateRank } from '../../maps/state.js';
 import type { Bar, TrackModel, TrackTask, TrackTime } from '../../maps/track.js';
-import { dur, fmtCount, hm, minuteOf, stamp, timeText } from '../../maps/time.js';
+import { dur, hm, minuteOf, stamp, timeText } from '../../maps/time.js';
 import type { TaskMapData } from '../../view-model/task-map.js';
+import { fmtCount, goalLabelOf, type TextPart } from '../../view-model/text.js';
 
 export const WORDS: Readonly<Record<string, string>> = {
   decide: '需要你决定', failed: '失败', blocked: '受阻', running: '执行中', verifying: '验证中', waiting: '已暂停，可继续', claimable: '可领取',
@@ -30,7 +31,7 @@ type Running = TaskMapData['running'][string];
 export type TmSource = MapSource & {
   kind: 'goal' | 'stage' | 'task'; kids: TmSource[]; sem: string;
   gate?: boolean; optional?: boolean; att?: number | null; stageId?: string | null; statusNote?: string;
-  running?: Running | null; gaps?: string; anchors?: number; rework?: string[]; reworkCap?: number | null; deps?: string[];
+  running?: Running | null; gaps?: string; anchors?: number; rework?: TextPart[][]; reworkCap?: number | null; deps?: string[];
 };
 export type TmNode = MapNode<TmSource>;
 export type TmTree = MapTree<TmSource> & {
@@ -95,9 +96,10 @@ export function taskTip(n: TmNode): string {
   return n.name + '，' + wordOf(n.st) + (n.source.gate ? '（验收）' : '') + (n.source.optional ? '（可选）' : '') + (n.why ? '：' + n.why : '');
 }
 
-/** The Goal as the bar and 目标验收's 归属 name it: 目标 n · <name> when the Host numbered it. */
+/** The Goal as the bar and 目标验收's 归属 name it (`goalLabelOf`: 目标 n · <name> when the Host numbered it, the name
+ * without its inline marks; `name` is the Goal's title, which is its own title). */
 export function goalLabel(goal: TaskMapData['goal']): string {
-  return typeof goal.ordinal === 'number' ? '目标 ' + goal.ordinal + ' · ' + goal.name : goal.name;
+  return goalLabelOf({ ordinal: goal.ordinal ?? null, objective: goal.name });
 }
 
 /** A group's square: the Goal's own state at the root, a folded group its most urgent child, else the share. */

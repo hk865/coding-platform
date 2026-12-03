@@ -1,7 +1,7 @@
 /**
  * The 字号 scale (layout 121-176): the layout code stays in the 13px design's px and the page's edge converts. At the
  * default 13 nothing changes; at 10 a drag, a pan and a card follow the pointer and the layout in real px. Expected
- * values: the layout's own numbers (AppShell 232, S5-map-parts' 10px pan, HoverCard's 120 / 64 / 272) times 10/13,
+ * values: the layout's own numbers (AppShell 232, S5-map-parts' 10px pan, a map card's anchor 120 / 64 / 20 / 28) times 10/13,
  * and the root rule 1rem = 16px at 13 (kit.css).
  */
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -58,10 +58,9 @@ describe('at 字号 10', () => {
     expect(container.querySelector<HTMLElement>('.tree')!.style.top).toBe('-10px');
   });
 
-  it('a map card is placed and clamped at the scale (catches a card left at the 13px place beside a smaller map)', () => {
-    render(<HoverCard name="src/core" rows={[]} placement={{ kind: 'map', x: 120, top: '64px', bottom: 'auto' }} />);
-    const card = screen.getByRole('tooltip');
-    expect(card.style.left).toBe(`clamp(0px, ${at10(120)}, 100% - ${at10(272)})`);
-    expect(card.style.top).toBe(at10(64));
+  it('a map card anchors at its node at the scale (catches an anchor left at the 13px place beside a smaller map)', () => {
+    const { container } = render(<HoverCard name="src/core" rows={[]} placement={{ kind: 'map', box: { x: 120, y: 64, w: 20, h: 28 }, side: 'below', within: '.pane' }} />);
+    const at = container.querySelector<HTMLElement>('.hc-at')!;
+    expect([at.style.left, at.style.top, at.style.width, at.style.height]).toEqual([at10(120), at10(64), at10(20), at10(28)]);
   });
 });

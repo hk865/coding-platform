@@ -29,7 +29,7 @@ export function DecisionCardHead({ square, level, path, locate, pos, allTo, hasN
     <div className="dc-head">
       <StateSquare state={square} size={8} />
       <span className="lvl">{level}</span>
-      <Button kind="text" className="ellipsis" busy={locate.off} title={locate.tip} onClick={locate.onLocate}>{path}</Button>
+      <Button kind="text" className="ellipsis" busy={locate.off} title={locate.tip ? path + ' · ' + locate.tip : path} onClick={locate.onLocate}>{path}</Button>
       <span className="pos">{pos}</span>
       {allTo ? <Link className="btn-text" to={allTo} title="“需要你决定”页：全部目标的待处理和已处理">全部</Link> : null}
       {hasNext ? <Button size="sm" kind="icon" icon="chevRight" aria-label="下一条" title="下一条" busy={busy} onClick={onNext} /> : null}

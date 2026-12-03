@@ -121,7 +121,8 @@ export async function readNav(client: HostClient, goalId: string | null, signal:
   }), () => null);
   const [main, lines, adviser, counts] = await Promise.all([chrome(), read('lines/list', { workspace: scope }), adviserQueue, queue]);
   return {
-    reads: { goals: main.goals, lines, display: main.shown, queue: counts, adviserQueue: adviser, phase: main.tasks, tasks: main.tasks },
+    reads: { goals: main.goals, lines, display: main.shown, queue: counts, adviserQueue: adviser, phase: main.tasks, tasks: main.tasks,
+      projectName: boot.workspaces.find((workspace) => workspace.scope.workspaceId === scope.workspaceId)?.name ?? '' },
     selectedGoalId: main.selected,
     scope,
   };

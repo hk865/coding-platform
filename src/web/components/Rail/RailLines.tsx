@@ -6,10 +6,10 @@ import { RailLineRow } from './RailLineRow.js';
 /**
  * 工作线: the counts on the label line, Main's 顺序已变 · 重新排序, the rows, and the archived lines behind one quiet
  * row. On the list rails the archived names open in a box under that row; on Chain's and Member's they follow it as
- * ordinary rows. One card is open at a time, measured against the rail when it opens.
+ * ordinary rows. One card is open at a time; it stays inside the rail (`HoverCard`'s rail place).
  */
 export function RailLines({ variant, head, headTip, stale, rows, archived }: RailLinesView) {
-  const cards = useHoverCard('.rail');
+  const cards = useHoverCard();
   const row = (line: (typeof rows)[number], as: 'list' | 'twoLine' | 'archivedName') => (
     <RailLineRow key={line.id} row={line} variant={as} hover={cards.bind(line.id, line.defaultUp)}
       open={cards.openId === line.id} up={cards.up} />

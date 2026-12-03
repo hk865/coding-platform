@@ -178,6 +178,12 @@ describe('AuxPanel 命令 and Diff', () => {
     expect(host.calls.some((c) => c.route === 'commands/start')).toBe(false);
   });
 
+  it('B12 a command line cut short keeps its whole text on hover', async () => {
+    const { user } = mount({ allowed: true });
+    await user.click(tab('命令'));
+    expect(await screen.findByText('npm run typecheck')).toHaveAttribute('title', 'npm run typecheck');
+  });
+
   it('运行 starts the check once and shows its ended handle and output (catches a lost handle or output)', async () => {
     const { user, host } = mount({ allowed: true });
     await user.click(tab('命令'));

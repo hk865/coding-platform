@@ -1,1 +1,1 @@
-export { ConvTabs, type ConvView } from './ConvTabs.js';
+export { ConvTabs, convMoreGroup, type ConvView } from './ConvTabs.js';

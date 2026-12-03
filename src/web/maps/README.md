@@ -14,16 +14,16 @@
 | `flat-tree.ts` | 树：`flatTree`；整页的已满足组折叠 `doneGroupItems` 和折叠行的字 `doneGroupsWords`；`childLit`（一个子位在不在亮路径上，大纲也用）。 |
 | `flat-outline.ts` | 大纲：`flatOutline`（已满足 / 未来意图 / 未改动成串折叠）。 |
 | `focus-tree.ts` | 当前工作：`focusTree`、`focusOutline`（只画到工作节点的路径，其余是小方格和一行字）。 |
-| `positions.ts` | `posMap`（方格位置和悬停卡锚点）、`posOf`、`cardPos`、`relPath`（依赖连线）。 |
+| `positions.ts` | `posMap`（方格位置和悬停卡锚点）、`posOf`、`cardBox`（悬停卡的锚点框：从锚点 x 到方格右边、行高或方格高，平移的图加上平移；卡由 `FloatingCard` 放，决定 121-178）、`CardBox`、`relPath`（依赖连线）。 |
 | `squares.ts` | 组的方格颜色：`doneShare`、`taskSquare`、`archSquare`。 |
 | `rest-line.ts` | 小方格那一层的一行字：`taskRestLine`（缩略图）、`archRestLine`（架构图，DESIGN §7.7）、`panelTextWidth`。 |
 | `dag.ts` | 任务图整页的 DAG（决定 26，TaskMap 页用）：`dagGraph`（真依赖边、未排定带、只作画图提示的隐含边）、`layered`（最长路径分层、跨层哑点、重心排序、前后两次排开取平均）、`dagLayout`（页面的节点宽、目标验收拉齐、隐含边绕开节点）、`pathOf`、`textWidth`。 |
 | `track.ts` | 轨道（决定 25、30，TaskMap 页用）：`trackModel`（条和 Host 重启，活条画到 now）、结果字表 `RESULT_VIEW`/`resultOf`（原型的结果键 `resultKeyOf`、键的类和字 `resultView`）、条在 t 时是否在跑 `barAt`、`workLines`、`unitStats`、按角色/模块/任务的 `trackUnits`、`lineStateAt`/`replayBarText`（回放时页条那句）、`trackWindow`（今天/本周/全部/某天/某小时的窗口和 x 比例、竖条范围）、`concurrency`（收起的组的深浅条）、`isLongWindow`。 |
 | `calendar.ts` | 活动日历（TaskMap 页用）：`calendarActs`（照 `activity/calendar` 给的天和小时，完整的一天补真零）、`unknownText`（决定 49·03 的“未知：…”）、`hourCalendar`（短窗口的小时格和卡）、`yearCalendar`（超过 14 天的年历、选中一天的小时行、面包屑）、`trackTicks`（轴上刻度和 Host 重启；给了轴宽（按刻度字号算的 em）时，从左往右只留和上一个留下的字隔开字宽加 0.5em 的字，别的刻度留着、不写字，lead 12-01 裁定）。 |
-| `time.ts` | 时间小工具：绝对分钟进（`minuteOf`）、浏览器本地日历出（`dayOf`、日的 `YYYY-MM-DD` `dateOf`、`dayStart`/`dayEnd`、`hourSlots`（夏令时日 23/25 小时）、`dateLabel`、`weekday`、`hm`、`dur`、`stamp`、`timeText`、`fmtCount`）。 |
-| `thumb.ts` | 右栏缩略图：`thumbLayout`（树放不下时退到当前工作、空心方格、`tp-more`、宽高估计）、`thumbViewport`、`panLimits`、`clampPan`、`thumbOffset`（平移和把选中滚进来）、`thumbBar`（树上方那行字和“回到起点”）、`thumbCardPlace`、`thumbHitSquare`。 |
+| `time.ts` | 时间小工具：绝对分钟进（`minuteOf`）、浏览器本地日历出（`dayOf`、日的 `YYYY-MM-DD` `dateOf`、`dayStart`/`dayEnd`、`hourSlots`（夏令时日 23/25 小时）、`dateLabel`、`weekday`、`hm`、`dur`、`stamp`、`timeText`；分位 `fmtCount` 在 `view-model/text.ts`）。 |
+| `thumb.ts` | 右栏缩略图：`thumbLayout`（树放不下时退到当前工作、空心方格、`tp-more`、宽高估计）、`thumbViewport`、`panLimits`、`clampPan`、`thumbOffset`（平移和把选中滚进来）、`thumbBar`（树上方那行字和“回到起点”）、`thumbCardAt`（悬停卡的锚点框，平移的图加上平移；平移的图上装着更多层的小格子带“点一下展开”）、`thumbHitSquare`。 |
 | `arch-repo.ts` | 架构图整页（ArchOverview 页用）的仓库模型和层内引用：`repoFromData`（view-model `ArchRepoModel` → 树 `ArchNode`、引用索引、文件所在目录、WorkGraph 按文件夹的对照节点，`ArchRepo`）、`levelEdges`（一层的子节点之间的边 `LevelEdge`，种类 `EdgeKind`：共享、装配、顺、逆；出入这一层的引用 `BoundaryRef`；强连通 `Scc`；`LevelEdges`）、`countCycles`、`fileCycles`、`cycleText`（标题区那句“文件之间没有环”）、`filesUnder`、`isCode`、`WG`、`FileRef`。 |
-| `arch-layout.ts` | 架构图整页的分层布局（`ArchOverview.dc.html:1299-1771` 真数据一侧，数字照旧）：`graphLayout`（语义分组框 `GROUP_NAMES`、最长路径分层 `lpLayers`、每行四个 `layerRows`、依赖主干 `transitiveReduction`、重心排位 `placeX`、走线车道和端口 `planEdges`、圆角折线 `routePaths`/`roundPath`/`edgeBox`、引用数避让 `placeLabels`，`nodeSize`、`edgeText`）、文件层 `filesLayout`、文件弧线 `arcPath`；`ArchMap` 是一次读的缓存（节点、层内边、布局、按需画的线 `extra`、循环那句）。类型 `GraphLayout`、`FilesLayout`、`LevelLayout`、`SpecRow`、`NodeSize`、`NodePos`、`EdgePlan`、`EdgeBox`、`RoutedPath`、`LabelPos`、`FileEdge`、`ExtraRoute`。 |
+| `arch-layout.ts` | 架构图整页的分层布局（`ArchOverview.dc.html:1299-1771` 真数据一侧，数字照旧）：`graphLayout`（语义分组框 `GROUP_NAMES`、最长路径分层 `lpLayers`、每行四个 `layerRows`、依赖主干 `transitiveReduction`、重心排位 `placeX`、走线车道和端口 `planEdges`、圆角折线 `routePaths`/`roundPath`/`edgeBox`、引用数避让 `placeLabels`，`nodeSize`、`edgeText`）、文件层 `filesLayout`、文件弧线 `arcPath`；`ArchMap` 是一次读的缓存（节点、层内边、布局、按需画的线 `extra`、循环那句）。项目那一层只为项目有的分组排行（多数项目没有“业务”），一个模块都没有时横向从 0 起算：出来的数都是有限数（决定 121-178 规则 6）。类型 `GraphLayout`、`FilesLayout`、`LevelLayout`、`SpecRow`、`NodeSize`、`NodePos`、`EdgePlan`、`EdgeBox`、`RoutedPath`、`LabelPos`、`FileEdge`、`ExtraRoute`。 |
 
 ## 每个函数取了哪份
 
@@ -37,7 +37,7 @@
 - `focusTree`：取 Main。补 Plan 的 `whyOf`（叶子行写原因）。丢：Goals、Done 不传 room 的 `restLine` 调法；Plan 在函数里自算 room（Main 交给 `restLine` 回调，同一件事）；Decide、Done 的 `'s-' + st`。
 - `focusOutline`：取 Main，Goals、Done、Decide 的差别同上，丢。
 - `posMap`：取 Main。补 TaskMap 的行框 `rowTop/rowBottom`、方格中心 `my`、文字结尾 `end`（`ends` 参数）和 `row` 标记。TaskMap 不认 mini 节距、Plan 不跳过折叠行（它没有折叠行），丢。
-- `posOf`、`cardPos`、`relPath`：取 Main（各板相同）。TaskMap 的行到行连线和行尾卡片位置归 TaskMap 页（见下）。
+- `posOf`、`relPath`：取 Main（各板相同）；Main 的 `cardPos`（卡开在行下、近底时朝上）换成 `cardBox` 锚点，上下由 Floating UI 判（决定 121-178）。TaskMap 的行到行连线和行尾卡片归 TaskMap 页（见下）。
 - `doneShare`：取 Main（Decide、Goals、Plan、TaskMap 相同），补 Done 的“全部已取消读 `s-cancelled`”。
 - `taskSq`/`archSq` → `taskSquare`/`archSquare`：取 Main；目标根的状态改成参数传入（TaskMap 读自己的 `goalSt()`）。
 - `restLine` → `archRestLine`：取 Main（放不下时去掉文件数）。丢：“段”（`slice`，只在示例语义树里有，裁定 5）；Plan 的“方案新加 / 本方案不改”归 Plan 页；Decide、Goals、Done 是没有 room 的旧版。

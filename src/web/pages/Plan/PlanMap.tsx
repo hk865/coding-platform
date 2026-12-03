@@ -17,12 +17,13 @@ import { NodeDetail, readNodeDetail, type NodeDetailProps, type NodeDetailRelati
 import { hrefOf } from '../../hrefs.js';
 import { flatTree } from '../../maps/flat-tree.js';
 import { focusTree } from '../../maps/focus-tree.js';
-import { cardPos, relPath } from '../../maps/positions.js';
+import { relPath } from '../../maps/positions.js';
 import { archRestLine, panelTextWidth } from '../../maps/rest-line.js';
 import { focusSets, rowMarks, type BranchRow, type MapRow, type MapRowOptions } from '../../maps/rows.js';
 import { archSquare, doneShare } from '../../maps/squares.js';
 import { sqClassOf, STATE_RANK } from '../../maps/state.js';
-import { thumbBar, thumbCardPlace, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
+import { fmtCount as fmt } from '../../view-model/text.js';
+import { thumbBar, thumbCardAt, thumbLayout, thumbOffset, thumbViewport, type ThumbBox, type ThumbPan } from '../../maps/thumb.js';
 import { crumbsOf, finishTree, type MapNode, type MapTree } from '../../maps/tree.js';
 import { auxTaskDetailOf } from '../../view-model/aux-panel.js';
 import { catalogArchTree, goalTaskTree, type GoalsArchNode, type GoalsTaskNode } from '../../view-model/goals.js';
@@ -36,7 +37,6 @@ const W: Record<string, string> = {
   satisfied: '已满足', pending: '待执行', future: '未来意图', deferred: '已延后', cancelled: '已取消', none: '本方案不改动', empty: '本方案不改动',
 };
 const CW: Record<string, string> = { ...W, waiting: '已暂停', none: '不改动' };
-const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /** What the page keeps about the maps: selections, hovers, the architecture's opened groups and range, the pan. */
 export type MapPick = {
@@ -174,7 +174,7 @@ type PaneProps = {
 /** 任务图: the kept tree in its viewport, the hover card, the dependency line while a relation is hovered, the detail. */
 export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: PaneProps) {
   const shown = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
-  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.objective }, nav.tasks as never)), [shown, nav.tasks]);
+  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title }, nav.tasks as never)), [shown, nav.tasks]);
   const tree = useMemo(() => (raw === null ? null : finishTree<TaskSrc>(raw, 'task')), [raw]);
   const onMap = (id: string | null): id is string => id !== null && tree !== null && tree.byId.has(id);
   const sel = onMap(m.sel) ? m.sel : null;
@@ -202,14 +202,13 @@ export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: Pane
   if (tree === null || layout === null) return <MapBody note={readText !== '' ? readText : nav.goals.length === 0 ? '还没有目标' : ''} legend={m.legend} arch={false} />;
   const hoverN = m.hover !== null ? tree.byId.get(m.hover) ?? null : null;
   let card = null;
-  if (hoverN !== null && layout.pos.has(hoverN.id)) {
-    const p = layout.pos.get(hoverN.id)!;
-    const place = thumbCardPlace(layout, hoverN.id, at, vp.h) ?? { ...cardPos(p, layout.height), hint: null };
+  const place = hoverN === null ? null : thumbCardAt(layout, hoverN.id, at);
+  if (hoverN !== null && place !== null) {
     const isTask = hoverN.kind === 'task';
     const note = isTask && detailQ.data != null && sel === hoverN.id && detailQ.data.cardStatus ? ' · ' + detailQ.data.cardStatus : '';
     const st = isTask ? hoverN.st : hoverN.kind === 'goal' ? goal.st : '';
     card = (
-      <HoverCard name={hoverN.name} placement={{ kind: 'map', x: place.x, top: place.top, bottom: place.bottom }}
+      <HoverCard name={hoverN.name} placement={{ kind: 'map', box: place.box, side: 'below', within: '.pane' }}
         lead={'sq z10 ' + (isTask ? sqClassOf(st) : hoverN.kind === 'goal' ? 's-' + st : groupSq(hoverN))}
         state={isTask ? { word: W[st] ?? '', tx: 'tx-' + st, tail: (hoverN.why ? '：' + hoverN.why : '') + note }
           : hoverN.kind === 'goal' ? { word: goal.word, tx: 'tx-' + st, tail: ' · ' + cardCount(hoverN, 'task') }
@@ -238,7 +237,7 @@ export function TaskMapPane({ m, patch, scope, nav, goal, open, readText }: Pane
 /** The detail under 任务图 (or on a task's node page): the tree's, replaced by the task's read once it answers. */
 export function TaskDetail({ id, patch, scope, nav, goal, open, page }: PaneProps & { id: string; page: boolean }) {
   const shown = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
-  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.objective }, nav.tasks as never)), [shown, nav.tasks]);
+  const raw = useMemo(() => (shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title }, nav.tasks as never)), [shown, nav.tasks]);
   const tree = useMemo(() => (raw === null ? null : finishTree<TaskSrc>(raw, 'task')), [raw]);
   const n = tree?.byId.get(id) ?? null;
   const wantDetail = n !== null && n.kind === 'task' && nav.tasks !== null;
@@ -303,12 +302,12 @@ export function ArchMapPane({ m, patch, scope, nav, open, readText, taskTree }: 
     : work && files.length > 0 ? '正在处理 ' + String(files.length) + ' 个文件，在 ' + String(new Set(files.map(areaOf).filter((a) => a !== '')).size) + ' 个模块' : '';
   const hoverN = m.hover !== null ? byId.get(m.hover) ?? null : null;
   let card = null;
-  if (hoverN !== null && layout.pos.has(hoverN.id)) {
-    const place = cardPos(layout.pos.get(hoverN.id)!, flat.height);
+  const place = hoverN === null ? null : thumbCardAt(layout, hoverN.id, at);
+  if (hoverN !== null && place !== null) {
     const known = (hoverN.source.tasks ?? []).filter((t) => taskTree?.byId.has(t));
     const up = crumbsOf(tree, hoverN.id).slice(1, -1).map((c) => c.name);
     card = (
-      <HoverCard name={hoverN.name} placement={{ kind: 'map', x: place.x, top: place.top, bottom: place.bottom }}
+      <HoverCard name={hoverN.name} placement={{ kind: 'map', box: place.box, side: 'below', within: '.pane' }}
         lead={'sq z10 ' + (leaf(hoverN) ? sqClassOf(hoverN.st) : 's-' + hoverN.worstAll)}
         state={leaf(hoverN) ? { word: W[hoverN.st] ?? '', tx: 'tx-' + hoverN.st, tail: '' } : { word: cardCount(hoverN, 'arch'), tx: 'tx-plain', tail: '' }}
         rows={[...(up.length ? [{ k: '归属', v: up.join(' / ') }] : []), { k: '负责', v: '—' },
@@ -450,7 +449,7 @@ export function useArchTree(scope: CoreScope, nav: NavData, on: boolean): MapTre
 export function useTaskTree(nav: NavData): MapTree<TaskSrc> | null {
   const shown = nav.goals.find((g) => g.goalId === nav.selectedGoalId) ?? null;
   return useMemo(() => {
-    const raw = shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.objective }, nav.tasks as never);
+    const raw = shown === null ? null : goalTaskTree({ id: shown.goalId, name: shown.title }, nav.tasks as never);
     return raw === null ? null : finishTree<TaskSrc>(raw, 'task');
   }, [shown, nav.tasks]);
 }

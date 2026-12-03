@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { adaptDecide, cardReplyOf, needsOption, type DecideCard, type DecideSource, type DecideUi, type DecisionCardV1, type DecisionQueueReadV1 } from '../../../src/web/view-model/decide.js';
+import {
+  adaptDecide, cardReplyOf, needsOption, noticesShownOf, type DecideCard, type DecideSource, type DecideUi, type DecisionCardV1,
+  type DecisionQueueReadV1, type NoticeItemV1,
+} from '../../../src/web/view-model/decide.js';
 import type { NavData } from '../../../src/web/view-model/nav.js';
 
 /** D48-1, D49-16 and Y13's “已答复、待落实” split, on hand-built route values. */
@@ -19,7 +22,7 @@ const makeQueue = (cards: DecisionCardV1[]): DecisionQueueReadV1 => ({
   nextCursor: null, sourceCursor: null, seenThrough: {}, displayToken: null, capabilities: [],
 });
 const sourceOf = (cards: DecisionCardV1[], tasks: Record<string, unknown> = {}): DecideSource => ({
-  nav: { goals: [], lines: [], archived: [] } as unknown as NavData,
+  nav: { goals: [], lines: [], archived: [], scope: null } as unknown as NavData,
   scope: { projectId: 'p', workspaceId: 'w' }, workspaceRevision: 1, queue: [makeQueue(cards)], tasks,
   selectedGoalId: null,
 });
@@ -216,5 +219,24 @@ describe('GAPA1 1a T4 the stale candidate tip', () => {
     expect(adopt, 'the stale candidate still draws 采用').toBeDefined();
     expect(adopt!.off).toBe('true');
     expect(adopt!.tip).toBe(tip);
+  });
+
+  /* review A5: 全部标为已读 counts the 请知悉 of every page and sends the window of the last page showing one (the Host
+     marks up to a position; a later page's seenThrough covers the pages before it) */
+  const seenAt = (key: string) => ({ kind: 'commit', cursor: 'c-' + key, itemKey: key }) as NoticeItemV1['position'];
+  const page = (token: string, keys: string[]): DecisionQueueReadV1 => ({ ...makeQueue([]), displayToken: token,
+    notices: keys.map((key) => ({ itemKey: key, category: 'automatic_rework', subject: makeCard({}).subject, position: seenAt(key),
+      summary: key, objects: [], rework: null })), seenThrough: keys.length === 0 ? {} : { automatic_rework: seenAt(keys.at(-1)!) } });
+  it.each([
+    ['two pages of 请知悉', [page('t1', ['a', 'b']), page('t2', ['c'])], { n: 3, recoverable: 0, window: { displayToken: 't2', seenThrough: { automatic_rework: seenAt('c') } } }],
+    ['a last page without one', [page('t1', ['a', 'b']), page('t2', [])], { n: 2, recoverable: 0, window: { displayToken: 't1', seenThrough: { automatic_rework: seenAt('b') } } }],
+  ])('A5 全部标为已读 over %s', (_, queue, shown) => {
+    const nav = { goals: [], lines: [], archived: [], scope: null } as unknown as NavData;
+    expect(noticesShownOf(adaptDecide({ ...sourceOf([]), nav, queue }, { ...UI, tab: 'open' }))).toEqual(shown);
+  });
+
+  it('B15, B9: a card of a Goal without an ordinal has no gap in its path, and its name drops the inline marks', () => {
+    const nav = { goals: [{ goalId: 'g', ordinal: null, objective: '改 `isEmail` 的 **上限**', phase: null, displayPhase: null }], lines: [], archived: [], scope: null } as unknown as NavData;
+    expect(adaptDecide({ ...sourceOf([makeCard({})]), nav }, UI).history[0]!.view?.path).toBe('目标 / 改 isEmail 的 上限');
   });
 });

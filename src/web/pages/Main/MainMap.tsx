@@ -61,7 +61,7 @@ function forcedOpen(tree: MapTree, root: MapNode, sel: string | null, hits: read
 }
 
 type ThumbOn = Omit<TreeRowHandlers, 'pin'> & { pin(id: string, opens: string[]): void };
-type Overlay = (layout: ThumbLayout<MapSource>, at: { x: number; y: number }, vh: number) => { card: HoverCardProps | null; rel: { d: string; head: string } | null };
+type Overlay = (layout: ThumbLayout<MapSource>, at: { x: number; y: number }) => { card: HoverCardProps | null; rel: { d: string; head: string } | null };
 type ThumbProps = { tree: MapTree; map: Kind; view: 'tree' | 'outline'; rows: MapRowOptions; flat?: FlatMap | undefined;
   open: Record<string, boolean>; sel: string | null; focus?: boolean | undefined; on: ThumbOn; onBack(): void;
   semOf?: ((id: string) => string) | undefined; arcs?: ReadonlyArray<{ d: string; head: string; cls: string }> | undefined; overlay: Overlay };
@@ -75,7 +75,7 @@ function Thumb({ tree, map, view, rows, flat, open, sel, focus, on, onBack, semO
   const at = thumbOffset(layout, pan, sel, box);
   const handlers = usePanZoom({ pans: layout.pans, canPan: at.canPan, at, size: layout, onPan: (x, y) => setPan({ x, y, at: sel }), onMeasure: setBox });
   const bar = thumbBar(layout, at, sel, open, tree);
-  const shown = overlay(layout, at, box.h);
+  const shown = overlay(layout, at);
   return (
     <MapThumb rows={layout.flat.rows} treeClass={'tree ' + (view === 'outline' ? 'g-outline outline' : 'g-tree') + (layout.flat.focus || focus ? ' focus' : '')}
       view={at} pan={handlers} bar={{ ...bar, onBack: () => { setPan(null); onBack(); } }} semOf={semOf} arcs={arcs} rel={shown.rel}
@@ -172,7 +172,7 @@ export function TaskMapTab({ nav, ask, onSelect, wire }: { nav: NavData; ask: Ma
       <div className="pbody">
         <LevelCrumbs tree={tree} root={root} onGo={(id) => { nodes.setHover(null); nodes.enter('task', id); }} />
         <Thumb tree={tree} map="task" view={view} rows={rows} open={open} sel={sel} onBack={() => { setOpen({}); setFold({}); }}
-          overlay={(layout, at, vh) => ({ card: mapCardOf({ layout, at, vh, tree, hover: nodes.hover, sel, body: (n) => taskCardOf(tree, n, look, moduleOf) }),
+          overlay={(layout, at) => ({ card: mapCardOf({ layout, at, tree, hover: nodes.hover, sel, body: (n) => taskCardOf(tree, n, look, moduleOf) }),
             rel: relLineOf(layout, tree, sel, nodes.relHover, view === 'outline') })}
           on={{
             pick: pickNode(sel, open, write, (key) => setFold((was) => ({ ...was, [key]: true }))),
@@ -204,7 +204,7 @@ function searchRow(tree: MapTree, root: MapNode, id: string, sq: (n: MapNode) =>
 export function useTaskTree(nav: NavData): MapTree | null {
   const goal = nav.goals.find((entry) => entry.goalId === nav.selectedGoalId) ?? null;
   return useMemo(() => {
-    const raw = goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.objective }, nav.tasks as Parameters<typeof goalTaskTree>[1]);
+    const raw = goal === null ? null : goalTaskTree({ id: goal.goalId, name: goal.title }, nav.tasks as Parameters<typeof goalTaskTree>[1]);
     return raw === null ? null : finishTree<MapSource>(raw, 'task');
   }, [goal, nav.tasks]);
 }
@@ -298,7 +298,7 @@ export function ArchMapTab({ nav, scope, ask, setAsk, wire }: { nav: NavData; sc
         <Thumb tree={tree} map="arch" view={view} rows={rows} flat={marked !== null ? { ...flat, rows: marked.rows } : flat} open={open} sel={sel}
           focus={marked !== null} semOf={marked !== null ? (id) => marked.marks.get(id) ?? '' : undefined} arcs={marked?.arcs}
           onBack={() => { setOpen({}); setFold({}); }}
-          overlay={(layout, at, vh) => ({ card: mapCardOf({ layout, at, vh, tree, hover: nodes.hover, sel, body: (n) => archCardOf(tree, tasks, n) }), rel: null })}
+          overlay={(layout, at) => ({ card: mapCardOf({ layout, at, tree, hover: nodes.hover, sel, body: (n) => archCardOf(tree, tasks, n) }), rel: null })}
           on={{
             pick: pickNode(sel, open, write, (key) => setFold((was) => ({ ...was, [key]: true }))),
             pin: (id, opens) => { nodes.pin('arch', id); setOpen((was) => ({ ...was, ...Object.fromEntries(opens.map((k) => [k, true])) })); choose(id); },

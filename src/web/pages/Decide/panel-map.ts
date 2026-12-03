@@ -7,7 +7,7 @@ import { countLine, relatedOf, STATE_WORDS as WORDS } from '../../components/Map
 import { archRestLine, panelTextWidth } from '../../maps/rest-line.js';
 import type { FocusRowOptions, MapRowOptions } from '../../maps/rows.js';
 import { archSquare, taskSquare } from '../../maps/squares.js';
-import { fmtCount as fmt } from '../../maps/time.js';
+import { fmtCount as fmt } from '../../view-model/text.js';
 import { crumbsOf, findUnder, isUnder, type MapNode, type MapSource, type MapTree } from '../../maps/tree.js';
 import type { MapUi } from './useDecideUi.js';
 

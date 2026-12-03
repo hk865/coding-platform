@@ -29,8 +29,9 @@ export async function openDecide(path = '/decide', extra: Extra = {}, mode?: str
   return { host, ...view, sent, write };
 }
 
-/** The rows of one queue section, by their names. */
-export const sectionRows = (name: string) => within(screen.getByRole('group', { name })).queryAllByRole('button').map((row) => row.querySelector('.row-name')?.textContent ?? '');
+/** The rows of one queue section, by their names (not the 请知悉 head's 全部标为已读). */
+export const sectionRows = (name: string) => within(screen.getByRole('group', { name })).queryAllByRole('button')
+  .filter((row) => row.classList.contains('row')).map((row) => row.querySelector('.row-name')?.textContent ?? '');
 export const card = () => screen.getByRole('region', { hidden: true, name: /要决定|请知悉|已处理|待落实/ });
 export const cardButton = (name: string | RegExp) => within(document.querySelector('section.decision') as HTMLElement).getByRole('button', { name });
 export const isOff = (button: HTMLElement) => button.getAttribute('aria-disabled') === 'true';

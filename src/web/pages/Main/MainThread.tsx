@@ -83,7 +83,8 @@ export function MainThread({ read, local, patch, density, openLine, onOpenPath, 
         onToggle={() => patch((was) => ({ runOpen: { ...was.runOpen, [key]: !open } }))} />;
     }
     if (row.isAgent) return <AgentProse key={index} text={row.text} from={row.hasFrom ? row.from : undefined} />;
-    return <SysLine key={index} icon="check" text={row.text} time={row.t} />;
+    /* the platform's own round (`isSys`): one quiet line, nobody's words (polish.md R7) */
+    return <SysLine key={index} text={row.text} time={row.t} />;
   };
 
   const conversation = data?.conversation ?? [];

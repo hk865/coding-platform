@@ -1,6 +1,6 @@
 # 架构图页（architecture）：完整架构图
 
-规格和落地（11-30 起草、12-01 按代码更新，lead 裁定见 README）。
+规格和落地（11-30 起草、12-01 按代码更新、12-03 按决定 121-178 第一批更新，lead 裁定见 README 和 [polish.md](../polish.md) 文末）。
 
 **待定**（§15 逐条写）：
 - Q3 的一部分：选中一条连线时，地址里的 `node` 也写连线 id（`E|层|从|到`），刷新后连线详情照旧打开。施工问过“只写节点也行”，合并时没有裁定。
@@ -13,15 +13,15 @@
 
 | 文件 | 管什么 |
 |---|---|
-| `ArchOverviewPage.tsx` | 读地址；页内状态（当前层、选中、悬停、查找字、只看当前工作、图例、分组方式、写的在途和失败、语义层）；页头（共用 `PageBar` 的 `ov` 样子、`Crumbs`、`MapSearch`、三个开关、`ThemeToggle`）；标题区的探索行和提交行、提交确认框、再深一层和重新核对的在途。查找字停 300ms 才读，清空立刻撤回；回车开第一个结果。选中文件或模块时按锚点读第一条注记。 |
+| `ArchOverviewPage.tsx` | 读地址；页内状态（当前层、选中、悬停、查找字、只看当前工作、图例、分组方式、写的在途和失败、语义层）；页头（共用 `PageBar` 的 `ov` 样子、`Crumbs`、`MapSearch`、三个开关、`ThemeToggle`；三个开关是一张表，页条按钮和“…”的行共用，页条窄于 56rem 时收进共用的 `MoreMenu`，行是 `menuitemcheckbox`；目标名能缩，悬停看全名，只在对话旁的大窗格窄于 56rem 时不画，决定 121-178）；标题区的探索行和提交行、提交确认框、再深一层和重新核对的在途。查找字停 300ms 才读，清空立刻撤回；回车开第一个结果。选中文件或模块时按锚点读第一条注记。 |
 | `queries.ts` | `useArchReads`：旧读取器拆成按接口的查询。回答原样交给 view-model 的 `adaptArchOverview`；布局模型 `ArchMap` 只在决定树形的那几份读变了才重建。 |
 | `actions.ts` | `useArchActions`：停止/继续探索、再深一层、提交、重新核对。每个写发到点它的那一行所在的工作区。 |
-| `view.ts` | `buildView`：一次画（层和布局、选中点亮、画布、悬停卡位置、详情、标题区两行、面包屑、出入这一层的引用、查找结果、右栏层说明）。 |
+| `view.ts` | `buildView`：一次画（层和布局、选中点亮、画布、悬停卡的锚点、详情、标题区两行、面包屑、出入这一层的引用、查找结果、右栏层说明）。悬停卡只给被悬停的东西的框和开在哪边（节点、标签旁边，层头、文件行下面），由共用的 `FloatingCard` 放在画布 `.ov-canvas` 里（决定 121-178，原来手写的左右翻转删了）。 |
 | `facts.ts` | 字和详情：改动的说法、计数、悬停卡、同层引用、节点/目录/连线详情、面包屑、方格。 |
 | `semantic.ts` | 语义层：按这一层的代表把联系分对、右栏总表、一条联系 / 一对模块 / 一条流程的详情、要画的线（超过 20 对只画悬停或选中的）。 |
 | `ArchCanvas.tsx` | 画布列：标题区（两行说明、探索行、只看当前工作的说明、提交行、WorkGraph 的分组方式 `Seg`）、出入这一层的引用、读取状态、绝对定位的画布和共用的 `HoverCard`。 |
 | `ArchSide.tsx` | 右栏：提交确认框（共用 `ConfirmCard`）、查找结果、图例、联系详情、语义联系总表、节点或连线详情、层说明。节点详情是本页自己的 DOM，不是右栏地图的共用 `NodeDetail`。 |
-| `archoverview.css` | 旧板 `<style>` 原样，前缀 `:where([data-page="architecture"])`；根是 `.ov:where(...)`，保住原优先级。 |
+| `archoverview.css` | 旧板 `<style>` 原样，前缀 `:where([data-page="architecture"])`；根是 `.ov:where(...)`，保住原优先级。页条的缩法和“…”见 §10（决定 121-178）。 |
 | `README.md` | 本目录说明。 |
 
 ### 0.2 结构图
@@ -34,7 +34,7 @@ flowchart TB
   Bar --> Back["返回工作台、标题、目标名"]
   Bar --> Crumbs["Crumbs 层级面包屑"]
   Bar --> Search["MapSearch 查找"]
-  Bar --> Toggles["只看当前工作、语义联系、图例"]
+  Bar --> Toggles["只看当前工作、语义联系、图例（窄时 MoreMenu“…”）"]
   Bar --> Theme["ThemeToggle"]
   Page --> Canvas["ArchCanvas 画布列"]
   Canvas --> Conn["ConnectionNote"]
@@ -60,11 +60,11 @@ flowchart TB
 
 ### 0.4 用到的共用组件
 
-`PageBar`（`ov`，含 `BackLink`）、`Crumbs`（加了 `className` 和每项的 `aria`）、`MapSearch` / `MapSearchResults`（加了 `className`）、`Seg`（加了 `className`）、`ThemeToggle` / `useTheme`、`HoverCard`（map 位置）、`ConfirmCard` / `useConfirmFocus`、`Button`、`Icon`、`ConnectionNote`。纯计算用 `maps/state.ts`、`maps/time.ts` 的 `fmtCount`。
+`PageBar`（`ov`，含 `BackLink`）、`Crumbs`（加了 `className` 和每项的 `aria`）、`MapSearch` / `MapSearchResults`（加了 `className`）、`Seg`（加了 `className`）、`ThemeToggle` / `useTheme`、`HoverCard`（map 位置，经 `FloatingCard`）、`MoreMenu`、`ConfirmCard` / `useConfirmFocus`、`Button`、`Icon`、`ConnectionNote`。纯计算用 `maps/state.ts`、`view-model/text.ts` 的 `fmtCount`、`goalLabelOf`。
 
 ### 0.5 和旧页有意不同的地方
 
-- 页头的目标名读 `goals/read` 的序号和名字（裁定 11）。旧页写死“目标 1 · 状态机可靠性改造”，连真数据页也显示这句。没有 `?goal=` 时空着。
+- 页头的目标名读 `goals/read` 的序号和名字（裁定 11）。旧页写死“目标 1 · 状态机可靠性改造”，连真数据页也显示这句。没有 `?goal=` 时空着。名字是短标题（“完成标准：”之前那段），写成“目标 n · 名字”（`goalLabelOf`，决定 121-178）。
 - 查找单独读、停 300ms 才读（Q2）；旧页每打一个字整组重读（含 `architecture/query` 全部分页）。
 - 当前层 `level`（项目层不写）和选中 `node` 用 replace 写进地址，刷新不丢（裁定 4）。`sem` 只在进来时打开语义层并选中那条联系，之后的开关不回写（B9-02）。
 - 读取中写“正在读取…”；断流、页面太多、重读失败在画布顶上的 `ConnectionNote`（裁定 10）。旧页两样都没有。
@@ -164,7 +164,9 @@ flowchart TB
 
 ## 9. 测试钉住的行为
 
-新测试在 `tests/web/pages/ArchOverview.test.tsx`（23 项，场景 `ArchOverview.scene.mjs`）和 `tests/web/maps/arch-layout.test.ts`（5 项，最长路径分层、逆向最少的破环、每行四个、依赖主干、计数成环）；真 Host 冒烟 `tests/e2e/archoverview.e2e.test.ts`。编号沿用旧测试。
+新测试在 `tests/web/pages/ArchOverview.test.tsx`（24 项，场景 `ArchOverview.scene.mjs`）和 `tests/web/maps/arch-layout.test.ts`（6 项，最长路径分层、逆向最少的破环、每行四个、依赖主干、计数成环，加上项目层布局的四种形状）；真 Host 冒烟 `tests/e2e/archoverview.e2e.test.ts`。编号沿用旧测试。
+
+- **决定 121-178**：项目层布局四种形状（没有业务组、G6 那样八个模块都在支撑、只有一行、空项目），给出的数都有限，两个模块不重叠（`arch-layout.test.ts`）。真 Host 冒烟在 1280 宽的大窗格里从“…”开图例（页条窄，开关收在里面）。`shrink.e2e` 量长目标名下的页条：1024×600 整页、1440×900 对话旁的大窗格、2560×1440，顶层和三层深，当前层级不缩、查找框至少 6rem、每个控件点得到；再加一格 900×700 整页，目标名可见、悬停是全名。
 
 - **页头和读**：两个链接带目标（E3A-01）；首屏模块，页头数 10 个模块、8 个支撑目录（E3A-06、B2-16）；目标名读真数据，换个名字也跟着变（裁定 11）；没目标不读目标、任务、改动，写“还没接通”（E3A-05n、B2-11）；改动读不到时首读失败、给重试、不写“改动 0”（B2-14）；没有目录、没有观测各写本页的空字（E3A-05e、E3A-07e）；`executions` 通知只重读改动范围，不重读目录和观测（B2-12、裁定 6）。
 - **地址和导航**：选中进地址、进层进地址，关详情和上一层不发请求（E3A-02、E3A-15、裁定 4）；地址带 `level`、`node` 打开就还原。
@@ -179,9 +181,10 @@ flowchart TB
 ## 10. 样式
 
 - 本页 CSS `pages/ArchOverview/archoverview.css`：旧板的 `.ov*` 类原样（页头 48px、`.ov-canvas` 可滚、`.ov-stage` 绝对定位画布、`.ov-box` 分组底框、`.ov-node` 节点卡、`.ov-comb/.ov-crow` 梳子、`.ov-edge` 线（逆向虚线、声明点线、高亮/点亮/变淡）、`.ov-count` 引用数、`.ov-side` 右栏 360px、`.ov-intro`、`.ov-lg` 图例线，≤960px 右栏挪到下面）。前缀 `:where([data-page="architecture"])`，根是 `.ov:where(...)`、浅色 `.ov.t-light:where(...)`。
+- 页条（决定 121-178）：根 `.ov` 用 `overflow: clip`。页条只让目标名缩：查找框和目标名从零长进剩下的地方，查找框先到 6–18.75rem，再给目标名，最后给空白。层级导航不等它们，别的都让完了才缩，上面的层先缩，当前层从不缩；导航用 clip。页条是容器 `ovbar`，56rem 以下三个开关不画，换成“…”。目标名只在对话旁的大窗格窄于 56rem 时不画（`@container big`），宽的大窗格和整页窄时照旧显示、能缩。
 - 提交说明框 `.dc-field/.dc-input` 和 `body` 规则在 `styles/shared.css`。
 - 用到的 kit.css：方格、按钮、`.seg`、`.search`、`.crumbs`、`.decision/.dc-*`、`.legend/.detail/.d-*/.qlist`、`.hcard`、`.tree/.g-outline`、`.deps/.dl`（文件引用弧线）、语义层 `.sem-dot/.sem-line`、淡化。
-- 布局：节点、线、引用数、分组框都是绝对定位，坐标由 `maps/arch-layout.ts` 算；画布宽高由布局给；右栏固定 360px。
+- 布局：节点、线、引用数、分组框都是绝对定位，坐标由 `maps/arch-layout.ts` 算；画布宽高由布局给；右栏固定 360px。项目层只给有模块的分组排一行，空组不占行（多数项目没有业务模块）；没有模块的项目横坐标从 0 起算，是空画布（决定 121-178；原来没有业务模块的项目算出 `-Infinity`，节点叠成一团，有的目标的架构图页卡死）。
 
 ## 11. 示例数据和死代码（不搬）
 

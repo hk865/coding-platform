@@ -18,9 +18,10 @@ import type { ControlIntentSnapshotV1 } from '../../contracts/control-intent.js'
 import type { TaskGraph, TaskRow } from '../../contracts/task-graph.js';
 import type { SessionRef } from '../../contracts/core/identity.js';
 import { asRecord, asText } from './values.js';
+import { shortIdOf, unnamedIdOf, type TextPart } from './text.js';
 import {
-  ACTOR_WORD, CHECK_RESULT_WORD, FAILURE_CLASS_WORD, PHASE_WORD, RUN_RESULT_WORD, gapTextOf,
-  lineNameOf, lineStatusView, localShortAt, planVersionText, requirementWordOf, taskStateOfRow, taskWhyOf,
+  ACTOR_WORD, CHECK_PHASE_WORD, CHECK_RESULT_WORD, FAILURE_CLASS_WORD, PHASE_WORD, RUN_RESULT_WORD, gapTextOf,
+  lineNameOf, lineStatusView, localClockOf, localShortAt, planVersionText, requirementWordOf, taskStateOfRow, taskWhyOf,
 } from './task-map.js';
 import { decideTextOf, dutyWordOf, lineHref, railCardOf, wakeByOf,
   type LineKey, type NavData, type NavLine, type RailCard } from './nav.js';
@@ -99,6 +100,9 @@ export type ChainSource = {
   recordBody: { recordId: string; text: string } | { recordId: string; error: true } | null;
 };
 
+/** One fact of a continuation brief; `items` are drawn one per line, a shortened value's whole in the hover. */
+export type ChainBriefRow = { k: string; v: string; items?: TextPart[] };
+
 export type ChainData = {
   goal: { id: string; objective: string; ordinal: number | null } | null;
   goals: ChainGoal[];
@@ -123,7 +127,7 @@ export type ChainData = {
 };
 
 export type ChainGoal = {
-  id: string; ordinal: number | null; objective: string; order: number;
+  id: string; ordinal: number | null; title: string; order: number;
   name: string; sub: string; hasSub: boolean;
   n: string; hasN: boolean;
   st: string; word: string; future: boolean; on: boolean;
@@ -139,7 +143,7 @@ export type ChainAttempt = {
   endedAt: string | null;
   requeue: { number: number; automatic: boolean; autoCount: number; cap: number | null } | null;
   /** The continuation brief's ruled facts, or null without a brief. */
-  brief: { rows: Array<{ k: string; v: string }> } | null;
+  brief: { rows: ChainBriefRow[] } | null;
   /** A1: this Run's step projection; null when its workspace was unreadable. */
   steps: MainRunSteps | null;
   /** A1/A2: the projection as the board's `stepV` draws it, raw-record link included. */
@@ -168,6 +172,8 @@ export type ChainRound = {
 };
 export type ChainCheck = {
   checkId: string; command: string; outcomeWord: string;
+  /** `command` is a real command (mono, polish.md R6), not the witness's or a review's word. */
+  code: boolean;
   fail: boolean; reason: string | null;
   /** A check that did not reach PASS or FAIL: listed apart and never counted as passing (A10). */
   incomplete: boolean;
@@ -181,6 +187,8 @@ export type ChainTraceRecord = {
   /** The Kernel position; a drawn step with the same position is this row. */
   position: number;
   recordId: string; recordedAt: string; kind: string;
+  /** The list's time cell: the local clock with seconds (one attempt's rows share a day). */
+  time: string;
   /** A4: the step this row starts, or null when it is not a drawn step. */
   stepKind: 'think' | 'tool' | 'message' | null;
   /** A4: the step's verb · object, else the record kind's word. */
@@ -301,7 +309,7 @@ function taskOf(graph: TaskGraph | null, task: TaskRow['ref'] | null): ChainTask
 
 /** The `RoundCheckIncompleteCause` codes in the page's words (5.3-4,
  * 5.6-12); a code outside the table never reaches the page as a code. */
-const INCOMPLETE_CAUSE_WORD: Record<RoundCheckIncompleteCause, string> = {
+export const INCOMPLETE_CAUSE_WORD: Record<RoundCheckIncompleteCause, string> = {
   not_started: '检查还没开始',
   source_not_matched: '源码和这一轮对不上',
   process_timed_out: '检查超时',
@@ -335,6 +343,9 @@ function supersededByOf(read: RoundRead): number | null {
   return read.chain.rounds[index + 1]?.ordinal ?? null;
 }
 
+/** The platform's own reason codes for an automatic rework or reverify (never printed, polish.md R9). */
+const MACHINE_REASON = /^auto-(?:rework|reverify):/;
+
 /** 5.9a-3: the reverify facts in one line; the first round has none. */
 function reverifyTextOf(read: RoundRead): string {
   const fact = read.chain.reverify;
@@ -347,7 +358,8 @@ function reverifyTextOf(read: RoundRead): string {
     fact.sourceChanged ? '源码改过' : '源码没改过',
     fact.exemption === 'host_interruption' ? '上一轮只被主机重启打断，不计入上限'
       : fact.exemption === 'not_started' ? '上一轮有检查没开始' : '',
-    fact.reason === null || fact.reason === '' ? '' : '原因：' + firstLine(fact.reason),
+    /* an automatic arm's reason is a machine code (`auto-reverify:check_incomplete#1`); its failure class is already said */
+    fact.reason === null || fact.reason === '' || MACHINE_REASON.test(fact.reason) ? '' : '原因：' + firstLine(fact.reason),
     read.chain.autoCount > 0 ? '自动重新检查已计 ' + String(read.chain.autoCount) + ' 次' : '',
   ];
   return parts.filter((part) => part !== '').join(' · ');
@@ -369,7 +381,7 @@ function roundViewOf(read: RoundRead): ChainRound {
     checks: [
       ...read.checks.map((check) => ({
         // B06: the witness runs no command; the page shows what it is, never a literal "null".
-        checkId: check.checkId, command: check.command ?? WITNESS_CHECK_WORD, outcomeWord: checkWordOf(check),
+        checkId: check.checkId, command: check.command ?? WITNESS_CHECK_WORD, code: check.command !== null, outcomeWord: checkWordOf(check),
         fail: check.outcome === 'FAIL',
         incomplete: check.outcome !== 'PASS' && check.outcome !== 'FAIL',
         reason: check.reason ?? (check.incompleteCause === null ? null
@@ -379,7 +391,7 @@ function roundViewOf(read: RoundRead): ChainRound {
       /* S9: a reviewer requirement is answered by booked review Evidence, not by a
          command check; its public conclusion is `delivery.requirements[].state`. */
       ...read.delivery.requirements.filter((requirement) => requirement.kind === 'reviewer').map((requirement) => ({
-        checkId: requirement.requirementId, command: '审阅结论',
+        checkId: requirement.requirementId, command: '审阅结论', code: false,
         outcomeWord: requirementWordOf(requirement.state),
         fail: requirement.state === 'fail', reason: requirement.description, incomplete: false, review: true,
       })),
@@ -456,6 +468,7 @@ function chainTraceOf(source: ChainSource): ChainTraceRecord[] {
         position: entry.source.position,
         recordId: entry.recordId,
         recordedAt: entry.recordedAt,
+        time: localClockOf(entry.recordedAt, true),
         kind: entry.kind,
         stepKind: step === null ? null : step.kind,
         summary: step === null ? RECORD_KIND_WORD[entry.kind] ?? '过程记录' : step.summary,
@@ -594,7 +607,7 @@ const BRIEF_CHECKPOINT_WORD: Record<'round_open' | 'requeue' | 'brief', string> 
 
 /** The continuation brief's own facts: Member's four shared rows plus the
  * prototype `cbrief`'s check, change, source and rework rows. */
-function chainBriefRowsOf(brief: ContinuationBriefV1, seededName: string): Array<{ k: string; v: string }> {
+function chainBriefRowsOf(brief: ContinuationBriefV1, seededName: string): ChainBriefRow[] {
   const failed = brief.checks === null ? [] : brief.checks.failing;
   const self = brief.workspace.selfChanged;
   const changed = self.confirmed.concat(self.possible);
@@ -607,15 +620,23 @@ function chainBriefRowsOf(brief: ContinuationBriefV1, seededName: string): Array
   });
   const auto = brief.trigger.autoRework;
   const inputs = brief.acceptedInputs;
-  const steers = inputs.steers.map((steer) => firstLine(steer.text.text));
-  const messages = inputs.messages.map((message) => firstLine(message.excerpt.text));
-  const omittedText = (count: number): string => count > 0 ? '；另有 ' + String(count) + ' 条' : '';
-  const rows = [
+  const steers = inputs.steers.map((steer): TextPart => ({ text: firstLine(steer.text.text) }));
+  /* the excerpt is the input as delivered: its head line names this message (the platform's delivery template), the
+     message's own words follow it */
+  const messages = inputs.messages.map(({ messageRef, excerpt }): TextPart => {
+    const [head = '', ...said] = excerpt.text.split('\n');
+    const words = head.includes(messageRef.messageId) ? said.join('\n') : excerpt.text;
+    return { text: unnamedIdOf(messageRef.messageId).text + '：' + firstLine(words), full: excerpt.text };
+  });
+  const omitted = (count: number): TextPart[] => count > 0 ? [{ text: '另有 ' + String(count) + ' 条' }] : [];
+  const rows: ChainBriefRow[] = [
     ...briefRowsOf(brief, seededName),
-    { k: '失败的检查', v: failed.length === 0 ? '没有' : failed.map((check) => check.checkId
+    /* polish.md R8/R9/R4: one failed check per line, its phase in Chinese, its report as a short digest (whole in the hover) */
+    { k: '失败的检查', v: failed.length === 0 ? '没有' : '', items: failed.map((check) => ({ text: check.checkId
       + '：' + (check.outcome === null ? '没有结果' : CHECK_RESULT_WORD[check.outcome] ?? check.outcome)
-      + '，阶段 ' + (PHASE_WORD[check.phase] ?? check.phase)
-      + (check.reportRef === null ? '' : '，报告 sha256:' + check.reportRef.digest)).join('；') },
+      + '，' + (CHECK_PHASE_WORD[check.phase] ?? check.phase)
+      + (check.reportRef === null ? '' : '，报告 ' + shortIdOf(check.reportRef.digest)),
+      ...(check.reportRef === null ? {} : { full: 'sha256:' + check.reportRef.digest }) })) },
     { k: '已保存的改动', v: self.status === 'unavailable' ? '无法读到改动'
       : self.status === 'not_entered' ? '上一次执行没有进入，改动无法确定'
         : changed.length === 0 ? (self.status === 'known' ? '没有记录到改动' : '改动可能没列全')
@@ -624,13 +645,13 @@ function chainBriefRowsOf(brief: ContinuationBriefV1, seededName: string): Array
               + self.possible.join('、')) },
     { k: '来源对比', v: segments.length === 0 ? '没有可比较的检查点' : segments.join('；') },
   ];
-  /* 5.4-8: what reached the executor before it resumed; the two lists are empty
+  /* 5.4-8: what reached the executor before it resumed, one entry per line (polish.md R8); the two lists are empty
      when the continuation is the same Session, so no row is drawn then. */
   if (steers.length > 0 || inputs.steersOmitted > 0) {
-    rows.push({ k: '接着做之前你插的话', v: steers.join('；') + omittedText(inputs.steersOmitted) });
+    rows.push({ k: '接着做之前你插的话', v: '', items: [...steers, ...omitted(inputs.steersOmitted)] });
   }
   if (messages.length > 0 || inputs.messagesOmitted > 0) {
-    rows.push({ k: '接着做之前收到的消息', v: messages.join('；') + omittedText(inputs.messagesOmitted) });
+    rows.push({ k: '接着做之前收到的消息', v: '', items: [...messages, ...omitted(inputs.messagesOmitted)] });
   }
   rows.push({ k: '自动返工', v: auto === null ? '不是自动返工' : String(auto.count) + '/' + String(auto.cap) });
   return rows;
@@ -703,7 +724,7 @@ export function adaptChain(source: ChainSource, ui: ChainUi): ChainData {
   });
   const selectedIndex = nav.goals.findIndex((goal) => goal.goalId === nav.selectedGoalId);
   const goals = nav.goals.map((goal, index) => ({
-    id: goal.goalId, ordinal: goal.ordinal, objective: goal.objective, order: goal.order,
+    id: goal.goalId, ordinal: goal.ordinal, title: goal.title, order: goal.order,
     name: goal.name, sub: goal.sub, hasSub: goal.hasSub,
     n: index === selectedIndex && source.goalWaiting !== null
       ? decideTextOf(source.goalWaiting, source.goalWaitingPartial) : '',

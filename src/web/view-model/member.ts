@@ -23,7 +23,9 @@ import type { GoalRef } from '../../contracts/ledger.js';
 import type { UncommittedFilesV1 } from '../../contracts/workspace-files.js';
 import type { CreatorContactV1 } from '../../contracts/role-lines.js';
 import { asRecord, asText } from './values.js';
-import { lineNameOf, lineStatusView, localShortAt, planVersionText, taskState, taskWhyOf, PHASE_WORD } from './task-map.js';
+import { goalLabelOf, idNamesOf, idTextOf, textOf, textPartsOf, type IdNames, type TextPart } from './text.js';
+import { firstLine } from './run-steps.js';
+import { lineNameOf, lineStatusView, localShortAt, planVersionText, taskState, taskWhyOf, PHASE_WORD, QUERY_PHASE_WORD, QUERY_RESULT_WORD } from './task-map.js';
 import { dutyWordOf, lineHref, lineNameOfSession,
   type LineKey, type NavData, type NavLine } from './nav.js';
 import { archivedBannerOf, runHostsTextOf } from './chain.js';
@@ -171,7 +173,7 @@ export type MemberItem =
   | { kind: 'sys'; code: 'start' | 'pause' | 'resume' | 'cancel' | 'requeue' | 'check'; text: string; at: string }
   | { kind: 'run'; runRef: RunRef; head: string; word: string; at: string; time: string; checks: MemberCheck[];
       runSteps: MainRunSteps | null }
-  | { kind: 'message'; messageRef: SessionMessageRef; text: string; at: string; track: MemberTrack; reply: string | null;
+  | { kind: 'message'; messageRef: SessionMessageRef; voice: MessageVoice; at: string; track: MemberTrack; reply: string | null;
       replyWord: string; wakeWord: string }
   | { kind: 'ask'; messageRef: SessionMessageRef; question: string; answer: string | null; phase: string | null; at: string }
   | { kind: 'brief'; rows: Array<{ k: string; v: string }> }
@@ -203,6 +205,31 @@ export function messageFlagsOf(state: LineMessageStateV1): { replyWord: string; 
     replyWord: state.needsReply ? '要回复' : '不用回复',
     wakeWord: state.wake ? '会叫醒' : '不叫醒',
   };
+}
+
+/** Whose words a line message is, and so how a page draws it (wave 1 W6, by sender): yours (a host's human actor) as
+ * you wrote them; the platform's sentence (a host's system actor) with its ids, paths and times in the page's words;
+ * an agent's (a work, secretary or query round) as Markdown. Main's line record and Member's rows read it here. */
+export type MessageVoice = {
+  kind: 'person' | 'platform' | 'agent';
+  /** Whose it is where a row says so: 直接干预 is yours only, every other one is 来自 X 的消息. */
+  from: string;
+  /** The message as written: a single-line place's hover. */
+  text: string;
+  /** The words a line draws: the platform's in the page's words (each shortened piece keeps its whole value), else the
+   * text as written. */
+  parts: TextPart[];
+  /** The first line of those words, for a single-line place. */
+  line: string;
+};
+
+export function messageVoiceOf(sender: SessionMessageReadV1['message']['sender'], text: string, names: IdNames): MessageVoice {
+  if (sender.kind !== 'host') {
+    return { kind: 'agent', from: '来自 ' + idTextOf(sender.sessionRef.sessionId, names).text + ' 的消息', text, parts: [{ text }], line: firstLine(text) };
+  }
+  const person = sender.actor.kind === 'human';
+  const parts = person ? [{ text }] : textPartsOf(text, names);
+  return { kind: person ? 'person' : 'platform', from: person ? '直接干预' : '来自平台的消息', text, parts, line: firstLine(textOf(parts)) };
 }
 
 export const RUN_STATUS_WORD: Record<string, string> = { starting: '启动中', running: '执行中', ended: '已结束' };
@@ -474,12 +501,11 @@ export function startupReportOf(value: unknown): MemberStartupReport | null {
   };
 }
 
-/** S5: one Goal named by its rail ordinal and objective; a Goal no longer in
+/** S5: one Goal named by its rail ordinal and title; a Goal no longer in
  * the list is never printed as its id. */
 function startupGoalTextOf(goalId: string, nav: NavData): string {
   const goal = nav.goals.find((entry) => entry.goalId === goalId);
-  if (goal === undefined) return '一个已不在列表里的目标';
-  return '目标 ' + (goal.ordinal === null ? '—' : String(goal.ordinal)) + ' · ' + goal.objective;
+  return goal === undefined ? '一个已不在列表里的目标' : goalLabelOf(goal);
 }
 
 /** S5: the Task names from the selected Goal's own graph; another Goal's tasks
@@ -623,8 +649,7 @@ export function adaptMemberLine(source: MemberSource, detail: WorkLineDetailV1):
   return {
     key,
     title,
-    sub: goalContext === null ? ''
-      : '目标 ' + (goalContext.ordinal === null ? '—' : String(goalContext.ordinal)) + ' · ' + goalContext.objective,
+    sub: goalContext === null ? '' : goalLabelOf(goalContext),
     duty: {
       code: row.duty,
       word: dutyWordOf(row.duty),
@@ -712,7 +737,7 @@ function recordsOf(source: MemberSource, detail: WorkLineDetailV1): { items: Mem
         at: entry.startedAt === null ? '' : localShortAt(entry.startedAt),
         item: {
           kind: 'sys', code: 'check',
-          text: '只读咨询 · ' + (entry.phase ?? '') + (entry.outcome === null ? '' : ' · ' + entry.outcome),
+          text: '只读咨询 · ' + (QUERY_PHASE_WORD[entry.phase] ?? entry.phase) + (entry.outcome === null ? '' : ' · ' + (QUERY_RESULT_WORD[entry.outcome] ?? entry.outcome)),
           at: entry.startedAt === null ? '' : localShortAt(entry.startedAt),
         },
         task: lineTask,
@@ -724,22 +749,23 @@ function recordsOf(source: MemberSource, detail: WorkLineDetailV1): { items: Mem
     timed.push({ at: entry.startedAt === null ? '' : localShortAt(entry.startedAt), item, task: entry.task });
     group.rows.push(item);
   }
+  const names = idNamesOf(source.nav);
   for (const state of source.messages) {
-    const view = views.get(state.messageRef.messageId) ?? null;
-    const message = view?.message ?? null;
-    const text = bodies[messageBodyKey(state.messageRef, 'message')]?.text ?? '';
+    const message = views.get(state.messageRef.messageId)?.message;
+    /* the shared line read answers only once every message's view is read (LineView/queries.ts) */
+    if (message === undefined) continue;
     const reply = bodies[messageBodyKey(state.messageRef, 'response')]?.text ?? null;
-    const at = message === null ? localShortAt(state.createdAt) : localShortAt(message.createdAt);
+    const at = localShortAt(message.createdAt);
     const flags = messageFlagsOf(state);
     const item: MemberItem = {
       kind: 'message',
       messageRef: state.messageRef,
-      text,
+      voice: messageVoiceOf(message.sender, bodies[messageBodyKey(state.messageRef, 'message')]?.text ?? '', names),
       at,
       track: {
         delivery: state.delivery,
-        appliedAt: message?.appliedAt ?? null,
-        rejectedAt: message?.rejectedAt ?? null,
+        appliedAt: message.appliedAt,
+        rejectedAt: message.rejectedAt,
       },
       reply,
       replyWord: flags.replyWord,

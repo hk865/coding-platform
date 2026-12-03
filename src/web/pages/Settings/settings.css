@@ -2,7 +2,7 @@
    page's root (ruling 14), inside `:where()` so each rule keeps the board's own specificity against kit.css (with a
    plain prefix, `.in { all: unset }` beat `.kit :focus-visible` and the fields lost their focus ring).
 /* full page: header across the top, the setting groups at the left and the page body at the right */
-.st:where([data-page="settings"]) { height: 100vh; min-height: 35rem; display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); grid-template-rows: 3rem minmax(0, 1fr); overflow: hidden; background: var(--ground); }
+.st:where([data-page="settings"]) { height: 100vh; min-height: 35rem; display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); grid-template-rows: 3rem minmax(0, 1fr); overflow: clip; background: var(--ground); }
 .st:where([data-page="settings"]) > .head { grid-column: 1 / -1; padding-left: 1rem; }
 :where([data-page="settings"]) .st-back { margin-left: -0.5rem; margin-right: 0.25rem; }
 :where([data-page="settings"]) .st-nav { background: var(--side); border-right: 1px solid var(--line); padding: 0.75rem 0.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }

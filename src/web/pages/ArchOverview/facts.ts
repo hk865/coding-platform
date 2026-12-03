@@ -8,7 +8,7 @@ import type { ArchDeepenRow, ArchOverviewData } from '../../view-model/arch-over
 import type { ArchMap } from '../../maps/arch-layout.js';
 import { WG, type ArchNode, type LevelEdge } from '../../maps/arch-repo.js';
 import { STATE_RANK, sqClassOf, stateRank } from '../../maps/state.js';
-import { fmtCount as fmt } from '../../maps/time.js';
+import { fmtCount as fmt } from '../../view-model/text.js';
 import type { HoverCardProps } from '../../components/HoverCard/index.js';
 
 /** One read: the layout model and the adapted data. */

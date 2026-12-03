@@ -28,7 +28,8 @@ textarea.dc-input { min-height: 3.25rem; }
 .tp-bar .tp-note { min-width: 0; flex: 1 1 auto; color: var(--text-2); }
 .tp-back { flex: none; font-size: 0.75rem; white-space: nowrap; }
 .tp-view { position: relative; flex: none; }
-.tp-view.is-pan { flex: 1 1 0; min-height: 8.75rem; overflow: hidden; touch-action: none; user-select: none; }
+/* the map pans by offsets, never by scrolling: it clips, so focus on a square cannot scroll it off its offsets */
+.tp-view.is-pan { flex: 1 1 0; min-height: 8.75rem; overflow: clip; touch-action: none; user-select: none; }
 /* nothing to pan: the viewport is as tall as the tree, so what follows it (the legend, a note) stays right under the tree */
 .tp-view.is-pan:not(.can-pan) { flex: none; overflow: visible; }
 .tp-view.can-pan { cursor: grab; }
@@ -55,3 +56,20 @@ textarea.dc-input { min-height: 3.25rem; }
 :where([data-page="member"], [data-page="chain"]) .row.is-arch .row-name { color: var(--text-3); }
 :where([data-page="member"], [data-page="chain"]) .rail .row.lv-line.is-current .row-sub { color: var(--text-2); }
 :where([data-page="member"], [data-page="chain"]) .rail .row.is-arch.is-current .row-name { color: var(--text-strong); }
+
+/* long strings (polish.md R5, decision 121-178): an id, digest or path without a space breaks inside its text box
+   instead of running out of the card or the column, and only where it would. Per text container, never global (a
+   squeezed Latin button or tab would break mid-word): break-word where the box's width is already bounded (a block,
+   a minmax(0, 1fr) cell, a min-width: 0 flex item), anywhere where the box is sized by its content (your bubble, a
+   system line's words), since only anywhere lowers its min-content width. */
+.prose, .opt-how, .dc-title, .dc-line, .kv dd, .opt-kv dd, .dc-facts dd, .d-dl dd, .hc-dl dd, .dv-kv dd, .lv-rt,
+.plan-line > span { overflow-wrap: break-word; }
+.bubble, .sys-line > span { overflow-wrap: anywhere; }
+/* a file's last part (its name: a 任务书 is one long name with no space) breaks inside a card's fact (kit keeps a
+   file's parts unbroken, so a path breaks only after a “/”) */
+.dc-facts dd .d-file > span:last-child, .opt-kv dd .d-file > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+
+/* a fact's items (polish.md R8: review findings, lowered standards, check gaps, failed checks), one per line instead
+   of joined with “；”; a Markdown item's paragraphs sit flush (Decide's card, the plan's options, the chain's brief) */
+.fact-items { margin: 0; padding-left: 1rem; }
+.fact-items > li + li { margin-top: 0.25rem; }

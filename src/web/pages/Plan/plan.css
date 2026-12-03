@@ -45,6 +45,3 @@
 /* the rail's work-line counts on the label line (Plan:85, 96); the label's wrapping is kit's .wl-label now */
 :where([data-page="plan"]) .rail-label .rail-head { margin-left: auto; padding-left: 0.5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 :where([data-page="plan"]) > .rail { container-type: inline-size; }
-/* the main conversation's head drops its subs one by one under 540px and 460px of centre */
-@container (max-width: 33.75rem) { :where([data-page="plan"]) .head:not(.lv-headbar) > .head-title + .head-sub { display: none; } }
-@container (max-width: 28.75rem) { :where([data-page="plan"]) .head:not(.lv-headbar) > .head-sub + .head-sub { display: none; } }
